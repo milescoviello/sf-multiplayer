@@ -22,6 +22,9 @@ class Touching
     static float eyeDepth, reach, across;
     static int seesLayers;
     static Color gizmoColor;
+    public static Action<Vector3, Vector3> DrawsLines;
+
+    public static string GizmoColor => Text(gizmoColor);
 
     readonly List<TouchControl> controls = new List<TouchControl>();
     readonly Dictionary<int, Vector2> fingers = new Dictionary<int, Vector2>();
@@ -58,10 +61,10 @@ class Touching
         Engine.On("Camera::get_current", new Nothing(() => Engine.Address(looksOn)));
         Engine.On("Camera::get_cullingMask", new GetNumber(own => seesLayers));
         Engine.On("Camera::INTERNAL_CALL_ScreenToWorldPoint", new Bring((own, from, to) => Objects.Write(to, FromTheScreen(Objects.Read(from)))));
-        Engine.On("Camera::INTERNAL_CALL_ViewportToWorldPoint", new Bring((own, from, to) => Objects.Write(to, FromTheView(Objects.Read(from)))));
+        Engine.On("Camera::INTERNAL_CALL_ViewportToWorldPoint", new Bring((own, from, to) => Objects.Write(to, SeenAt(Objects.Read(from)))));
         Engine.On("Camera::INTERNAL_CALL_ScreenToViewportPoint", new Bring((own, from, to) => Objects.Write(to, ToTheView(Objects.Read(from)))));
         Engine.On("Gizmos::INTERNAL_set_color", new Read(color => gizmoColor = ColorOf(Numbers(color, 4))));
-        Engine.On("Gizmos::INTERNAL_CALL_DrawLine", new Line((from, to) => told.Say("line", Text(gizmoColor), Text(Objects.Read(from)), Text(Objects.Read(to)))));
+        Engine.On("Gizmos::INTERNAL_CALL_DrawLine", new Line((from, to) => (DrawsLines ?? TellALine)(Objects.Read(from), Objects.Read(to))));
     }
 
     public static void Record(Answers answers)
@@ -110,6 +113,10 @@ class Touching
         eyeDepth = depth;
         across = width;
     }
+
+    static void TellALine(Vector3 from, Vector3 to) => told.Say("line", GizmoColor, Text(from), Text(to));
+
+    public static Func<Vector3, Vector3> SeenAt = FromTheView;
 
     static Vector3 FromTheView(Vector3 at) => new Vector3(at.x * across, at.y * 9.7f, at.z + eyeDepth);
 

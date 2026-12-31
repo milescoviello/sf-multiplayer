@@ -18,6 +18,11 @@ static partial class Objects
         Engine.On("Transform::INTERNAL_get_rotation", new Move((own, value) => Write(value, TurnedInTheWorld(Under(own)))));
         Engine.On("Transform::INTERNAL_CALL_TransformPoint", new Bring((own, at, value) => Write(value, PointInTheWorld(Under(own), Read(at)))));
         Engine.On("Transform::INTERNAL_set_rotation", new Move((own, value) => Under(own).Turned = Stored(ReadTurn(value))));
+        Engine.On("Transform::INTERNAL_CALL_SetPositionAndRotation", new Bring((own, at, turned) =>
+        {
+            Under(own).At = Read(at);
+            Under(own).Turned = Stored(ReadTurn(turned));
+        }));
         Engine.On("Transform::INTERNAL_get_localRotation", new Move((own, value) => Write(value, Under(own).Turned)));
         Engine.On("Transform::INTERNAL_set_localRotation", new Move((own, value) => Under(own).Turned = Stored(ReadTurn(value))));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_FromEulerRad", new Around((angles, rotation) =>

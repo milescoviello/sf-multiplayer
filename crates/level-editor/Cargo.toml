@@ -10,7 +10,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-glam.workspace = true
 sf-runtime.workspace = true
 sf-incontrol.workspace = true
 sf-maps.workspace = true

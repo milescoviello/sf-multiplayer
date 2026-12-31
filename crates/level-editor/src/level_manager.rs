@@ -1,44 +1,14 @@
-use std::fmt;
-
 use sf_maps::UnityRandom;
 use sf_maps::editor::{CustomLevel, SaveableLevelObject, SaveableWeaponObject};
 use sf_physics::math::vec3;
 use sf_physics::unity::from_euler_degrees;
 
 use crate::action::Action;
+use crate::error::EditorError;
 use crate::level_object::{LevelObject, LevelObjectId, NO_SEED, WeaponObject, WeaponObjectId, upright};
-use crate::resources_manager::{NotABlock, ResourcesManager};
+use crate::resources_manager::ResourcesManager;
 use crate::scene::{Kind, Level, Marked, Scene, Thing, in_words};
 use crate::workshop_data::WorkshopData;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PopulateError {
-    NoLevel,
-    NoWeapon(i32),
-    NoMirrorObject,
-    NoSpawnPoint(usize),
-    NotABlock,
-}
-
-impl fmt::Display for PopulateError {
-    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoLevel => write!(to, "Level is null!"),
-            Self::NoWeapon(index) => write!(to, "Cant find weapon with index: {index}"),
-            Self::NoMirrorObject => write!(to, "the mirrored object of the last object is missing"),
-            Self::NoSpawnPoint(index) => write!(to, "there is no spawn point {index}"),
-            Self::NotABlock => NotABlock.fmt(to),
-        }
-    }
-}
-
-impl std::error::Error for PopulateError {}
-
-impl From<NotABlock> for PopulateError {
-    fn from(_: NotABlock) -> Self {
-        Self::NotABlock
-    }
-}
 
 #[derive(Clone, Debug, Default)]
 pub struct LevelManager {
@@ -283,7 +253,7 @@ impl LevelManager {
         &mut self,
         resources: &ResourcesManager,
         scene: &mut impl Scene,
-    ) -> Result<(), NotABlock> {
+    ) -> Result<(), EditorError> {
         let theme = self.theme;
         for id in self.placed_level_objects.clone() {
             let own = self.level_object_mut(id);
@@ -305,9 +275,9 @@ impl LevelManager {
         &mut self,
         saved: &SaveableWeaponObject,
         scene: &mut impl Scene,
-    ) -> Result<WeaponObjectId, PopulateError> {
+    ) -> Result<WeaponObjectId, EditorError> {
         let [up, along] = saved.position;
-        let weapon = scene.weapon(saved.weapon_index).ok_or(PopulateError::NoWeapon(saved.weapon_index))?;
+        let weapon = scene.weapon(saved.weapon_index).ok_or(EditorError::NoWeapon(saved.weapon_index))?;
         let rotation = scene.rotation(weapon);
         let gun = scene.copy_at(weapon, vec3(0.0, up, along), rotation);
         Self::strip_object(gun, scene);
@@ -320,7 +290,7 @@ impl LevelManager {
         mirror: Option<LevelObjectId>,
         resources: &ResourcesManager,
         scene: &mut impl Scene,
-    ) -> Result<Option<LevelObjectId>, NotABlock> {
+    ) -> Result<Option<LevelObjectId>, EditorError> {
         let position = vec3(0.0, saved.position[0], saved.position[1]);
         let degrees = vec3(saved.rotation[0], saved.rotation[1], 0.0);
         let scale = vec3(1.0, saved.scale[1], saved.scale[0]);
@@ -346,11 +316,11 @@ impl LevelManager {
         resources: &ResourcesManager,
         heard: &mut Vec<Action>,
         scene: &mut impl Scene,
-    ) -> Result<(), PopulateError> {
+    ) -> Result<(), EditorError> {
         scene.info("Loading Level..");
         let Some(level) = level else {
-            scene.log(Level::Error, PopulateError::NoLevel.to_string());
-            return Err(PopulateError::NoLevel);
+            scene.log(Level::Error, EditorError::NoLevel.to_string());
+            return Err(EditorError::NoLevel);
         };
         self.populate_level_objects(&level.objects, resources, heard, scene)?;
         self.populate_spawn_points(&level.spawn_points, scene)?;
@@ -364,7 +334,7 @@ impl LevelManager {
         objects: &[SaveableWeaponObject],
         heard: &mut Vec<Action>,
         scene: &mut impl Scene,
-    ) -> Result<(), PopulateError> {
+    ) -> Result<(), EditorError> {
         let mut objects = objects.iter();
         while let Some(saved) = objects.next() {
             let own = self.get_weapon_object(saved, scene)?;
@@ -372,7 +342,7 @@ impl LevelManager {
             let [x, y] = self.weapon_object(own).position.map(|part| sf_runtime::single_with_decimals(part, 1));
             scene.info(format!("Spawning gun at: ({x}, {y})"));
             if saved.has_mirror_object {
-                let mirror = objects.next().ok_or(PopulateError::NoMirrorObject)?;
+                let mirror = objects.next().ok_or(EditorError::NoMirrorObject)?;
                 let mirror = self.get_weapon_object(mirror, scene)?;
                 heard.extend(self.add_new_placed_level_weapon_object(mirror));
             }
@@ -380,9 +350,9 @@ impl LevelManager {
         Ok(())
     }
 
-    fn populate_spawn_points(&self, points: &[[f32; 2]], scene: &mut impl Scene) -> Result<(), PopulateError> {
+    fn populate_spawn_points(&self, points: &[[f32; 2]], scene: &mut impl Scene) -> Result<(), EditorError> {
         for (index, [x, y]) in points.iter().enumerate() {
-            let point = self.spawn_points.get(index).ok_or(PopulateError::NoSpawnPoint(index))?;
+            let point = self.spawn_points.get(index).ok_or(EditorError::NoSpawnPoint(index))?;
             scene.set_position(*point, vec3(-1.0, *y, *x));
         }
         Ok(())
@@ -394,18 +364,18 @@ impl LevelManager {
         resources: &ResourcesManager,
         heard: &mut Vec<Action>,
         scene: &mut impl Scene,
-    ) -> Result<(), PopulateError> {
+    ) -> Result<(), EditorError> {
         let mut objects = objects.iter();
         while let Some(saved) = objects.next() {
             let Some(own) = self.get_level_object(saved, None, resources, scene)? else { continue };
             let enabled = self.enable_what_waits_for_a_frame(own, scene);
             heard.extend(self.add_new_placed_level_object(own, true, scene));
             if saved.has_mirror_object {
-                let mirror = objects.next().ok_or(PopulateError::NoMirrorObject)?;
+                let mirror = objects.next().ok_or(EditorError::NoMirrorObject)?;
                 let mirror = self.get_level_object(mirror, Some(own), resources, scene)?;
-                let mirror = mirror.ok_or(PopulateError::NoMirrorObject)?;
+                let mirror = mirror.ok_or(EditorError::NoMirrorObject)?;
                 if enabled && !self.enable_what_waits_for_a_frame(mirror, scene) {
-                    return Err(PopulateError::NoMirrorObject);
+                    return Err(EditorError::NoMirrorObject);
                 }
                 heard.extend(self.add_new_placed_level_object(mirror, true, scene));
             }

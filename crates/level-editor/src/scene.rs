@@ -1,5 +1,7 @@
 use sf_maps::UnityRandom;
-use sf_physics::math::{Quat, Vec3};
+use sf_physics::math::{Quat, Vec3, vec3};
+use sf_physics::script::turn_turn;
+use sf_physics::unity::{euler_degrees, from_euler_degrees};
 use sf_runtime::single_with_decimals;
 
 use crate::spike_rotate_from_normal::SpikeRotateFromNormal;
@@ -13,6 +15,8 @@ pub struct Component(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Script,
+    Collider,
+    Renderer,
     Joint,
     ConstantForce,
     Rigidbody,
@@ -35,6 +39,7 @@ pub struct BoxCollider {
 pub enum PropSpecialBehaviour {
     Spike(SpikeRotateFromNormal),
     EditorCollider,
+    FlipAroundYInsteadOfX,
 }
 
 impl PropSpecialBehaviour {
@@ -51,10 +56,43 @@ impl PropSpecialBehaviour {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
+    pub thing: Thing,
+    pub point: Vec3,
     pub distance: f32,
-    pub root_name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ray {
+    pub origin: Vec3,
+    pub direction: Vec3,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bounds {
+    pub center: Vec3,
+    pub extents: Vec3,
+}
+
+impl Bounds {
+    pub const NOTHING: Self = Self { center: Vec3::ZERO, extents: Vec3::ZERO };
+
+    pub fn size(&self) -> Vec3 {
+        self.extents * 2.0
+    }
+
+    pub fn encapsulate(&mut self, other: &Self) {
+        for point in [other.center - other.extents, other.center + other.extents] {
+            let both = |pick: fn(f32, f32) -> f32, own: Vec3| {
+                vec3(pick(own.x, point.x), pick(own.y, point.y), pick(own.z, point.z))
+            };
+            let low = both(f32::min, self.center - self.extents);
+            let high = both(f32::max, self.center + self.extents);
+            self.extents = (high - low) * 0.5;
+            self.center = low + self.extents;
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +110,9 @@ pub trait Scene {
     fn copy_under(&mut self, of: Thing, parent: Thing) -> Thing;
     fn destroy(&mut self, thing: Thing);
 
+    fn exists(&self, thing: Thing) -> bool;
+    fn root(&self, thing: Thing) -> Thing;
+    fn find_below(&self, thing: Thing, name: &str) -> Option<Thing>;
     fn name(&self, thing: Thing) -> String;
     fn set_name(&mut self, thing: Thing, name: &str);
     fn position(&self, thing: Thing) -> Vec3;
@@ -79,6 +120,8 @@ pub trait Scene {
     fn set_local_position(&mut self, thing: Thing, position: Vec3);
     fn rotation(&self, thing: Thing) -> Quat;
     fn set_rotation(&mut self, thing: Thing, rotation: Quat);
+    fn local_rotation(&self, thing: Thing) -> Quat;
+    fn set_local_rotation(&mut self, thing: Thing, rotation: Quat);
     fn local_scale(&self, thing: Thing) -> Vec3;
     fn set_local_scale(&mut self, thing: Thing, scale: Vec3);
     fn lossy_scale(&self, thing: Thing) -> Vec3;
@@ -90,19 +133,33 @@ pub trait Scene {
 
     fn collider(&self, thing: Thing) -> Option<BoxCollider>;
     fn set_collider(&mut self, thing: Thing, collider: Option<BoxCollider>);
+    fn bounds(&self, thing: Thing) -> Option<Bounds>;
+    fn bounds_of(&self, component: Component) -> Bounds;
+    fn add_a_box_collider(&mut self, thing: Thing);
     fn is_a_network_object(&self, thing: Thing) -> bool;
     fn enabled_after_a_frame(&self, thing: Thing) -> Option<Thing>;
     fn special_behaviour(&mut self, thing: Thing) -> Option<&mut PropSpecialBehaviour>;
     fn destroy_the_special_behaviour(&mut self, thing: Thing);
+    fn active_things_below(&self, thing: Thing) -> Vec<Thing>;
     fn active_components_below(&self, thing: Thing, kind: Kind) -> Vec<Component>;
     fn is_a_special_behaviour(&self, component: Component) -> bool;
     fn destroy_a_component(&mut self, component: Component);
     fn all_marked(&self, mark: Marked) -> Vec<Thing>;
 
     fn weapon(&self, index: i32) -> Option<Thing>;
-    fn ray_hits(&self, from: Vec3, along: Vec3) -> Option<Hit>;
+    fn is_animation_playing(&self, thing: Thing) -> bool;
+    fn play_the_animation(&mut self, thing: Thing);
+    fn set_looping(&mut self, thing: Thing, on: bool);
+
+    fn raycast(&self, ray: Ray) -> Option<Hit>;
+    fn raycast_all(&self, ray: Ray) -> Vec<Thing>;
+    fn box_cast_all(&self, center: Vec3, half: Vec3, direction: Vec3) -> Vec<Thing>;
     fn screen_to_viewport_point(&self, at: Vec3) -> Vec3;
+    fn screen_point_to_ray(&self, at: Vec3) -> Ray;
+    fn world_to_screen_point(&self, at: Vec3) -> Vec3;
+    fn viewport_to_world_point(&self, at: Vec3) -> Vec3;
     fn backgrounds(&self) -> Vec<(Thing, Vec3)>;
+    fn pause_sounds(&mut self, paused: bool);
     fn set_time_scale(&mut self, scale: f32);
     fn random(&mut self) -> &mut UnityRandom;
     fn ticks_now(&self) -> i64;
@@ -115,8 +172,13 @@ pub trait Scene {
         self.log(Level::Info, text.into());
     }
 
+    fn rotate(&mut self, thing: Thing, degrees: Vec3) {
+        let turned = turn_turn(self.local_rotation(thing), from_euler_degrees(degrees.to_array()));
+        self.set_local_rotation(thing, turned);
+    }
+
     fn degrees(&self, thing: Thing) -> Vec3 {
-        sf_physics::unity::euler_degrees(self.rotation(thing))
+        euler_degrees(self.rotation(thing))
     }
 }
 

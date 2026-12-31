@@ -47,6 +47,8 @@ static partial class Objects
 
     public static Action<IEnumerator> Take;
 
+    public static void ForgetRoutines(Func<IEnumerator, bool> which) => AllWaiting.RemoveAll(waiting => which(waiting.Routine));
+
     static void Begin(GameObject on, IEnumerator routine)
     {
         if (Take == null) GoOn(on, routine);

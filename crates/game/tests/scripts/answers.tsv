@@ -146,7 +146,7 @@ TMPro.Examples.TMP_TextSelector_B	80	958bbc04717fd766
 TMPro.Examples.CameraController	120	eeb08a3ffe4c17c5
 EnvMapAnimator	30	235c0edaf95239bd
 ChatController	40	bd96a7bbee7e43ab
-InControl.Examples	200	ee6df621bef2d13d
+InControl.Examples	200	65ec83543a02cf57
 TouchExample	80	dafe23a5c5a9252b
 InControl.VirtualDevice	200	744e0fa3ca48ac64
 InterfaceMovement	120	103b7e20a6038f7c
@@ -163,3 +163,5 @@ LevelEditor.InterfaceManager	60	f7bce27bc1600be3
 LevelEditor.MapSizeHandler	100	7243eae31fe1bdea
 LevelEditor.SpikeRotateFromNormal	200	cb01e7dfcadbe691
 LevelEditor.LevelManager	200	7cc4da65f7d556fa
+LevelEditor.LevelCreator	200	618f8fff3b48ed7c
+LevelEditor.SnapPosition	300	e0cf9c16838e998f

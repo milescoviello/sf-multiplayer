@@ -58,9 +58,10 @@ static partial class Objects
         TakeOut = TakeOutOfTheTree;
         Engine.On("Object::FindObjectsOfType", new Get(FindTheNewestFirst));
         Engine.On("Object::DestroyImmediate", new Switch((own, assets) => { Remove((UnityEngine.Object)Engine.At(own)); EndTheFrame(); }));
-        Engine.On("Object::set_name", new Move((own, name) => Names[own] = (string)Engine.At(name)));
+        Engine.On("Object::set_name", new Move((own, name) => Rename(own, (string)Engine.At(name))));
         Engine.On("Component::get_transform", new Get(own => Engine.Address(PlaceOf(Holders[own]).Own)));
-        Engine.On("GameObject::get_transform", new Get(own => Engine.Address(PlaceOf(own).Own)));
+        Engine.On("GameObject::get_transform", new Get(own => Engine.Address(PlaceOf(StillThere(own)).Own)));
+        Engine.On("Object::get_name", new Get(own => Engine.Address(NameOf(Holders.TryGetValue(own, out GameObject on) ? on : Engine.At(own)))));
         Engine.On("Transform::get_parentInternal", new Get(own => Engine.Address(Under(own).Above?.Own)));
         Engine.On("Transform::set_parentInternal", new Move((own, parent) => HangUnder(Under(own), parent, 1)));
         Engine.On("Transform::SetParent", new Hang((own, parent, stays) => HangUnder(Under(own), parent, stays)));
@@ -142,6 +143,18 @@ static partial class Objects
     }
 
     static void TurnBack(IntPtr to, float[] turn) => WriteTurn(to, turn.Take(3).Select(part => 0f - part).ToArray(), turn[3]);
+
+    static IntPtr StillThere(IntPtr own)
+    {
+        if ((IntPtr)Native.GetValue(Engine.At(own)) == IntPtr.Zero) throw new MissingReferenceException(NameOf(Engine.At(own)));
+        return own;
+    }
+
+    static void Rename(IntPtr own, string name)
+    {
+        Names[own] = name;
+        if (Holders.TryGetValue(own, out GameObject on)) Names[Engine.Address(on)] = name;
+    }
 
     static byte Flag(bool on) => (byte)(on ? 1 : 0);
 

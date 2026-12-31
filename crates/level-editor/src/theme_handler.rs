@@ -1,7 +1,8 @@
 use sf_physics::math::vec3;
 
+use crate::error::EditorError;
 use crate::level_manager::LevelManager;
-use crate::resources_manager::{NotABlock, ResourcesManager};
+use crate::resources_manager::ResourcesManager;
 use crate::scene::{Scene, Thing};
 
 #[derive(Clone, Copy, Debug)]
@@ -49,7 +50,7 @@ impl ThemeHandler {
         levels: &mut LevelManager,
         resources: &ResourcesManager,
         scene: &mut impl Scene,
-    ) -> Result<(), NotABlock> {
+    ) -> Result<(), EditorError> {
         levels.set_new_map_theme(index, scene);
         levels.generate_new_vegetation(resources, scene)?;
         self.init_background(levels, resources, scene);
@@ -60,7 +61,7 @@ impl ThemeHandler {
         levels: &mut LevelManager,
         resources: &ResourcesManager,
         scene: &mut impl Scene,
-    ) -> Result<(), NotABlock> {
+    ) -> Result<(), EditorError> {
         levels.generate_new_vegetation(resources, scene)
     }
 }

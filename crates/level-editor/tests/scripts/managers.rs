@@ -6,7 +6,7 @@ use sf_level_editor::level_tools_handler::{LevelToolsHandler, ToolState};
 use sf_level_editor::map_grid::MapGrid;
 use sf_level_editor::map_size_handler::{DEFAULT_MAP_SIZE, MapSizeHandler};
 use sf_level_editor::map_space::MapSpace;
-use sf_level_editor::scene::{Hit, Scene};
+use sf_level_editor::scene::{Hit, Scene, Thing};
 use sf_level_editor::spike_rotate_from_normal::SpikeRotateFromNormal;
 use sf_physics::math::{Vec3, vec3};
 
@@ -198,10 +198,10 @@ fn the_size_of_a_map_springs_as_in_the_game() {
     });
 }
 
-fn a_hit(dice: &mut Dice) -> Option<Hit> {
-    let root_name = [None, Some("Block"), Some("other SPIKE"), Some("Spike")][dice.roll(4) as usize];
+fn a_hit(around: &[Option<Thing>], dice: &mut Dice) -> Option<Hit> {
+    let thing = dice.of(around);
     let distance = share(dice, 4.0);
-    root_name.map(|name| Hit { distance, root_name: name.to_owned() })
+    thing.map(|thing| Hit { thing, point: Vec3::ZERO, distance })
 }
 
 #[test]
@@ -211,6 +211,8 @@ fn a_spike_turns_away_from_the_wall_as_in_the_game() {
         let spike = stage.with("Spike", &["SpikeRotateFromNormal"]);
         let position: Vec3 = somewhere(dice);
         stage.set_position(spike, position);
+        let [block, other, root] = ["Block", "other SPIKE", "Spike"].map(|name| stage.create(name));
+        let around = [None, Some(block), Some(other), Some(stage.inside(root, "tip", &[]))];
         let (mut own, mut is_used) = (SpikeRotateFromNormal::default(), false);
         for _ in 0..5 {
             if dice.chance() {
@@ -218,7 +220,7 @@ fn a_spike_turns_away_from_the_wall_as_in_the_game() {
                 is_used = true;
             }
             if is_used {
-                stage.rays.borrow_mut().extend((0..4).map(|_| a_hit(dice)));
+                *stage.rays.borrow_mut() = Some((0..4).map(|_| a_hit(&around, dice)).collect());
             }
             own.update(spike, &mut stage);
             stage.looked.borrow_mut().drain(..).for_each(|look| answers.say(look));

@@ -1,5 +1,6 @@
 use sf_level_editor::action::Action;
-use sf_level_editor::level_manager::{LevelManager, PopulateError, generate_new_seed};
+use sf_level_editor::error::EditorError;
+use sf_level_editor::level_manager::{LevelManager, generate_new_seed};
 use sf_level_editor::level_object::WeaponObjectId;
 use sf_level_editor::level_object_properties::LevelObjectProperties;
 use sf_level_editor::resources_manager::{ResourcesManager, ThemeProps, theme_in_use};
@@ -13,13 +14,14 @@ use crate::answers::{Answers, compare, list, yes};
 use crate::dice::Dice;
 use crate::stage::{Stage, bits, less, share, somewhere, turned};
 
-const KNOWN: [(&str, &[&str]); 6] = [
+pub const KNOWN: [(&str, &[&str]); 7] = [
     ("Block", &["BoxCollider", "MeshRenderer"]),
     ("Spike", &["MeshRenderer", "SpikeRotateFromNormal", "BoxCollider"]),
     ("Barrel", &["MeshRenderer", "BoxCollider", "Rigidbody", "NetworkComponentTAG"]),
     ("Chain", &["EnableAfterFrame", "ConstantForce", "HingeJoint", "Rigidbody"]),
     ("Weapon", &["EditorCollider", "RemoveOnLevelChange"]),
     ("Ground", &["MeshRenderer", "BoxCollider", "HingeJoint"]),
+    ("Flipper", &["BoxCollider", "MeshRenderer", "ProprFlipAroundYIndeadOfX"]),
 ];
 
 const UNKNOWN: &str = "nothing known";
@@ -42,7 +44,7 @@ fn half(dice: &mut Dice) -> f32 {
     dice.roll(2) as f32 * 180.0
 }
 
-fn prefab(stage: &mut Stage, dice: &mut Dice, name: &str, kinds: &[&'static str]) -> Thing {
+pub fn prefab(stage: &mut Stage, dice: &mut Dice, name: &str, kinds: &[&'static str]) -> Thing {
     let own = stage.with(name, kinds);
     let rotation = turned(quarter(dice), half(dice));
     stage.set_rotation(own, rotation);
@@ -66,19 +68,22 @@ fn theme(stage: &mut Stage, dice: &mut Dice, index: u32) -> ThemeProps {
     ThemeProps { theme_name, shall_tile: false, back_ground_object, ground_material, theme_material, vegetation_props }
 }
 
+pub fn managers(stage: &mut Stage, dice: &mut Dice, placeable_objects: Vec<Thing>) -> (ResourcesManager, LevelManager) {
+    let character_object = stage.with("resources", &["ResourcesManager"]);
+    let theme_props = dice.some(1, 3, |dice, index| theme(stage, dice, index));
+    let resources =
+        ResourcesManager { character_object, placeable_objects, theme_props, network_spawnable_objects: vec![] };
+    stage.with("levels", &["LevelManager"]);
+    (resources, LevelManager::default())
+}
+
 impl Editor {
     fn start(dice: &mut Dice) -> Self {
         let mut stage = Stage::start(dice);
-        let placeable_objects = KNOWN.map(|(name, kinds)| prefab(&mut stage, dice, name, kinds)).to_vec();
+        let placeable_objects = KNOWN[..6].iter().map(|(name, kinds)| prefab(&mut stage, dice, name, kinds)).collect();
         let gun = ["WeaponPickUp", "Rigidbody", "BoxCollider"];
         stage.weapons = dice.some(1, 3, |dice, index| prefab(&mut stage, dice, &format!("gun {index}"), &gun));
-        let character_object = stage.with("resources", &["ResourcesManager"]);
-        let theme_props = dice.some(1, 3, |dice, index| theme(&mut stage, dice, index));
-        let network_spawnable_objects = vec![];
-        let resources =
-            ResourcesManager { character_object, placeable_objects, theme_props, network_spawnable_objects };
-        stage.with("levels", &["LevelManager"]);
-        let mut levels = LevelManager::default();
+        let (resources, mut levels) = managers(&mut stage, dice, placeable_objects);
         levels.add_spawn_point_refs((1..5).map(|index| stage.create(&format!("spawn {index}"))).collect());
         (0..dice.roll(3)).for_each(|_| levels.add_on_cleared_action(Action::GenerateSnapCornersFaces));
         (0..dice.roll(3)).for_each(|_| levels.add_on_object_added_action(Action::SetHasBeenTouched));
@@ -242,7 +247,7 @@ impl Editor {
         });
         let (resources, heard, stage) = (&self.resources, &mut self.heard, &mut self.stage);
         match self.levels.populate_level(level.as_ref(), resources, heard, stage) {
-            Err(PopulateError::NoLevel) => Ok(()),
+            Err(EditorError::NoLevel) => Ok(()),
             loaded => Ok(loaded?),
         }
     }
@@ -270,35 +275,34 @@ impl Editor {
         let props = own.generate_random_theme_props(ground, i32::MIN, theme, stage).expect("a cube is a block");
         stage.tell(answers);
         answers.say(yes(props.is_empty()));
-        for (name, _) in KNOWN {
+        for (name, _) in &KNOWN[..6] {
             let properties = LevelObjectProperties::get_object_properties_for(&name.to_uppercase(), stage);
             stage.tell(answers);
             tell_properties(properties, answers);
         }
     }
+}
 
-    fn tell(&mut self, answers: &mut Answers) {
-        let (levels, stage) = (&self.levels, &self.stage);
-        answers.say(format_args!("theme {}", levels.theme));
-        let placed = levels.placed_level_objects();
-        for id in placed {
-            let own = levels.level_object(*id);
-            let [position, offset, scale] = [own.position, own.offset_from_position, own.scale].map(bits);
-            let (thing, rotation) = (stage.name(own.visible_object), bits(own.rotation.to_array()));
-            let mirror = place_of(own.mirror_object, placed);
-            let (seed, has_plants) = (own.vegetation_seed, yes(own.has_vegetation()));
-            let words = format!("{position} {offset} {rotation} {scale} {seed} {has_plants} {}", own.network_id);
-            answers.say(format_args!("{thing} {} {words} {mirror}", own.id));
-            tell_properties(own.object_properties, answers);
-        }
-        let placed: &[WeaponObjectId] = levels.placed_weapon_objects();
-        for id in placed {
-            let own = levels.weapon_object(*id);
-            let (thing, mirror) = (stage.name(own.visible_object), place_of(own.mirror_object, placed));
-            let weapon = own.weapon_name.as_deref().unwrap_or("nothing");
-            answers.say(format_args!("{thing} {} {weapon} {} {mirror}", own.index, bits(own.position)));
-            tell_properties(own.object_properties, answers);
-        }
+pub fn tell_the_level(levels: &LevelManager, stage: &Stage, answers: &mut Answers) {
+    answers.say(format_args!("theme {}", levels.theme));
+    let placed = levels.placed_level_objects();
+    for id in placed {
+        let own = levels.level_object(*id);
+        let [position, offset, scale] = [own.position, own.offset_from_position, own.scale].map(bits);
+        let (thing, rotation) = (stage.name(own.visible_object), bits(own.rotation.to_array()));
+        let mirror = place_of(own.mirror_object, placed);
+        let (seed, has_plants) = (own.vegetation_seed, yes(own.has_vegetation()));
+        let words = format!("{position} {offset} {rotation} {scale} {seed} {has_plants} {}", own.network_id);
+        answers.say(format_args!("{thing} {} {words} {mirror}", own.id));
+        tell_properties(own.object_properties, answers);
+    }
+    let placed: &[WeaponObjectId] = levels.placed_weapon_objects();
+    for id in placed {
+        let own = levels.weapon_object(*id);
+        let (thing, mirror) = (stage.name(own.visible_object), place_of(own.mirror_object, placed));
+        let weapon = own.weapon_name.as_deref().unwrap_or("nothing");
+        answers.say(format_args!("{thing} {} {weapon} {} {mirror}", own.index, bits(own.position)));
+        tell_properties(own.object_properties, answers);
     }
 }
 
@@ -353,7 +357,7 @@ fn levels_are_built_as_in_the_game() {
             answers.say(format_args!("heard {}", own.heard.len()));
             own.heard.clear();
             own.stage.end_the_frame();
-            own.tell(answers);
+            tell_the_level(&own.levels, &own.stage, answers);
             own.stage.tell_the_scene(answers);
         }
     });

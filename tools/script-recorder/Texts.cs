@@ -73,8 +73,8 @@ static class Texts
         Engine.On("Font::get_material", new Get(own => Engine.Address(OfFonts[own])));
         Engine.On("Light::INTERNAL_get_color", new Give((own, color) => WriteColor(color, Lamp)));
         Engine.On("Camera::set_orthographicSize", new SetShare((own, size) => Tall = size));
-        Engine.On("Camera::INTERNAL_CALL_WorldToScreenPoint", new Bring((own, from, to) => Objects.Write(to, Objects.Read(from))));
-        Engine.On("Camera::INTERNAL_CALL_ScreenPointToRay", new Bring((own, from, to) => Marshal.Copy(new float[6], 0, to, 6)));
+        Engine.On("Camera::INTERNAL_CALL_WorldToScreenPoint", new Bring((own, from, to) => Objects.Write(to, ToTheScreen(Objects.Read(from)))));
+        Engine.On("Camera::INTERNAL_CALL_ScreenPointToRay", new Bring((own, from, to) => Marshal.Copy(RayThrough(Objects.Read(from)), 0, to, 6)));
         Engine.On("Canvas::set_worldCamera", new Give((own, camera) => Seen = (Camera)Engine.At(camera)));
         Engine.On("Canvas::get_worldCamera", new Get(own => Engine.Address(Seen)));
         Engine.On("Canvas::get_renderMode", new Count(own => (int)(Seen == null ? RenderMode.ScreenSpaceOverlay : RenderMode.ScreenSpaceCamera)));
@@ -88,6 +88,8 @@ static class Texts
         Engine.On("Collider::get_attachedRigidbody", new Get(own => IntPtr.Zero));
     }
 
+    public static Func<Vector3, Vector3> ToTheScreen = at => at;
+    public static Func<Vector3, float[]> RayThrough = at => new float[6];
     public static Func<IntPtr, IntPtr, IntPtr, byte> Meets = (from, along, into) => FindUnderTheMouse(into);
 
     public static void Use()
@@ -152,13 +154,14 @@ static class Texts
     static byte FindUnderTheMouse(IntPtr into)
     {
         if (UnderTheMouse == null) return 0;
-        Hand(into, UnderTheMouse.GetComponent<Collider>(), 0f);
+        Hand(into, UnderTheMouse.GetComponent<Collider>(), 0f, Vector3.zero);
         return 1;
     }
 
-    public static void Hand(IntPtr into, Collider met, float distance)
+    public static void Hand(IntPtr into, Collider met, float distance, Vector3 at)
     {
         const int DistanceAt = 28, ColliderAt = 40;
+        Objects.Write(into, at);
         Marshal.Copy(new[] { distance }, 0, new IntPtr(into.ToInt64() + DistanceAt), 1);
         Marshal.WriteIntPtr(into, ColliderAt, Engine.Address(met));
     }
