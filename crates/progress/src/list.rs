@@ -10,10 +10,10 @@ use crate::report::{self, Kind, Part, Report, State};
 
 const PLAYS: (&str, &[&str]) = ("docs/compared/plays.toml", &["characters", "physics", "stage"]);
 const MAPS: (&str, &[&str]) = ("docs/compared/maps.toml", &["characters", "physics", "stage", "world"]);
-const MATCHES: (&str, &[&str]) = ("docs/compared/matches.toml", &["characters", "game", "physics", "stage"]);
+const MATCHES: (&str, &[&str]) = ("docs/compared/matches.toml", &["characters", "game", "physics", "runtime", "stage"]);
 const PICTURES: (&str, &[&str]) = ("docs/compared/pictures.toml", &["client", "maps"]);
 const FRAMES: (&str, &[&str]) =
-    ("docs/compared/frames.toml", &["characters", "client", "game", "maps", "physics", "stage"]);
+    ("docs/compared/frames.toml", &["characters", "client", "game", "maps", "physics", "runtime", "stage"]);
 
 pub const FOLDER: &str = "docs/progress";
 

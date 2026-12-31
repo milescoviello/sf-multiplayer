@@ -52,9 +52,10 @@ stale is not ready to merge.
 `main`. Nobody edits or commits that picture.
 
 - A comparison counts only for the exact code it ran with: `docs/compared/plays.toml` for `characters`, `physics` and
-  `stage`, `matches.toml` for those and `game`, `maps.toml` for those and `world`, `pictures.toml` for `client` and
-  `maps`, `frames.toml` for all of these but `world`. A pull request that changes `src/` of one of these crates runs the
-  comparison again on its final, rebased code and commits the result, written by `sf-progress note`, never by hand. [DEVELOPMENT.md](docs/DEVELOPMENT.md) has the commands.
+  `stage`, `maps.toml` for those and `world`, `matches.toml` for those and `game` and `runtime`, `pictures.toml` for
+  `client` and `maps`, `frames.toml` for all of these but `world`. A pull request that changes `src/` of one of these
+  crates runs the comparison again on its final, rebased code and commits the result, written by `sf-progress note`, never
+  by hand. [DEVELOPMENT.md](docs/DEVELOPMENT.md) has the commands.
 - Read the progress comment on the pull request before the merge. Nothing may stand under "Worse than before" except
   what the pull request makes worse on purpose and explains. "Drawn, not the same picture yet" for every map means the
   comparison did not run again.

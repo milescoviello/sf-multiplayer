@@ -35,6 +35,7 @@ static class Program
             Pointing.Record(answers);
             Chat.Record(answers);
             Lobby.Record(answers);
+            Geometry.Record(answers);
         }
         Environment.Exit(0);
         return 0;

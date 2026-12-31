@@ -1844,6 +1844,7 @@ dependencies = [
  "sf-maps",
  "sf-physics",
  "sf-protocol",
+ "sf-runtime",
  "sf-stage",
  "sf-world",
 ]
@@ -1884,6 +1885,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-poly2tri"
+version = "1.0.0"
+dependencies = [
+ "sf-runtime",
+]
+
+[[package]]
 name = "sf-progress"
 version = "1.0.0"
 dependencies = [
@@ -1902,6 +1910,10 @@ version = "1.0.0"
 dependencies = [
  "sf-protocol",
 ]
+
+[[package]]
+name = "sf-runtime"
+version = "1.0.0"
 
 [[package]]
 name = "sf-server"

@@ -38,3 +38,9 @@ This repository:
 
 3. Contains a port of NVIDIA PhysX in crates/physics, under the 3-clause BSD
    license in crates/physics/LICENSE.
+
+4. Contains a port of Poly2Tri in crates/poly2tri, under the 3-clause BSD
+   license in crates/poly2tri/LICENSE.
+
+5. Contains a port of math functions of AMD in crates/runtime/src/math, under
+   the MIT license in crates/runtime/LICENSE.

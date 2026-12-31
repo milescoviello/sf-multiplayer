@@ -168,4 +168,4 @@ Issues and PRs welcome.
 
 ## License
 
-MIT ([`LICENSE`](LICENSE)). [`crates/physics`](crates/physics) is ported from NVIDIA PhysX and keeps its 3-clause BSD license ([`LICENSE`](crates/physics/LICENSE)). The game's files are not included: they are Landfall's, and come from your own copy of the game.
+MIT ([`LICENSE`](LICENSE)). [`crates/physics`](crates/physics) is ported from NVIDIA PhysX and [`crates/poly2tri`](crates/poly2tri) from Poly2Tri; both keep their 3-clause BSD licenses ([PhysX](crates/physics/LICENSE), [Poly2Tri](crates/poly2tri/LICENSE)). Some math in [`crates/runtime`](crates/runtime) is ported from AMD ([MIT](crates/runtime/LICENSE)). The game's files are not included: they are Landfall's, and come from your own copy of the game.
