@@ -19,6 +19,14 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - A gun fires in the direction in which slow motion showed it last, not in the one it had before.
 - The guns of the ghost maps are ghosts for the first 6 to 9 seconds, as in the game, and nobody can take them before.
 - Chains look as thick as in the game while a map slides in.
+## 2026-12-31: flames, snow and lightning like in the game
+
+- In the client without Unity every gun has its muzzle flame. It was a dot, because the flame was turned to the camera
+  and cut to a third of its size.
+- Snow and sparks meet walls and platforms: snow lands, and shells tumble, bounce and stay on the floor.
+- Lightning crackles around lasers.
+- Leaves, sand and fireflies drift in the wind and in the currents of the game, smoke rises as it does there, and about
+  300 effects that never turned now do.
 
 ## 2026-12-31: moving platforms are there to be seen
 

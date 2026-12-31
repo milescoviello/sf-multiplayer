@@ -70,10 +70,12 @@ fn slopes(at: Vec3, frequency: f32) -> [f32; 2] {
     let across = right_high - left_high - right_low + left_low;
     let whole = all_back - high_back - right_back + left_back - right_high + left_high + right_low - left_low;
     std::array::from_fn(|axis| {
-        let [a, b, c, d, e, f, g, h] = own.map(|slope| slope[axis]);
-        let front = (a + share[0] * (b - a)) + ((c - a) + share[0] * (d - c - b + a)) * share[1];
-        let back = (e - a) + share[0] * (f - e - b + a);
-        let between = (g - e - c + a) + share[0] * (h - g - f + e - d + c + b - a);
+        let own = own.map(|slope| slope[axis]);
+        let front = (own[0] + share[0] * (own[1] - own[0]))
+            + ((own[2] - own[0]) + share[0] * (own[3] - own[2] - own[1] + own[0])) * share[1];
+        let back = (own[4] - own[0]) + share[0] * (own[5] - own[4] - own[1] + own[0]);
+        let between = (own[6] - own[4] - own[2] + own[0])
+            + share[0] * (own[7] - own[6] - own[5] + own[4] - own[3] + own[2] + own[1] - own[0]);
         let blended = (back + between * share[1]) * share[2] + front;
         let other = share[1 - axis];
         let (step, step_back) = if axis == 0 { (right_low, right_back) } else { (left_high, high_back) };

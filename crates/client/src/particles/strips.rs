@@ -43,15 +43,15 @@ impl Emitter {
         let own = self.system.strips.iter();
         own.flat_map(move |strips| {
             self.particles.iter().filter(|particle| !particle.strip.is_empty()).map(move |particle| {
-                let share = particle.shares.strip;
+                let drawn = particle.shares.strip;
                 let life = particle.age / particle.lifetime;
                 let width = if strips.wide_as_particles { self.width_of(particle, shape) } else { 1.0 };
                 let outline =
                     Line { points: &self.points(particle, strips.in_world), corner_vertices: 0, cap_vertices: 0 }
-                        .outline(|way| width * amount(&strips.width_along, way, share) / 2.0);
+                        .outline(|way| width * amount(&strips.width_along, way, drawn) / 2.0);
                 let own = if strips.in_their_color { self.color(particle) } else { [1.0; 4] };
-                let over_life = tint(&strips.color_over_life, life, share);
-                let along = tint(&strips.color_along, 0.0, share);
+                let over_life = tint(&strips.color_over_life, life, drawn);
+                let along = tint(&strips.color_along, 0.0, drawn);
                 Strip { outline, color: std::array::from_fn(|part| own[part] * over_life[part] * along[part]) }
             })
         })

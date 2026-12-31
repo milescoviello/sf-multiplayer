@@ -591,8 +591,8 @@ impl Emitter {
     /// The engine keeps some directions in the world and some in the object, and particles live in either of them.
     fn directed(&self, toward: Vec3, is_in_the_world: bool) -> Vec3 {
         match (self.system.in_world, is_in_the_world) {
-            (true, false) => (self.world.matrix3 * toward).into(),
-            (false, true) => (self.world.matrix3.inverse() * toward).into(),
+            (true, false) => self.world.matrix3 * toward,
+            (false, true) => self.world.matrix3.inverse() * toward,
             _ => toward,
         }
     }

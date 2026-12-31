@@ -439,6 +439,14 @@ impl Viewer {
         self.soundtrack.iter_mut().for_each(|own| own.update(speaker, seconds, is_quieted, random));
     }
 
+    fn move_the_particles(&mut self, seconds: f32) {
+        let Some(open) = &mut self.open else { return };
+        open.painter.step(seconds);
+        if let Some((_, game)) = played(&mut self.online, &mut self.local_match) {
+            open.painter.let_the_particles_meet(&Obstacles::of(&game.stage.scene));
+        }
+    }
+
     fn draw(&mut self) -> Result<(), Box<dyn Error>> {
         let in_menu = self.level == 0 && self.custom.is_none();
         let paused = self.is_paused();
@@ -484,10 +492,7 @@ impl Viewer {
         let online =
             Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds, pause_time: 1.0 };
         let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
-        self.open.iter_mut().for_each(|open| open.painter.step(times.seconds));
-        if let Some(((_, game), open)) = played(&mut self.online, &mut self.local_match).zip(self.open.as_mut()) {
-            open.painter.let_the_particles_meet(&Obstacles::of(&game.stage.scene));
-        }
+        self.move_the_particles(times.seconds);
         let asked = self.move_the_camera_rig(&times);
         self.update_the_music(&times, in_menu || paused);
         let shake = self.options.shake();
