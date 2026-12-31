@@ -246,24 +246,19 @@ impl Painter {
         self.ribbons = Some(Ribbons::new(&self.gpu, &mut self.surfaces, art, &materials));
     }
 
-    pub fn move_maps(&mut self, [leaving, newest]: &[Option<MapNow>; 2]) -> Option<Vec<Affine3A>> {
+    pub fn move_maps(&mut self, [leaving, newest]: &[Option<MapNow>; 2]) {
         if let (Some(leaving), Some(_)) = (leaving, &self.next_map) {
             let map = self.map.take();
-            self.map = map.map(|map| self.move_objects(map, leaving).0);
+            self.map = map.map(|map| self.move_objects(map, leaving));
         }
-        let newest = newest.as_ref()?;
+        let Some(newest) = newest else { return };
         let is_next = self.next_map.is_some();
-        let map = self.next_map.take().or_else(|| self.map.take())?;
-        let (map, world) = self.move_objects(map, newest);
+        let Some(map) = self.next_map.take().or_else(|| self.map.take()) else { return };
+        let map = self.move_objects(map, newest);
         *(if is_next { &mut self.next_map } else { &mut self.map }) = Some(map);
-        Some(world)
     }
 
-    fn move_objects(
-        &mut self,
-        mut map: Map,
-        MapNow { places, looks, playing_particles }: &MapNow,
-    ) -> (Map, Vec<Affine3A>) {
+    fn move_objects(&mut self, mut map: Map, MapNow { places, looks, playing_particles }: &MapNow) -> Map {
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
@@ -276,7 +271,7 @@ impl Painter {
         }
         let world = map.stage.place_nodes(places.clone());
         map.swarm.place(&map.particles, &world, map.slid);
-        (map, world)
+        map
     }
 
     pub fn step(&mut self, seconds: f32) {

@@ -4,14 +4,12 @@ use std::sync::Arc;
 use fastrand::Rng;
 use sf_characters::{Clips, OneShot};
 use sf_game::chat_manager::ChatClip;
-use sf_maps::sound::{Bus, FighterSounds, MapSounds, Sound, SoundId, Sounds, WeaponSounds};
-use sf_stage::MapSound;
+use sf_maps::sound::{Bus, FighterSounds, Sound, SoundId, Sounds, WeaponSounds};
 
 use crate::mixer::{Origin, Tone, Voice};
 
 const RIGHT_AFTER_THE_SHOT: f32 = 0.1;
 const NEAR_HIT_VOLUME: f32 = 0.2;
-const GHOST_COOLDOWN: f32 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Noise {
@@ -19,17 +17,6 @@ pub enum Noise {
     Hit { weapon: u8, after_seconds: f32, heard: [Option<usize>; 2] },
     Won { choice: Option<usize> },
     Chats(ChatClip),
-    GhostPlatform,
-    BreakingIce { clip: usize },
-}
-
-impl From<MapSound> for Noise {
-    fn from(sound: MapSound) -> Self {
-        match sound {
-            MapSound::GhostPlatform => Self::GhostPlatform,
-            MapSound::BreakingIce { clip } => Self::BreakingIce { clip },
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -41,10 +28,18 @@ pub struct Sounding {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hum {
     pub origin: Origin,
-    pub sound: SoundId,
+    pub sound: Option<SoundId>,
     pub loops: bool,
     pub bus: Bus,
     pub tone: Tone,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SoundOfAThing {
+    pub origin: Origin,
+    pub bus: Bus,
+    pub sound: SoundId,
+    pub volume: f32,
 }
 
 struct Cue<'a> {
@@ -56,7 +51,7 @@ pub struct Noises {
     sounds: FighterSounds,
     loaded: HashMap<SoundId, Arc<Sound>>,
     random: Rng,
-    ghost_counter: f32,
+    soon: Vec<SoundId>,
 }
 
 fn clips_of(sounds: &FighterSounds, clips: Clips) -> &[SoundId] {
@@ -102,14 +97,13 @@ fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
         Noise::Chats(ChatClip::EndType) => (&sounds.typing_ends, 1.0),
         Noise::Chats(ChatClip::StartBubble) => (&sounds.talks, 1.0),
         Noise::Chats(ChatClip::UpdateBubble) => (&sounds.talks_on, 1.0),
-        Noise::GhostPlatform | Noise::BreakingIce { .. } => return vec![],
     };
     vec![Cue { choices, volume }]
 }
 
 impl Noises {
     pub fn new(sounds: FighterSounds) -> Self {
-        Self { sounds, loaded: HashMap::new(), random: Rng::new(), ghost_counter: 0.0 }
+        Self { sounds, loaded: HashMap::new(), random: Rng::new(), soon: vec![] }
     }
 
     pub fn tone(noise: Noise) -> Option<Tone> {
@@ -117,19 +111,11 @@ impl Noises {
         tone.map(|tone| Tone { pitch: tone.pitch, volume: tone.volume, cutoff: f32::INFINITY, pan: 0.0 })
     }
 
-    pub fn step(&mut self, seconds: f32) {
-        self.ghost_counter += seconds;
+    pub fn prepare(&mut self, soon: Vec<SoundId>) {
+        self.soon = soon;
     }
 
-    pub fn voices(
-        &mut self,
-        Sounding { by, noise }: Sounding,
-        files: &Sounds,
-        map: &MapSounds,
-    ) -> sf_maps::Result<Vec<Voice>> {
-        if matches!(noise, Noise::GhostPlatform | Noise::BreakingIce { .. }) {
-            return self.map_voice(by, noise, map, files);
-        }
+    pub fn voices(&mut self, Sounding { by, noise }: Sounding, files: &Sounds) -> sf_maps::Result<Vec<Voice>> {
         let cues = cues(&self.sounds, noise);
         let picked = cues.into_iter().filter_map(|cue| Some((self.random.choice(cue.choices)?.clone(), cue.volume)));
         let picked: Vec<(SoundId, f32)> = picked.collect();
@@ -138,35 +124,17 @@ impl Noises {
         picked.into_iter().map(voice).collect()
     }
 
-    fn platform_is_heard(&mut self) -> bool {
-        let is_heard = self.ghost_counter >= GHOST_COOLDOWN;
-        self.ghost_counter = if is_heard { 0.0 } else { self.ghost_counter };
-        is_heard
+    pub fn voice_of(&mut self, own: &SoundOfAThing, files: &Sounds) -> sf_maps::Result<Voice> {
+        Ok(Voice::new(self.load(&own.sound, files)?, own.volume).from(own.origin).on(own.bus))
     }
 
-    fn map_voice(
-        &mut self,
-        by: Option<u8>,
-        noise: Noise,
-        map: &MapSounds,
-        files: &Sounds,
-    ) -> sf_maps::Result<Vec<Voice>> {
-        let sound = match noise {
-            Noise::GhostPlatform if self.platform_is_heard() => self.random.choice(&map.ghost_platform),
-            Noise::BreakingIce { clip } => map.ice_destruction.get(clip),
-            _ => None,
-        };
-        let Some(sound) = sound.cloned() else { return Ok(vec![]) };
-        let origin = by.map_or(Origin::Game, Origin::Player);
-        Ok(vec![Voice::new(self.load(&sound, files)?, 1.0).from(origin)])
+    pub fn hums(&mut self, hum: &Hum, files: &Sounds) -> sf_maps::Result<Option<Voice>> {
+        let Some(sound) = &hum.sound else { return Ok(None) };
+        let voice = Voice::new(self.load(sound, files)?, 1.0).from(hum.origin).on(hum.bus);
+        Ok(Some(if hum.loops { voice.repeating() } else { voice }))
     }
 
-    pub fn hums(&mut self, hum: &Hum, files: &Sounds) -> sf_maps::Result<Voice> {
-        let voice = Voice::new(self.load(&hum.sound, files)?, 1.0).from(hum.origin).on(hum.bus);
-        Ok(if hum.loops { voice.repeating() } else { voice })
-    }
-
-    fn load(&mut self, sound: &SoundId, files: &Sounds) -> sf_maps::Result<Arc<Sound>> {
+    pub fn load(&mut self, sound: &SoundId, files: &Sounds) -> sf_maps::Result<Arc<Sound>> {
         if let Some(loaded) = self.loaded.get(sound) {
             return Ok(loaded.clone());
         }
@@ -175,7 +143,7 @@ impl Noises {
         Ok(loaded)
     }
 
-    fn missing(&self, map: &MapSounds) -> Option<SoundId> {
+    fn missing(&self) -> Option<SoundId> {
         let FighterSounds { throws, wins, jumps, lands, steps, swings, hits, parries, .. } = &self.sounds;
         let FighterSounds { block_starts, blocks, deaths, typing_starts, typing_ends, talks, talks_on, .. } =
             &self.sounds;
@@ -186,31 +154,11 @@ impl Noises {
                 .into_iter()
                 .chain(&weapon.hits)
         });
-        let mut all = fights
-            .into_iter()
-            .chain(chats)
-            .chain(weapons)
-            .flatten()
-            .chain(map.ghost_platform.iter())
-            .chain(map.ice_destruction.iter());
+        let mut all = fights.into_iter().chain(chats).chain(weapons).flatten().chain(&self.soon);
         all.find(|sound| !self.loaded.contains_key(*sound)).cloned()
     }
 
-    pub fn load_next(&mut self, files: &Sounds, map: &MapSounds) -> sf_maps::Result<bool> {
-        self.missing(map).map_or(Ok(false), |sound| self.load(&sound, files).map(|_| true))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_ghost_platform_is_heard_once_in_a_tenth_of_a_second() {
-        let mut ghost = Noises::new(FighterSounds::default());
-        ghost.step(0.09);
-        assert!(!ghost.platform_is_heard());
-        ghost.step(0.02);
-        assert!(ghost.platform_is_heard() && !ghost.platform_is_heard());
+    pub fn load_next(&mut self, files: &Sounds) -> sf_maps::Result<bool> {
+        self.missing().map_or(Ok(false), |sound| self.load(&sound, files).map(|_| true))
     }
 }

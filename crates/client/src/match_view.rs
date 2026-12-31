@@ -3,13 +3,13 @@ use sf_characters::{MAP, News, START};
 use sf_game::{Game, Happening, OnScreen, Passed};
 use sf_maps::{GameMap, NodeId, Part};
 use sf_physics::math::vec3;
-use sf_stage::{Frame, Happening as Heard};
+use sf_stage::{Frame, Happening as Heard, MapSound};
 
 use crate::announcer::Announcer;
 use crate::fight::{Fight, drawn, flat, placed};
 use crate::gestures::Gesture;
-use crate::hums::MapHums;
-use crate::noises::{Hum, Noise, Sounding};
+use crate::map_sounds::{MapSounds, OneShotOnTheMap};
+use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
 use crate::painter::{Loose, MapNow};
 use crate::render::Player;
 use crate::show::{Props, Show};
@@ -46,7 +46,7 @@ impl Drawn {
 
 pub struct MatchView {
     pub show: Show,
-    pub map_hums: MapHums,
+    pub map_sounds: MapSounds,
     shown: Drawn,
     coming: Option<Drawn>,
     coming_map_name: Option<String>,
@@ -67,7 +67,7 @@ impl MatchView {
         let places = game.start_scene().map_or_else(Vec::new, |start| start.places_in_the_room.clone());
         Self {
             show: Show::new(props),
-            map_hums: MapHums::default(),
+            map_sounds: MapSounds::default(),
             shown: Drawn::Room { places },
             coming: None,
             coming_map_name: None,
@@ -105,11 +105,13 @@ impl MatchView {
         let head = slot_of_the_king.and_then(|king| self.show.head_before_the_late_update(king));
         game.crown.update(|_| head.map(|Vec3 { x, y, z }| vec3(x, y, z)));
         self.show.crown(&Fight::of(game), game.crown.position.map(drawn));
-        self.map_hums.step(seconds);
         let mut turn = None;
         for happening in std::mem::take(&mut game.happened) {
             turn = self.tell(game, &happening).or(turn);
         }
+        let level = if self.coming.is_some() { game.map_that_leaves() } else { Some(MAP) };
+        let level = level.and_then(|level| game.brawl.levels.get(&level));
+        self.map_sounds.update(level, &game.stage, seconds);
         if let Some(announcer) = &mut self.show.props.announcer {
             announcer.step(frame, realtime_seconds);
         }
@@ -157,7 +159,9 @@ impl MatchView {
             }
             Happening::MapComes => {
                 self.shown = self.coming.take().unwrap_or(Drawn::Map { places_in_file: vec![] });
-                self.map_hums.arrive();
+                if let Drawn::Map { places_in_file } = &self.shown {
+                    self.map_sounds.arrive(places_in_file, game.brawl.levels.get(&MAP));
+                }
                 Some(MapTurn::Show)
             }
             Happening::MapInfoHides => {
@@ -222,8 +226,11 @@ impl MatchView {
         }
         for news in news {
             match news {
-                News::Happened { level: MAP, what: Heard::Heard(sound) } => {
-                    self.show.make(Sounding { by: None, noise: sound.into() });
+                News::Happened { level: MAP, what: Heard::Heard(MapSound::GhostPlatform) } => {
+                    self.show.play_the_ghost_platform();
+                }
+                News::Happened { level: MAP, what: Heard::PlayedOneShot { node, clip, volume, pitch } } => {
+                    self.map_sounds.play(OneShotOnTheMap { node, clip, volume, pitch });
                 }
                 News::BossWeaponIsGone { ability } => {
                     self.lost_boss_weapons.extend(level_with_the_boss_weapon(&game.files.pack.maps, ability));
@@ -263,8 +270,14 @@ impl MatchView {
         self.show.take_noises()
     }
 
+    pub fn take_one_shots(&mut self) -> Vec<SoundOfAThing> {
+        let mut played = self.show.take_one_shots();
+        played.extend(self.map_sounds.take_played());
+        played
+    }
+
     pub fn hums(&self) -> Vec<Hum> {
-        self.show.hums().chain(self.map_hums.hums()).collect()
+        self.show.hums().chain(self.map_sounds.hums()).collect()
     }
 
     pub fn loose(&self, game: &Game) -> Loose<'_> {

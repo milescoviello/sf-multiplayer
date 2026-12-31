@@ -1,8 +1,9 @@
 use super::Art;
 use crate::extract::MAIN_SCENE;
-use crate::extract::hierarchy::{Hierarchy, RawNode};
+use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::extract::scripts;
-use crate::managed::Value;
+use crate::extract::start_scene::{list, pointers, reference};
+use crate::managed::Record;
 use crate::sound::{Bus, SoundId};
 use crate::unity::{Pointer, Reader, Result, fail};
 
@@ -12,7 +13,8 @@ const AUDIO_LOW_PASS_FILTER: i32 = 169;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Voice {
     pub node: usize,
-    pub sounds: Vec<SoundId>,
+    pub sound: Option<SoundId>,
+    pub plays_at_once: bool,
     pub loops: bool,
     pub volume: f32,
     pub cutoff: f32,
@@ -21,6 +23,29 @@ pub struct Voice {
     pub pan: f32,
     pub bus: Bus,
     pub grows_with_speed: Option<[f32; 2]>,
+    pub pans_with_its_place: bool,
+    pub laser: Option<Laser>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Laser {
+    pub ray: usize,
+    pub hit: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OneShots {
+    pub node: usize,
+    pub source: usize,
+    pub at_the_start: bool,
+    pub clips: Vec<SoundId>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Songs {
+    pub of_the_map: Option<SoundId>,
+    pub of_the_boss_weapon: Option<SoundId>,
+    pub when_it_is_gone: Option<SoundId>,
 }
 
 pub(crate) struct AudioSource {
@@ -81,45 +106,129 @@ impl AudioSource {
     }
 }
 
+impl Voice {
+    pub fn at_new_places(&self, new: impl Fn(usize) -> Option<usize>) -> Option<Self> {
+        let laser = self.laser.and_then(|Laser { ray, hit }| Some(Laser { ray: new(ray)?, hit: new(hit)? }));
+        Some(Self { node: new(self.node)?, laser, ..self.clone() })
+    }
+}
+
+impl OneShots {
+    pub fn at_new_places(&self, new: impl Fn(usize) -> Option<usize>) -> Option<Self> {
+        Some(Self { node: new(self.node)?, source: new(self.source)?, ..self.clone() })
+    }
+}
+
+fn script<'a>(raw: &'a RawNode, name: &str) -> Option<&'a Component> {
+    raw.components.iter().find(|part| part.script.as_deref() == Some(name))
+}
+
+fn ray_below(hierarchy: &Hierarchy, node: usize) -> Option<usize> {
+    let raw = &hierarchy.nodes[node];
+    if script(raw, "RayCast").is_some() {
+        return Some(node);
+    }
+    raw.children.iter().find_map(|below| ray_below(hierarchy, *below))
+}
+
 impl Art {
-    pub(super) fn voice(&self, node: usize, raw: &RawNode) -> Result<Option<Voice>> {
+    pub(super) fn voice(&self, hierarchy: &Hierarchy, node: usize) -> Result<Option<Voice>> {
+        let raw = &hierarchy.nodes[node];
         let Some(source) = AudioSource::of(&self.files, raw)?.filter(|source| source.enabled) else { return Ok(None) };
-        let script = |name: &str| raw.components.iter().find(|part| part.script.as_deref() == Some(name));
-        let mut sounds: Vec<SoundId> = source.sound.iter().map(SoundId::of).collect();
-        let mut loops = source.loops;
-        if let Some(random) = script("PlayRandomClip") {
-            let settings = self.settings.read(&self.files, &random.at)?.values;
-            let Value::List(clips) = settings.get("clips")? else { return fail("no list of sounds") };
-            for clip in clips {
-                let Value::Reference(clip) = clip else { return fail("a sound that is no object") };
-                sounds.extend(self.files.follow(&random.at, *clip)?.as_ref().map(SoundId::of));
-            }
-            loops = false;
-        } else if !source.plays_at_once {
-            return Ok(None);
+        let numbers = |name: &str, [one, other]: [&str; 2]| -> Result<Option<[f32; 2]>> {
+            let Some(own) = script(raw, name) else { return Ok(None) };
+            let settings = self.settings.read(&self.files, &own.at)?.values;
+            Ok(Some([settings.number(one)?, settings.number(other)?]))
+        };
+        let AudioSource { volume, cutoff, pitch, pan, bus, loops, plays_at_once, .. } = source;
+        Ok(Some(Voice {
+            node,
+            sound: source.sound.as_ref().map(SoundId::of),
+            plays_at_once,
+            loops,
+            volume,
+            cutoff,
+            pitch,
+            pitch_varies: numbers("RandomPitch", ["min", "max"])?.unwrap_or([1.0; 2]),
+            pan,
+            bus,
+            grows_with_speed: numbers("ChainSounds", ["multiplier", "lerpSpeed"])?,
+            pans_with_its_place: script(raw, "SoundPan").is_some(),
+            laser: self.laser(hierarchy, node)?,
+        }))
+    }
+
+    fn laser(&self, hierarchy: &Hierarchy, node: usize) -> Result<Option<Laser>> {
+        let Some(own) = script(&hierarchy.nodes[node], "LaserAudioHandler") else { return Ok(None) };
+        let settings = self.settings.read(&self.files, &own.at)?.values;
+        let hit = hierarchy.owner(&self.files, &own.at, reference(&settings, "hitSource")?)?;
+        Ok(ray_below(hierarchy, node).zip(hit).map(|(ray, hit)| Laser { ray, hit }))
+    }
+
+    pub(super) fn one_shots(&self, hierarchy: &Hierarchy, node: usize) -> Result<Vec<OneShots>> {
+        const SCRIPTS: [(&str, &str); 4] = [
+            ("PlayRandomClip", "clips"),
+            ("ShakeOnImpact", "impactClips"),
+            ("ParticleTrigger", "clips"),
+            ("IceDestructionAudio", "clips"),
+        ];
+        let mut found = Vec::new();
+        for (name, clips) in SCRIPTS {
+            let Some(own) = script(&hierarchy.nodes[node], name) else { continue };
+            let settings = self.settings.read(&self.files, &own.at)?.values;
+            let clips = pointers(&self.files, &own.at, list(&settings, clips)?)?.iter().map(SoundId::of).collect();
+            let other = if name == "ShakeOnImpact" {
+                hierarchy.owner(&self.files, &own.at, reference(&settings, "au")?)?
+            } else {
+                None
+            };
+            let source = other.unwrap_or(node);
+            found.push(OneShots { node, source, at_the_start: name == "PlayRandomClip", clips });
         }
-        let pitch_varies = match script("RandomPitch") {
-            Some(random) => {
-                let settings = self.settings.read(&self.files, &random.at)?.values;
-                [settings.number("min")?, settings.number("max")?]
+        Ok(found)
+    }
+
+    pub(super) fn songs(&self, hierarchy: &Hierarchy) -> Result<Songs> {
+        let mut found = Songs::default();
+        for part in hierarchy.nodes.iter().flat_map(|raw| &raw.components) {
+            let song = |settings: &Record, name: &str| -> Result<Option<SoundId>> {
+                Ok(self.files.follow(&part.at, reference(settings, name)?)?.as_ref().map(SoundId::of))
+            };
+            match part.script.as_deref() {
+                Some("MapInfo") => {
+                    found.of_the_map = song(&self.settings.read(&self.files, &part.at)?.values, "mapMusic")?;
+                }
+                Some("WeaponPickUp") => {
+                    let settings = self.settings.read(&self.files, &part.at)?.values;
+                    if settings.integer("sendTheMovementAbility")? >= 0 {
+                        found.of_the_boss_weapon = song(&settings, "specialMusic")?;
+                        found.when_it_is_gone = song(&settings, "soundEffect")?;
+                    }
+                }
+                _ => {}
             }
-            None => [1.0; 2],
-        };
-        let grows_with_speed = match script("ChainSounds") {
-            Some(chain) => {
-                let settings = self.settings.read(&self.files, &chain.at)?.values;
-                Some([settings.number("multiplier")?, settings.number("lerpSpeed")?])
-            }
-            None => None,
-        };
-        let AudioSource { volume, cutoff, pitch, pan, bus, .. } = source;
-        let voice = Voice { node, sounds, loops, volume, cutoff, pitch, pitch_varies, pan, bus, grows_with_speed };
-        Ok((!voice.sounds.is_empty()).then_some(voice))
+        }
+        Ok(found)
+    }
+
+    pub fn songs_of(&self, level: u32) -> Result<Songs> {
+        let name = format!("level{level}");
+        let songs = self.songs(&Hierarchy::scene(&self.files, &name)?);
+        self.files.close(&name);
+        songs
+    }
+
+    fn voice_of_the_game(&self, name: &str) -> Result<Voice> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let (node, _) = main.find_script(name)?;
+        self.voice(&main, node)?.map_or_else(|| fail(format!("{name} has no sound")), Ok)
     }
 
     pub fn fire(&self) -> Result<Voice> {
-        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let (node, _) = main.find_script("FlameAudioHandler")?;
-        self.voice(node, &main.nodes[node])?.map_or_else(|| fail("the fire has no sound"), Ok)
+        self.voice_of_the_game("FlameAudioHandler")
+    }
+
+    pub fn ghost_platform(&self) -> Result<Voice> {
+        self.voice_of_the_game("GhostPlatformSound")
     }
 }

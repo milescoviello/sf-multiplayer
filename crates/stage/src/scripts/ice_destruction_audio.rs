@@ -1,7 +1,7 @@
 use sf_maps::CallAction;
 
 use super::Script;
-use crate::level::{Happening, MapSound, Moment};
+use crate::level::{Happening, Moment};
 
 #[derive(Clone)]
 pub struct IceDestructionAudio {
@@ -14,25 +14,34 @@ impl IceDestructionAudio {
         Self { clips, counter: 0.0 }
     }
 
-    fn play_destruction(&mut self, moment: &mut Moment) {
+    pub fn play_destruction(&mut self, draw_whole: impl FnOnce([i32; 2]) -> f32) -> Option<usize> {
         const SECONDS_BETWEEN_CLIPS: f32 = 0.5;
         if self.counter < SECONDS_BETWEEN_CLIPS || self.clips < 1 {
-            return;
+            return None;
         }
-        let clip = moment.draw_whole([0, self.clips]) as usize;
-        moment.happened.push(Happening::Heard(MapSound::BreakingIce { clip }));
         self.counter = 0.0;
+        Some(draw_whole([0, self.clips]) as usize)
+    }
+
+    pub fn count(&mut self, seconds: f32) {
+        self.counter += seconds;
     }
 }
 
 impl Script for IceDestructionAudio {
     fn update(&mut self, moment: &mut Moment) {
-        self.counter += moment.seconds;
+        self.count(moment.seconds);
     }
 
     fn called(&mut self, action: CallAction, moment: &mut Moment) {
         if action == CallAction::PlayDestruction {
-            self.play_destruction(moment);
+            let clip = self.play_destruction(|limits| moment.draw_whole(limits));
+            moment.happened.extend(clip.map(|clip| Happening::PlayedOneShot {
+                node: moment.node,
+                clip,
+                volume: 1.0,
+                pitch: None,
+            }));
         }
     }
 }

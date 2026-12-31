@@ -15,8 +15,9 @@ pub use level::{Frame, Happening, Level, Look, Luck, MapSound, Materials, State}
 pub use people::People;
 pub use picture_noise::PictureNoise;
 pub use scripts::{
-    AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, PhysicsAnimation, PlayMoveAnimations, Played,
-    Property, ShrinkOverTime, Surroundings, Yield, torque_into_the_velocity,
+    AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, IceDestructionAudio, PhysicsAnimation,
+    PlayMoveAnimations, PlayRandomClip, Played, Property, ShrinkOverTime, Surroundings, Yield,
+    torque_into_the_velocity,
 };
 
 use sf_maps::{

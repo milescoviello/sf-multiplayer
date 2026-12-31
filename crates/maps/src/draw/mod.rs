@@ -46,7 +46,7 @@ pub use shots::{
 };
 pub use sprite::Sprite;
 pub(crate) use voice::AudioSource;
-pub use voice::Voice;
+pub use voice::{Laser, OneShots, Songs, Voice};
 
 use crate::animation::{ANIMATOR, animator};
 use crate::extract::components::{BODY, body};
@@ -85,6 +85,8 @@ pub struct Scene {
     pub glows: Vec<usize>,
     pub ghosts: Vec<Ghost>,
     pub voices: Vec<Voice>,
+    pub one_shots: Vec<OneShots>,
+    pub songs: Songs,
     pub sprays: Vec<Vec<Spray>>,
     pub spawn_points: Vec<[f32; 3]>,
 }
@@ -150,8 +152,8 @@ impl Scene {
             .collect();
         copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
         copy.beam_ends = self.beam_ends.iter().filter_map(|(beam, end)| Some((new(*beam)?, new(*end)?))).collect();
-        let voices = self.voices.iter();
-        copy.voices = voices.filter_map(|own| Some(Voice { node: new(own.node)?, ..own.clone() })).collect();
+        copy.voices = self.voices.iter().filter_map(|own| own.at_new_places(new)).collect();
+        copy.one_shots = self.one_shots.iter().filter_map(|own| own.at_new_places(new)).collect();
         copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
         let enabled = self.enabled_after.iter();
         copy.enabled_after = enabled.filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
@@ -219,8 +221,8 @@ impl Scene {
             .collect();
         copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
         copy.beam_ends = self.beam_ends.iter().filter_map(|(beam, end)| Some((new(*beam)?, new(*end)?))).collect();
-        copy.voices =
-            self.voices.iter().filter_map(|own| Some(Voice { node: new(own.node)?, ..own.clone() })).collect();
+        copy.voices = self.voices.iter().filter_map(|own| own.at_new_places(new)).collect();
+        copy.one_shots = self.one_shots.iter().filter_map(|own| own.at_new_places(new)).collect();
         copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
         copy.enabled_after =
             self.enabled_after.iter().filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
@@ -406,7 +408,7 @@ impl Art {
         let mut trails = Vec::new();
         let (mut follows, mut sprays) = (Vec::new(), Vec::new());
         let (mut enabled_after, mut beam_ends) = (Vec::new(), Vec::new());
-        let (mut glows, mut voices) = (Vec::new(), Vec::new());
+        let (mut glows, mut voices, mut one_shots) = (Vec::new(), Vec::new(), Vec::new());
         let (mut animated, mut switched) = (BTreeSet::new(), BTreeSet::new());
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             let needed = self.needed_objects(hierarchy, raw)?;
@@ -436,7 +438,8 @@ impl Art {
             follows.extend(self.followed(hierarchy, raw)?.map(|other| (index, other)));
             sprays.extend(self.sprays(hierarchy, raw)?);
             enabled_after.extend(self.enabled_later(hierarchy, raw)?);
-            voices.extend(self.voice(index, raw)?);
+            voices.extend(self.voice(hierarchy, index)?);
+            one_shots.extend(self.one_shots(hierarchy, index)?);
             glows.extend(self.glows(hierarchy, raw)?);
             beam_ends.extend(self.beam_end(hierarchy, raw)?.map(|end| (index, end)));
             let system = raw.components.iter().find(|part| part.class == PARTICLE_SYSTEM);
@@ -477,6 +480,8 @@ impl Art {
             glows,
             ghosts,
             voices,
+            one_shots,
+            songs: self.songs(hierarchy)?,
             spawn_points: vec![],
         })
     }

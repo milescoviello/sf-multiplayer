@@ -39,3 +39,9 @@ HostLeverHandler	60	165843ebb6442384
 OnlineRoom.GoBack	40	4f1eb83a78e02043
 PostProcessingBehaviour	120	fbdf18a80089a105
 GraphicsUtils	60	ab2ac73e269b937b
+MusicHandler	200	de844bb2d2b1fa2b
+AudioManager	100	774147558e94e8e2
+ChainSounds	100	088f541fd444fc08
+FlameAudioHandler	100	4b1cd41642d17358
+LaserAudioHandler	100	257fac3509fd45c4
+SoundsOfTheMap	200	2f79707728f66f31

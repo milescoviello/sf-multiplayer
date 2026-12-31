@@ -14,7 +14,6 @@ static partial class Chat
     static Answers told;
 
     delegate byte Flag();
-    delegate void PlayOneShot(IntPtr own, IntPtr clip, float volume);
     delegate void Draw(IntPtr vector);
     delegate void Make(IntPtr own, int display);
     delegate void Forget(IntPtr own);
@@ -25,7 +24,7 @@ static partial class Chat
         Engine.On("Event::Init", new Make((own, display) => { }));
         Engine.On("Event::Cleanup", new Forget(own => { }));
         Engine.On("Input::get_anyKeyDown", new Flag(() => (byte)(Settings.WentDown.Count > 0 ? 1 : 0)));
-        Engine.On("AudioSource::PlayOneShot", new PlayOneShot((own, clip, volume) => told.Say("plays", Engine.At(own), Engine.At(clip), volume)));
+        Sounds.Told = answers.Say;
         Engine.On("Random::INTERNAL_get_insideUnitSphere", new Draw(vector => Objects.Write(vector, new Vector3(Dice.Roll(9), Dice.Roll(9), Dice.Roll(9)) / 8f)));
         Engine.Instead(typeof(ScreenshakeHandler), new Action<ScreenshakeHandler, Vector3>(AddShake).Method);
         Engine.Instead(typeof(CodeAnimation), new Action<CodeAnimation>(Play).Method);
@@ -34,6 +33,7 @@ static partial class Chat
         answers.Row("ChatManager", 60, _ => Talk());
         BeginToType();
         answers.Row("TMP_InputField", 100, _ => Type());
+        Sounds.Told = words => { };
     }
 
     static void AddShake(ScreenshakeHandler own, Vector3 direction) => told.Say("shakes", direction.x, direction.y, direction.z);

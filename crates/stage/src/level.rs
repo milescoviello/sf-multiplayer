@@ -99,7 +99,6 @@ pub enum Happening {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MapSound {
     GhostPlatform,
-    BreakingIce { clip: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -342,6 +341,10 @@ impl Level {
 
     pub fn object_of(&self, node: usize) -> Object {
         object(&self.tree.nodes, None, node)
+    }
+
+    pub fn distance_to_hit(&self, node: usize) -> Option<f32> {
+        self.distances_to_hit.get(&node).copied()
     }
 
     pub fn place_of(&self, node: usize) -> Transform {

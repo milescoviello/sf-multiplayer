@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use sf_maps::evaluate;
 use sf_maps::sound::{Bus, Buses, Duck, Sound};
-
-use crate::audio_manager::AudioManager;
 
 const SIDES: usize = 2;
 
@@ -38,19 +35,19 @@ pub struct Voice {
     filters: [f32; SIDES],
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct Volumes {
-    pub master: f32,
-    pub music: f32,
-    pub effects: f32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct AudioLevels {
     pub master: f32,
     pub music: f32,
     pub effects: f32,
     pub black_hole: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MusicNow {
+    pub sources: [[f32; 2]; 3],
+    pub cutoff: f32,
+    pub levels: AudioLevels,
 }
 
 #[derive(Default)]
@@ -60,29 +57,20 @@ struct Ducking {
 
 #[derive(Default)]
 pub struct Mixer {
-    pub song: Option<Voice>,
-    pub special: Option<Voice>,
-    pub special2: Option<Voice>,
+    pub songs: [Option<Voice>; 3],
     pub music_cutoff: Option<f32>,
     pub voices: Vec<Voice>,
     pub tones: HashMap<Origin, Tone>,
     pub buses: Buses,
-    pub volumes: Volumes,
+    pub levels: AudioLevels,
     music_ducking: Ducking,
     effects_ducking: Ducking,
-    audio: AudioManager,
     mixed: [Vec<Frame>; 4],
 }
 
 impl Default for Tone {
     fn default() -> Self {
         Self { volume: 1.0, cutoff: f32::INFINITY, pitch: 1.0, pan: 0.0 }
-    }
-}
-
-impl Default for Volumes {
-    fn default() -> Self {
-        Self { master: 100.0, music: 100.0, effects: 100.0 }
     }
 }
 
@@ -100,16 +88,6 @@ impl Voice {
     pub fn new(sound: Arc<Sound>, volume: f32) -> Self {
         let (origin, bus) = (Origin::Game, Bus::Effects);
         Self { sound, at: 0.0, volume, pitch: 1.0, repeats: false, origin, bus, filters: [0.0; SIDES] }
-    }
-
-    #[must_use]
-    pub fn from_the_special_song(self) -> Self {
-        Self { origin: Origin::SpecialSong, bus: Bus::Music, ..self }
-    }
-
-    #[must_use]
-    pub fn at_pitch(self, pitch: f32) -> Self {
-        Self { pitch, ..self }
     }
 
     #[must_use]
@@ -198,20 +176,12 @@ impl Mixer {
         &mut self.mixed[bus as usize]
     }
 
-    fn decibels(&self, option: f32) -> f32 {
-        if self.buses.decibels_of_an_option.keys.is_empty() {
-            0.0
-        } else {
-            evaluate(&self.buses.decibels_of_an_option, option)
-        }
-    }
-
     fn mix_the_voices(&mut self, length: usize, rate: u32) {
         for bus in &mut self.mixed {
             bus.clear();
             bus.resize(length, [0.0; SIDES]);
         }
-        let mut songs = [self.song.take(), self.special.take(), self.special2.take()];
+        let mut songs = std::mem::take(&mut self.songs);
         for (index, song) in songs.iter_mut().enumerate() {
             if let Some(song) = song {
                 let tone = if index == 0 {
@@ -222,7 +192,7 @@ impl Mixer {
                 song.add_to(self.mixed_on(Bus::Music), rate, tone);
             }
         }
-        [self.song, self.special, self.special2] = songs;
+        self.songs = songs;
         let mut voices = std::mem::take(&mut self.voices);
         for voice in &mut voices {
             let tone = self.tones.get(&voice.origin).copied().unwrap_or_default();
@@ -232,47 +202,8 @@ impl Mixer {
         self.voices = voices;
     }
 
-    fn configure_audio(&mut self) {
-        if !self.audio.configured() {
-            let current = [
-                self.decibels(self.volumes.master),
-                self.decibels(self.volumes.music),
-                self.decibels(self.volumes.effects),
-            ];
-            self.audio.initialize(current);
-        }
-        let curve = self.buses.decibels_of_an_option.clone();
-        self.audio.set_mixers(&curve, self.volumes);
-    }
-
-    pub fn set_buses(&mut self, buses: Buses) {
-        self.buses = buses;
-        self.audio.start();
-        self.configure_audio();
-    }
-
-    pub fn set_volumes(&mut self, volumes: Volumes) {
-        self.volumes = volumes;
-        self.configure_audio();
-    }
-
     pub fn fill(&mut self, out: &mut [Frame], rate: u32) {
-        if self.audio.configured() {
-            let seconds = out.len() as f32 / rate as f32;
-            let levels = self.audio.update(seconds);
-            self.fill_with_levels(out, rate, levels);
-        } else {
-            let levels = AudioLevels {
-                master: self.decibels(self.volumes.master),
-                music: self.decibels(self.volumes.music),
-                effects: self.decibels(self.volumes.effects),
-                black_hole: self.decibels(self.volumes.effects),
-            };
-            self.fill_with_levels(out, rate, levels);
-        }
-    }
-
-    fn fill_with_levels(&mut self, out: &mut [Frame], rate: u32, levels: AudioLevels) {
+        let levels = self.levels;
         self.mix_the_voices(out.len(), rate);
         let master = factor(levels.master);
         let effects = factor(levels.effects);
@@ -289,6 +220,18 @@ impl Mixer {
                 *value = (mixed * master + on(Bus::Unmixed)[side]).clamp(-1.0, 1.0);
             }
         }
+    }
+
+    pub fn follow(&mut self, now: &MusicNow) {
+        self.levels = now.levels;
+        self.music_cutoff = Some(now.cutoff);
+        for (song, [volume, pitch]) in self.songs.iter_mut().zip(now.sources) {
+            if let Some(song) = song {
+                (song.volume, song.pitch) = (volume, pitch);
+            }
+        }
+        let [_, _, [volume, pitch]] = now.sources;
+        self.tones.insert(Origin::SpecialSong, Tone { volume, pitch, ..Tone::default() });
     }
 
     pub fn silence(&mut self, is_gone: impl Fn(&Origin) -> bool) {
@@ -326,7 +269,8 @@ mod tests {
     #[test]
     fn an_effect_ends_and_a_repeating_song_does_not() {
         let song = Voice::new(ramp(48_000), 1.0).repeating();
-        let mut mixer = Mixer { special: Some(song), voices: vec![Voice::new(ramp(48_000), 1.0)], ..Mixer::default() };
+        let mut mixer =
+            Mixer { songs: [None, Some(song), None], voices: vec![Voice::new(ramp(48_000), 1.0)], ..Mixer::default() };
         let mut out = [[0.0; 2]; 250];
         mixer.fill(&mut out, 48_000);
         assert!(mixer.voices.is_empty());

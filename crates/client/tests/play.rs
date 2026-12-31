@@ -54,6 +54,7 @@ fn props() -> Props {
         boss_bars: None,
         crown: Affine3A::IDENTITY,
         fire: None,
+        ghost: None,
     }
 }
 

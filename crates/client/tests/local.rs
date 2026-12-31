@@ -32,6 +32,7 @@ fn local_match() -> LocalMatch {
         boss_bars: None,
         crown: Affine3A::IDENTITY,
         fire: None,
+        ghost: None,
     };
     LocalMatch::new(Arc::new(files()), props).expect("a start scene")
 }

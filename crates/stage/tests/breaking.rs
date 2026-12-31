@@ -3,7 +3,7 @@ use sf_maps::{
     Shape, SpawnObject, Surface, Tree,
 };
 use sf_physics::math::vec3;
-use sf_stage::{Frame, Happening, Level, Luck, MapSound, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
 fn node(name: &str, parent: Option<u32>, at: [f32; 3], parts: Vec<Part>) -> Node {
     let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
@@ -84,7 +84,7 @@ fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
     assert_eq!(held(&stage, &level), [true; 3]);
     level.strike(&mut stage, 1, vec3(0.0, -16.0, 0.0), 1.0);
     assert_eq!(held(&stage, &level), [false, false, true]);
-    let is_heard = |what: &Happening| matches!(what, Happening::Heard(MapSound::BreakingIce { clip: 0..3 }));
+    let is_heard = |what: &Happening| matches!(what, Happening::PlayedOneShot { clip: 0..3, .. });
     assert_eq!(level.happened.iter().filter(|what| is_heard(what)).count(), 1);
     play(&mut stage, &mut level, 1);
     assert!(level.happened.iter().any(|happening| matches!(happening, Happening::Gone { node: 4 })));
@@ -104,7 +104,7 @@ fn breaking_ice_is_heard_once_in_half_a_second() {
         play(&mut stage, &mut level, frames);
         level.happened.clear();
         level.strike(&mut stage, piece, vec3(0.0, -16.0, 0.0), 1.0);
-        level.happened.iter().filter(|what| matches!(what, Happening::Heard(_))).count()
+        level.happened.iter().filter(|what| matches!(what, Happening::PlayedOneShot { .. })).count()
     };
     assert_eq!([heard_after(1, 29), heard_after(2, 2), heard_after(3, 28), heard_after(4, 3)], [0, 1, 0, 1]);
 }
