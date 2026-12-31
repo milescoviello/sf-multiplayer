@@ -91,6 +91,11 @@ impl Show {
         self.props.gestures.show(slot, color, gesture);
     }
 
+    pub fn talk(&mut self, slot: u8, text: &str) {
+        let talks_on = self.props.talk.as_mut().is_some_and(|talk| talk.say(slot, text));
+        self.sound(slot, if talks_on { Noise::TalksOn } else { Noise::Talks });
+    }
+
     pub fn block(&mut self, fight: &Fight, slot: u8) {
         if let Some((hip, toward)) = fight.hip(slot).zip(fight.aim(slot)) {
             self.gesture(slot, Gesture::Blocks { hip, toward });

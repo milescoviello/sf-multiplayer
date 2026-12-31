@@ -45,6 +45,14 @@ impl Brawl {
         BlockHandler::do_block(&mut self.fighters[player], &mut stage.random);
     }
 
+    pub fn play_punch_sound(&mut self, stage: &mut Stage, player: usize) {
+        const SHAKES: f32 = 15.0;
+        let own = &mut self.fighters[player];
+        let Some(clips) = own.first_punch_force().map(|own| own.clips) else { return };
+        own.play_one_shot(&mut stage.random, Clips::Punches { weapon: None }, clips, 1.0);
+        own.shakes.push(own.aim.forward * SHAKES * 0.02);
+    }
+
     pub fn network_pick_up_weapon(&mut self, stage: &mut Stage, player: usize, weapon: Option<usize>) {
         let own = &mut self.fighters[player];
         if weapon == own.held.as_ref().map(|held| held.weapon) {

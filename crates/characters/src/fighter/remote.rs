@@ -85,20 +85,6 @@ impl Fighter {
         }
     }
 
-    pub fn tell(&mut self, scene: &Scene) -> (Vec3, Report) {
-        const AHEAD_SECONDS: f32 = 0.05;
-        let hip = scene.bodies[self.body(Limb::Hip)].velocity;
-        let stance = self.fighting.fight_state(&self.block_handler);
-        let report = Report {
-            aim: [self.aim.forward.y, self.aim.forward.z],
-            stick_up: self.input.movement[1],
-            movement: self.controller.movement_state(),
-            stance,
-            weapon: self.held.as_ref().map(|held| held.weapon as u8),
-        };
-        (self.middle(scene) + hip * AHEAD_SECONDS, report)
-    }
-
     pub fn middle(&self, scene: &Scene) -> Vec3 {
         let sum = self.bodies.iter().fold(Vec3::ZERO, |sum, body| sum + scene.bodies[*body].pose().position);
         sum * (1.0 / self.bodies.len() as f32)

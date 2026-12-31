@@ -6,10 +6,10 @@ use sf_game::{Controls, Device, Game, Passed, Script};
 use sf_maps::draw::Art;
 use sf_world::GameFiles;
 
+use crate::hands::Hands;
 use crate::keys::Key;
 use crate::local::{LocalDevice, settings_for};
 use crate::match_view::{MapTurn, MatchView};
-use crate::own::Hands;
 use crate::show::Props;
 
 struct Held {

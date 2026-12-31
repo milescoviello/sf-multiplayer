@@ -371,9 +371,7 @@ impl Game {
             self.multiplayer_manager.packet_handler.statistics.start_recording();
             self.time.manager_time = 0.0;
             self.happened.push(Happening::ReadyUp);
-            if self.is_inside_lobby() {
-                self.multiplayer_manager.ready_up();
-            }
+            self.multiplayer_manager.ready_up();
             self.manager.routines.push(Routine::InitSyncedObjects { until: self.realtime + SYNCED_AFTER });
         } else {
             self.manager.routines.push(Routine::HideMapInfo { until: self.realtime + SHOWS_THE_MAP_INFO_FOR });
@@ -393,11 +391,7 @@ impl Game {
             self.manager.routines.push(Routine::InitSyncedObjects { until });
             return;
         }
-        if self.is_inside_lobby() {
-            arriving::init_synced_objects(self);
-        } else {
-            self.init_synced_objects();
-        }
+        arriving::init_synced_objects(self);
         self.start_countdown_after_seconds(0.0);
         for player in self.players() {
             self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);

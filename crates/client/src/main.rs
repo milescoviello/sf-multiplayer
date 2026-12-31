@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use sf_client::net::Role;
+use sf_client::link::{Role, user_with_account};
 use sf_client::pictures;
 use sf_client::speaker::Speaker;
 use sf_client::window::{self, Album};
@@ -32,7 +32,7 @@ switches the effects.
 SF_CLIENT_OPTIONS overrides the options file path.
 --pictures saves LEVEL-plain.png without effects and LEVEL-screen.png as on the screen per level, and shows each one in a
 window.
---watch joins a lobby on a server (default MAIN) and follows it, with a stick figure per player.
+--watch joins a lobby on a server (default MAIN) and follows it.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
 LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
@@ -62,7 +62,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let words: Vec<&str> = arguments.iter().map(String::as_str).filter(|word| *word != "--silent").collect();
     match words[..] {
         [data, how @ ("--watch" | "--play"), server, ref lobby @ ..] if lobby.len() < 2 => {
-            let no_steam_account = u64::from(fastrand::u32(1..));
+            let no_steam_account = user_with_account(fastrand::u32(1..));
             let lobby = (server.parse()?, *lobby.first().unwrap_or(&"MAIN"));
             let role = if how == "--play" { Role::Plays } else { Role::OnlyWatches };
             window::go_online(Path::new(data), lobby, no_steam_account, role, speaker(data, silent))

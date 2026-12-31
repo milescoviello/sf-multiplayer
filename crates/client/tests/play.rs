@@ -1,19 +1,25 @@
+use std::net::{SocketAddr, UdpSocket};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use glam::{Affine3A, Vec2};
-use sf_client::arena::Arena;
+use sf_characters::{MAP, START};
 use sf_client::devices::Devices;
+use sf_client::fight::Fight;
 use sf_client::gestures::Gestures;
 use sf_client::keys::Key;
+use sf_client::link::{Link, Role, user_with_account};
 use sf_client::match_view::MapTurn;
-use sf_client::net::{Connection, Role};
+use sf_client::noises::{Noise, Sounding};
 use sf_client::online::Online;
 use sf_client::shots::Shots;
 use sf_client::show::Props;
-use sf_game::invented::{DOOR, files};
-use sf_maps::Part;
+use sf_game::invented::{DOOR, ROOM, files};
+use sf_game::network_player::sending::on_talked;
 use sf_maps::draw::{Pictures, Scene};
+use sf_maps::{Part, Synced};
+use sf_protocol::{MsgType, Packet};
 use sf_server::{Config, Server};
 use sf_world::GameFiles;
 use winit::event::MouseButton;
@@ -23,17 +29,19 @@ const GRAVITY: f32 = -20.0;
 const FRAME: f32 = 1.0 / 60.0;
 const TIMES_REAL_TIME: f32 = 3.0;
 
-fn files_without_a_wall_between_the_players() -> GameFiles {
+/// A fighter from elsewhere waits ten metres below the middle and comes up from there, so the floor has to lie as deep as
+/// in the room of the game.
+fn files_with_an_open_room() -> GameFiles {
+    const DEPTH_OF_THE_FLOOR: f32 = 9.0;
     let mut files = files();
     let start = files.pack.start.as_mut().expect("a start scene");
+    start.tree.nodes[ROOM as usize].position[1] -= DEPTH_OF_THE_FLOOR;
     start.tree.nodes[DOOR as usize].parts.retain(|part| !matches!(part, Part::Collider(_)));
     files
 }
 
-fn player(server: &Server, steam_id: u64) -> Online {
-    let address = server.address().expect("a bound port");
-    let connection = Connection::open(address, "MAIN", steam_id, Role::Plays).expect("a socket");
-    let props = Props {
+fn props() -> Props {
+    Props {
         colors: vec![[1.0; 4]],
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(std::iter::empty(), 0, GRAVITY),
@@ -43,17 +51,68 @@ fn player(server: &Server, steam_id: u64) -> Online {
         boss_bars: None,
         crown: Affine3A::IDENTITY,
         fire: None,
-    };
-    Online::new(
-        connection,
-        Role::Plays,
-        Arena::new(Arc::new(files_without_a_wall_between_the_players())).expect("a start scene"),
-        props,
-    )
+    }
+}
+
+const CRATE: usize = 3;
+const MAP_WITH_A_CRATE: u32 = 2;
+
+fn files_with_a_crate() -> GameFiles {
+    let mut files = files_with_an_open_room();
+    let map = files.pack.maps.iter_mut().find(|map| map.scene == MAP_WITH_A_CRATE).expect("the second map");
+    let mut crate_ = map.tree.nodes.last().expect("the weapon on the map").clone();
+    crate_.name = "Crate".into();
+    crate_.position[2] += 2.0;
+    crate_.parts.retain(|part| !matches!(part, Part::WeaponPickup { .. }));
+    crate_.parts.push(Part::Synced(Synced { index: 900, ..Synced::default() }));
+    map.tree.nodes.push(crate_);
+    map.places_in_file.push(CRATE as u32);
+    files
+}
+
+struct Running {
+    files: Arc<GameFiles>,
+    server: Arc<Server>,
+    thread: Option<JoinHandle<Result<(), String>>>,
+}
+
+impl Running {
+    fn new(lobby: &str) -> Self {
+        Self::with(files_with_an_open_room(), lobby)
+    }
+
+    fn with(files: GameFiles, lobby: &str) -> Self {
+        let config = format!("listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{{ code = 'MAIN', {lobby} }}]");
+        let config: Config = toml::from_str(&config).expect("a valid config");
+        let server = Server::start(&config, files.clone()).expect("a server");
+        let listening = server.clone();
+        Self { files: Arc::new(files), server, thread: Some(std::thread::spawn(move || listening.run())) }
+    }
+
+    fn join(&self, account: u32, role: Role) -> Online {
+        self.join_the_lobby("MAIN", account, role)
+    }
+
+    fn join_the_lobby(&self, lobby: &str, account: u32, role: Role) -> Online {
+        self.join_at(self.server.address().expect("a bound port"), lobby, account, role)
+    }
+
+    fn join_at(&self, address: SocketAddr, lobby: &str, account: u32, role: Role) -> Online {
+        let link = Link::open(address, lobby, user_with_account(account), role).expect("a socket");
+        Online::new(link, self.files.clone(), props()).expect("a start scene")
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.server.stop();
+        let ended = self.thread.take().map(|thread| thread.join().expect("the server doesn't panic"));
+        assert_eq!(ended, Some(Ok(())));
+    }
 }
 
 fn attack(player: &mut Online, slot: u8, frame: u32) {
-    let (Some(own), Some(other)) = (player.arena.fight().neck(slot), player.arena.fight().neck(1 - slot)) else {
+    let (Some(own), Some(other)) = (Fight::of(&player.game).neck(slot), Fight::of(&player.game).neck(1 - slot)) else {
         return;
     };
     let away = other - own;
@@ -65,33 +124,30 @@ fn attack(player: &mut Online, slot: u8, frame: u32) {
 
 #[test]
 fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both() {
-    let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', players = 2, record = false }]";
-    let config: Config = toml::from_str(config).expect("a valid config");
-    let server = Server::start(&config, files_without_a_wall_between_the_players()).expect("a server");
-    let listening: Arc<Server> = server.clone();
-    let thread = std::thread::spawn(move || listening.run());
-
-    let mut players = vec![player(&server, 1001), player(&server, 1002)];
+    let running = Running::new("players = 2, record = false");
+    let mut players = vec![running.join(1001, Role::Plays)];
+    wait_until(&mut players, |players| Fight::of(&players[0].game).neck(0).is_some());
+    players.push(running.join(1002, Role::Plays));
     let (mut entered, mut died, mut healths) = ([false; 2], [false; 2], [[100.0; 2]; 2]);
     let end = Instant::now() + Duration::from_secs(20);
     for frame in 0.. {
         let started = Instant::now();
         assert!(started < end, "no fight on the next map: dead {died:?}, entered {entered:?}, healths {healths:?}");
         for (index, player) in players.iter_mut().enumerate() {
-            player.receive().expect("a working socket");
             if !entered[index] {
                 attack(player, index as u8, frame);
             }
-            if let Some(MapTurn::Load(level)) = player.step(FRAME).expect("a working socket") {
-                assert!([1, 2].contains(&level));
-                assert_eq!(died, [true; 2], "both saw the death before the map changed");
-                entered[index] = true;
-            }
+            let turn = player.step(FRAME).expect("a working socket");
             for slot in [0, 1] {
-                let fight = player.arena.fight();
+                let fight = Fight::of(&player.game);
                 let Some(fighter) = fight.fighter(slot) else { continue };
                 healths[index][usize::from(slot)] = fighter.health_handler.health;
                 died[index] |= fighter.info.is_dead;
+            }
+            if let Some(MapTurn::Load(level)) = turn {
+                assert!([1, 2].contains(&level));
+                assert!(died[index], "the death is seen before the map changes");
+                entered[index] = true;
             }
         }
         if entered == [true; 2] && players.iter().all(Online::is_fight_on) {
@@ -102,19 +158,166 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
     assert_eq!(healths, [[100.0; 2]; 2], "everyone starts afresh");
     for (index, place) in [(0_u8, 5.0), (1, -5.0)] {
         for player in &players {
-            let neck = player.arena.fight().neck(index).expect("both are there");
+            let neck = Fight::of(&player.game).neck(index).expect("both are there");
             assert!((neck.y - place).abs() < 1.0, "player {index} starts at {neck}");
         }
     }
     let begun = Instant::now();
     while begun.elapsed() < Duration::from_millis(600) {
         for player in &mut players {
-            player.receive().expect("a working socket");
             player.step(FRAME).expect("a working socket");
             assert!(player.is_fight_on() && player.pace() > 0.99, "nothing counts down again during a fight");
         }
         std::thread::sleep(Duration::from_secs_f32(FRAME));
     }
-    server.stop();
-    assert_eq!(thread.join().expect("the server doesn't panic"), Ok(()));
+}
+
+fn step_all(clients: &mut [Online]) {
+    for client in clients {
+        client.step(FRAME).expect("a working socket");
+    }
+    std::thread::sleep(Duration::from_secs_f32(FRAME / TIMES_REAL_TIME));
+}
+
+#[track_caller]
+fn wait_until(clients: &mut [Online], is_true: impl Fn(&[Online]) -> bool) {
+    let end = Instant::now() + Duration::from_secs(30);
+    while !is_true(clients) {
+        assert!(Instant::now() < end, "what was waited for never came");
+        step_all(clients);
+    }
+}
+
+#[test]
+fn a_spectator_sees_who_plays_and_hears_what_they_say() {
+    let running = Running::new("players = 2, spectators = 1, record = false");
+    let mut clients = vec![running.join(1001, Role::Plays)];
+    wait_until(&mut clients, |clients| Fight::of(&clients[0].game).neck(0).is_some());
+    clients.push(running.join(1003, Role::OnlyWatches));
+    let sees_the_player = |clients: &[Online]| Fight::of(&clients[1].game).neck(0).is_some();
+    wait_until(&mut clients, sees_the_player);
+    let player = clients[0].game.controller_handler.players[0].fighter;
+    on_talked(&mut clients[0].game, player, "hello");
+    let is_heard = (0..300).any(|_| {
+        step_all(&mut clients);
+        clients[1].view.take_noises().contains(&Sounding { by: Some(0), noise: Noise::Talks })
+    });
+    assert!(is_heard);
+    assert!(clients[1].game.controller_handler.players.iter().all(|player| player.player_id == 0));
+}
+
+fn sees_both(client: &Online) -> bool {
+    [0, 1].iter().all(|slot| Fight::of(&client.game).neck(*slot).is_some())
+}
+
+fn say(player: &mut Online, text: &str) {
+    let own = player.game.multiplayer_manager.local_chat_manager.expect("an own fighter");
+    on_talked(&mut player.game, own, text);
+}
+
+#[test]
+fn a_change_of_the_map_during_another_one_replaces_it() {
+    let running = Running::new("players = 2, record = false");
+    let mut players = vec![running.join(1001, Role::Plays)];
+    wait_until(&mut players, |players| Fight::of(&players[0].game).neck(0).is_some());
+    players.push(running.join(1002, Role::Plays));
+    wait_until(&mut players, |players| players.iter().all(sees_both));
+    say(&mut players[0], "/start");
+    wait_until(&mut players, |players| players.iter().all(Online::is_fight_on));
+    for frames_later in [1, 120, 200] {
+        say(&mut players[0], "/map 1");
+        (0..frames_later).for_each(|_| step_all(&mut players));
+        say(&mut players[0], "/map 2");
+        let fights_there =
+            |player: &Online| player.game.manager.last_map_number.scene() == Some(2) && player.is_fight_on();
+        wait_until(&mut players, |players| players.iter().all(fights_there));
+        for player in &players {
+            assert_eq!(player.game.brawl.levels.keys().copied().collect::<Vec<_>>(), [MAP, START]);
+            assert!(sees_both(player), "after {frames_later} frames");
+        }
+    }
+}
+
+fn line_that_loses_the_first_map(server: SocketAddr) -> SocketAddr {
+    const LARGEST_DATAGRAM: usize = 65_536;
+    let socket = UdpSocket::bind("127.0.0.1:0").expect("a free port");
+    socket.set_read_timeout(Some(Duration::from_secs(2))).expect("a timeout");
+    let address = socket.local_addr().expect("a bound port");
+    std::thread::spawn(move || {
+        let (mut client, mut has_lost_it, mut buffer) = (None, false, vec![0; LARGEST_DATAGRAM]);
+        while let Ok((count, from)) = socket.recv_from(&mut buffer) {
+            let datagram = &buffer[..count];
+            let is_a_map = Packet::parse(datagram).is_some_and(|packet| packet.kind == MsgType::MAP_CHANGE);
+            if is_a_map && !std::mem::replace(&mut has_lost_it, true) {
+                continue;
+            }
+            let to = if from == server { client } else { Some(server) };
+            client = if from == server { client } else { Some(from) };
+            let _ = to.map(|to| socket.send_to(datagram, to));
+        }
+    });
+    address
+}
+
+#[test]
+fn a_player_whose_line_loses_the_change_of_the_map_gets_it_all_the_same() {
+    let running = Running::new("players = 2, record = false");
+    let line = line_that_loses_the_first_map(running.server.address().expect("a bound port"));
+    let mut players = vec![running.join_at(line, "MAIN", 1001, Role::Plays)];
+    wait_until(&mut players, |players| Fight::of(&players[0].game).neck(0).is_some());
+    players.push(running.join(1002, Role::Plays));
+    wait_until(&mut players, |players| players.iter().all(sees_both));
+    say(&mut players[0], "/start");
+    let scene = |player: &Online| player.game.manager.last_map_number.scene();
+    wait_until(&mut players, |players| {
+        players.iter().all(Online::is_fight_on) && scene(&players[0]) == scene(&players[1])
+    });
+}
+
+#[test]
+fn a_crate_lies_in_the_same_place_for_the_players_and_a_spectator() {
+    const AT_MOST: f32 = 0.1;
+    const ON_THE_FLOOR: f32 = 4.0;
+    let running = Running::with(files_with_a_crate(), "players = 2, spectators = 1, record = false");
+    let mut clients = vec![running.join(1001, Role::Plays)];
+    wait_until(&mut clients, |clients| Fight::of(&clients[0].game).neck(0).is_some());
+    clients.push(running.join(1002, Role::Plays));
+    clients.push(running.join(1003, Role::OnlyWatches));
+    wait_until(&mut clients, |clients| clients.iter().all(sees_both));
+    say(&mut clients[0], "/start");
+    wait_until(&mut clients, |clients| clients.iter().all(Online::is_fight_on));
+    say(&mut clients[0], &format!("/map {MAP_WITH_A_CRATE}"));
+    let place =
+        |client: &Online| Fight::of(&client.game).places_on(MAP, Some).get(&CRATE).map(|place| place.translation);
+    let lies_still = |clients: &[Online]| {
+        let places: Vec<_> = clients.iter().filter_map(place).collect();
+        clients.iter().all(Online::is_fight_on)
+            && places.len() == clients.len()
+            && places.iter().all(|own| own.y < ON_THE_FLOOR && own.distance(places[0]) < AT_MOST)
+    };
+    for _ in 0..1200 {
+        step_all(&mut clients);
+    }
+    eprintln!(
+        "{:?}",
+        clients.iter().map(|c| (c.is_fight_on(), c.game.manager.last_map_number.scene(), place(c))).collect::<Vec<_>>()
+    );
+    wait_until(&mut clients, lies_still);
+}
+
+#[test]
+fn who_finds_no_lobby_or_no_seat_is_told_so() {
+    let running = Running::new("players = 1, record = false");
+    let refusal = |mut client: Online| {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop {
+            assert!(Instant::now() < end, "nobody was refused");
+            match client.step(FRAME) {
+                Ok(_) => std::thread::sleep(Duration::from_millis(5)),
+                Err(error) => return error.to_string(),
+            }
+        }
+    };
+    assert_eq!(refusal(running.join_the_lobby("NONE", 1001, Role::Plays)), "the server has no such lobby");
+    assert_eq!(refusal(running.join(1002, Role::OnlyWatches)), "the lobby has no free seat");
 }

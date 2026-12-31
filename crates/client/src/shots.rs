@@ -19,13 +19,6 @@ use crate::weapons::{Model, Thing};
 
 const LEFT_BEHIND_BY_A_HIT: &str = "RemoveParticles";
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Fired {
-    pub from: Vec2,
-    pub toward: Vec2,
-    pub snake: Option<u16>,
-}
-
 struct Kind {
     sight: Sight,
     flights: Vec<Flight>,

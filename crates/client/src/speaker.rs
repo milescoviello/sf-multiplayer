@@ -68,7 +68,7 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
     loop {
         match orders.recv_timeout(TICK) {
             Ok(Order::Make(sounding)) => {
-                let (voices, tone) = (noises.voices(sounding, &sounds, &map_sounds)?, noises.tone(sounding.noise));
+                let (voices, tone) = (noises.voices(sounding, &sounds, &map_sounds)?, Noises::tone(sounding.noise));
                 let mut mixer = held();
                 mixer.voices.extend(voices);
                 mixer.tones.extend(sounding.by.map(Origin::Player).zip(tone));

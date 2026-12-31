@@ -10,19 +10,13 @@ use crate::mixer::{Origin, Tone, Voice};
 
 const RIGHT_AFTER_THE_SHOT: f32 = 0.1;
 const NEAR_HIT_VOLUME: f32 = 0.2;
-const VARIATION: f32 = 0.05;
 const GHOST_COOLDOWN: f32 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Noise {
     OneShot(OneShot),
-    Shot { weapon: u8 },
     Hit { weapon: u8, after_seconds: f32, heard: [Option<usize>; 2] },
-    Struck,
-    Thrown,
     Won { choice: Option<usize> },
-    Blocked,
-    FellOut,
     StartsTyping,
     StopsTyping,
     Talks,
@@ -102,18 +96,10 @@ fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
             let chosen = sounds.hits.iter().zip(heard).filter_map(|(choices, chosen)| choices.get(chosen?));
             return chosen.map(|sound| Cue { choices: std::slice::from_ref(sound), volume }).collect();
         }
-        Noise::Shot { weapon: held } => {
-            let Some(sounds) = weapon(held) else { return vec![] };
-            (&sounds.shots, sounds.shot_volume)
-        }
-        Noise::Struck => (&sounds.hits, 1.0),
-        Noise::Thrown => (&sounds.throws, 1.0),
         Noise::Won { choice } => {
             let chosen = choice.and_then(|choice| sounds.wins.get(choice)).map(std::slice::from_ref);
             return vec![Cue { choices: chosen.unwrap_or(&sounds.wins), volume: sounds.win_volume }];
         }
-        Noise::Blocked => (&sounds.blocks, 1.0),
-        Noise::FellOut => (&sounds.deaths_outside, 1.0),
         Noise::StartsTyping => (&sounds.typing_starts, 1.0),
         Noise::StopsTyping => (&sounds.typing_ends, 1.0),
         Noise::Talks => (&sounds.talks, 1.0),
@@ -128,18 +114,9 @@ impl Noises {
         Self { sounds, loaded: HashMap::new(), random: Rng::new(), ghost_counter: 0.0 }
     }
 
-    pub fn tone(&mut self, noise: Noise) -> Option<Tone> {
-        if let Noise::OneShot(OneShot { tone, .. }) = noise {
-            return tone.map(|tone| Tone { pitch: tone.pitch, volume: tone.volume, cutoff: f32::INFINITY, pan: 0.0 });
-        }
-        let Noise::Shot { weapon } = noise else { return None };
-        let sounds = self.sounds.weapons.get(usize::from(weapon))?;
-        let mut varied = || (1.0 + (self.random.f32() * 2.0 - 1.0) * VARIATION) * sounds.shot_pitch;
-        Some(if sounds.varies {
-            Tone { pitch: varied(), volume: varied(), cutoff: f32::INFINITY, pan: 0.0 }
-        } else {
-            Tone::default()
-        })
+    pub fn tone(noise: Noise) -> Option<Tone> {
+        let Noise::OneShot(OneShot { tone, .. }) = noise else { return None };
+        tone.map(|tone| Tone { pitch: tone.pitch, volume: tone.volume, cutoff: f32::INFINITY, pan: 0.0 })
     }
 
     pub fn step(&mut self, seconds: f32) {

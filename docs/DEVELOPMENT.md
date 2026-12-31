@@ -136,6 +136,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   OBSERVATION_FLOATS, in match-major then observer order, and writes rewards in match order. A fingerprint stays the
   same as long as no bit of a body changes. Compare them before and after a change that must not change the game: rare
   cases show in them that no recording has.
+- **Two players on a slow line:** `cargo run --release -p sf-client --example ping_sync -- GAME_DATA [SECONDS] [DELAY_MS]
+  [JITTER_MS] [LOST_PERCENT]` lets two clients without a window fight over a server of their own. One is 10 ms away, the
+  other as far as asked, and both lines lose that share of the packets. It prints the maps and deaths each of them saw,
+  how many frames later one sees where the other is, and how far off that is on average. It says how to watch in a window.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data"` starts the game in its join room;
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close
   the menu; only its QUIT GAME ends the game. A level number behind the folder opens that level to look at.

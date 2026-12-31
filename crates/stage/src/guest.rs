@@ -1,61 +1,11 @@
 use sf_maps::{Node, NodeId, Part};
 use sf_physics::BodyId;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::script::{angle_degrees, direction, length, turn_vector};
 use sf_physics::unity::Object;
 
 use crate::level::{Level, State};
 use crate::scripts::EnableObjectsPerPlayer;
-use crate::{Stage, from_the_leaves, is_under, local, object};
-
-const NO_INDEX: u16 = u16::MAX;
-const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
-
-#[derive(Clone, Debug)]
-pub struct Guided {
-    pub index: u16,
-    node: usize,
-    way: Vec3,
-    speed: f32,
-    up: Vec3,
-    turns_by_degrees: f32,
-    heard_at: f64,
-    is_moving: bool,
-}
-
-impl Guided {
-    fn new((index, node): (u16, usize)) -> Self {
-        let (way, up) = (Vec3::ZERO, UP);
-        Self { index, node, way, speed: 0.0, up, turns_by_degrees: 0.0, heard_at: 0.0, is_moving: false }
-    }
-
-    pub fn hear(&mut self, level: &Level, [y, z]: [f32; 2], [up_y, up_z]: [f32; 2], now: f64) {
-        let seconds = (now - std::mem::replace(&mut self.heard_at, now)) as f32;
-        let place = level.place_of(self.node);
-        self.way = vec3(0.0, y, z) - place.position;
-        self.up = vec3(0.0, up_y, up_z);
-        if seconds > 0.0 {
-            self.speed = length(self.way) / seconds;
-            self.turns_by_degrees = angle_degrees(turn_vector(place.rotation, UP), self.up) / seconds;
-        } else {
-            self.speed = 0.0;
-            self.turns_by_degrees = 0.0;
-        }
-        self.is_moving = true;
-    }
-
-    pub fn go_on(&self, level: &mut Level, stage: &mut Stage, seconds: f32) {
-        const RADIANS_FOR_A_DEGREE: f32 = 0.01;
-        if !self.is_moving {
-            return;
-        }
-        let Transform { position, rotation } = level.place_of(self.node);
-        let up =
-            turned_toward(turn_vector(rotation, UP), self.up, self.turns_by_degrees * RADIANS_FOR_A_DEGREE * seconds);
-        let position = position + direction(self.way) * self.speed * seconds;
-        level.carry(stage, self.node, &Transform { position, rotation: stand_up(up) });
-    }
-}
+use crate::{Stage, from_the_leaves, local, object};
 
 pub fn turned_toward(from: Vec3, to: Vec3, at_most: f32) -> Vec3 {
     let [from, to] = [from, to].map(|up| up.z.atan2(up.y));
@@ -172,25 +122,6 @@ impl Level {
             }
             self.follow_the_host(stage, node, told);
         }
-    }
-
-    pub fn hold_what_the_host_moves(&mut self, stage: &mut Stage) -> Vec<Guided> {
-        let is_moved_here = |part: &Part| matches!(part, Part::PathMover(_));
-        let index = |part: &Part| match part {
-            Part::Synced(object) if object.index != NO_INDEX => Some(object.index),
-            _ => None,
-        };
-        let nodes = self.tree.nodes.iter().enumerate();
-        let moved: Vec<(u16, usize)> = nodes
-            .filter(|(_, own)| !own.parts.iter().any(is_moved_here))
-            .filter_map(|(node, own)| Some((own.parts.iter().find_map(index)?, node)))
-            .collect();
-        for node in 0..self.tree.nodes.len() {
-            if moved.iter().any(|(_, top)| is_under(&self.tree.nodes, node, *top)) {
-                stage.set_kinematic(&mut self.tree, None, &mut self.added, (node, true));
-            }
-        }
-        moved.into_iter().map(Guided::new).collect()
     }
 
     pub fn carry(&mut self, stage: &mut Stage, node: usize, place: &Transform) {

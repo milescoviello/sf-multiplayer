@@ -19,7 +19,7 @@ pub enum Gesture {
     Blocks { hip: Vec3, toward: Vec2 },
     Parries { sparks: Vec<Vec3> },
     Bleeds { at: Vec3, toward: Vec2, damage: f32 },
-    IsPunchedFar { hip: Vec3, toward: Vec2 },
+    IsPunchedFar { at: Vec3, toward: Vec2 },
     FallsOut { at: Vec3, turn: Quat },
 }
 
@@ -110,8 +110,8 @@ impl Gestures {
                 let drops = 5 + (damage * 0.5) as u32;
                 shown.bleed(sight, turned(at + ahead(toward), toward), 1.0 + damage * 2.0, drops);
             }
-            Gesture::IsPunchedFar { hip, toward } => {
-                shown.bleed(sight, turned(hip + ahead(toward), toward), 61.0, 20);
+            Gesture::IsPunchedFar { at, toward } => {
+                shown.bleed(sight, turned(at, toward), 61.0, 20);
             }
         }
     }
