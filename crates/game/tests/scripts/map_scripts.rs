@@ -11,8 +11,8 @@ use crate::dice::Dice;
 use crate::level_selection::start;
 use crate::{Answers, compare, hex, list, yes};
 
-const OWN: usize = 1;
-const OTHER: usize = 2;
+pub const OWN: usize = 1;
+pub const OTHER: usize = 2;
 const CLOCK: usize = 3;
 
 #[derive(Default)]
@@ -26,7 +26,7 @@ struct Set {
 }
 
 type Before = Box<dyn Fn(&mut Level, &mut Stage, &mut Dice)>;
-type After = Box<dyn FnMut(&Level, f32, &mut Answers)>;
+type After = Box<dyn FnMut(&Level, &Stage, f32, &mut Answers)>;
 
 struct EachFrame {
     before: Before,
@@ -35,7 +35,7 @@ struct EachFrame {
 
 impl Default for EachFrame {
     fn default() -> Self {
-        Self { before: Box::new(|_, _, _| {}), after: Box::new(|_, _, _| {}) }
+        Self { before: Box::new(|_, _, _| {}), after: Box::new(|_, _, _, _| {}) }
     }
 }
 
@@ -45,16 +45,16 @@ impl From<Part> for Set {
     }
 }
 
-fn share(dice: &mut Dice, parts: f32) -> f32 {
+pub fn share(dice: &mut Dice, parts: f32) -> f32 {
     dice.roll(9) as f32 / parts
 }
 
-fn at(dice: &mut Dice) -> Vec3 {
+pub fn at(dice: &mut Dice) -> Vec3 {
     let mut roll = |parts: f32| (dice.roll(17) as f32 - 8.0) / parts;
     vec3(0.0, roll(3.0), roll(1.7))
 }
 
-fn words(value: &[f32]) -> String {
+pub fn words(value: &[f32]) -> String {
     value.iter().map(|part| format!("{:08x}", (part + 0.0).to_bits())).collect::<Vec<_>>().join(",")
 }
 
@@ -62,7 +62,7 @@ fn turn_in_words(turn: Quat) -> String {
     words(&[turn.x, turn.y, turn.z, turn.w])
 }
 
-fn node(name: &str, parent: Option<u32>, at: Vec3, parts: Vec<Part>) -> Node {
+pub fn node(name: &str, parent: Option<u32>, at: Vec3, parts: Vec<Part>) -> Node {
     Node {
         name: name.into(),
         parent,
@@ -76,12 +76,16 @@ fn node(name: &str, parent: Option<u32>, at: Vec3, parts: Vec<Part>) -> Node {
     }
 }
 
-fn turned_by(degrees: f32) -> [f32; 4] {
-    let Quat { x, y, z, w } = stored_rotation(from_euler_degrees([degrees, 0.0, 0.0]));
+pub fn turned(degrees: f32) -> Quat {
+    stored_rotation(from_euler_degrees([degrees, 0.0, 0.0]))
+}
+
+pub fn turned_by(degrees: f32) -> [f32; 4] {
+    let Quat { x, y, z, w } = turned(degrees);
     [x, y, z, w]
 }
 
-fn a_body() -> Part {
+pub fn a_body() -> Part {
     Part::Body(Body {
         file_order: 0,
         mass: 1.0,
@@ -204,7 +208,7 @@ fn play(script: &str, set: impl Fn(&mut Dice) -> Set) {
         (level.is_fight_on, level.is_in_the_menu) = (is_fight_on, is_in_the_menu);
         tell_the_pushes(&level, &mut stage, told);
         tell(&mut level, side, told);
-        (each_frame.after)(&level, 0.0, told);
+        (each_frame.after)(&level, &stage, 0.0, told);
         for _ in 0..40 {
             let seconds = (1 + dice.roll(6)) as f32 / if adds_up_exactly { 64.0 } else { 60.0 };
             let speed = dice.roll(9) as f32 - 4.0;
@@ -217,7 +221,7 @@ fn play(script: &str, set: impl Fn(&mut Dice) -> Set) {
             level.update(&mut stage, Frame::of(seconds));
             tell_the_pushes(&level, &mut stage, told);
             tell(&mut level, side, told);
-            (each_frame.after)(&level, seconds, told);
+            (each_frame.after)(&level, &stage, seconds, told);
         }
     });
 }
@@ -418,7 +422,7 @@ fn keeps_in_step(
                 level.follow_the_host(stage, OWN, &draw(dice));
             }
         }),
-        after: Box::new(move |level, _, told| {
+        after: Box::new(move |level, _, _, told| {
             told.say(hex(&level.state_of(OWN).expect("a state").to_bytes()));
             then(level, told);
         }),
@@ -537,7 +541,7 @@ fn enable_objects_per_player() {
                 level.hear_a_map_info(stage, &[vec![length], chosen].concat());
             }
         };
-        let after = move |level: &Level, _: f32, told: &mut Answers| {
+        let after = move |level: &Level, _: &Stage, _: f32, told: &mut Answers| {
             told.say(list((FIRST..FIRST + count).map(|node| yes(level.tree.nodes[node].active))));
         };
         Set {
@@ -559,7 +563,7 @@ fn lava_flow() {
         let mut volume = share(dice, 8.0);
         let (target, always_on) = (-share(dice, 5.0), dice.chance());
         let source = at(dice);
-        let after = move |level: &Level, seconds: f32, told: &mut Answers| {
+        let after = move |level: &Level, _: &Stage, seconds: f32, told: &mut Answers| {
             for cube in [START, END, BURNING].map(|node| node as usize) {
                 let own = &level.tree.nodes[cube];
                 let place = level.place_of(cube).position.to_array();
@@ -576,6 +580,44 @@ fn lava_flow() {
         Set {
             own: vec![Part::LavaFlow(own)],
             below: below.into(),
+            each_frame: EachFrame { after: Box::new(after), ..EachFrame::default() },
+            ..Set::default()
+        }
+    });
+}
+
+#[test]
+fn destroy_object() {
+    play("DestroyObject", |dice| Set { timers: timers(dice, &[CallAction::Destroy]), ..Set::default() });
+}
+
+#[test]
+fn set_rigidbody_settings() {
+    play("SetRigidbodySettings", |dice| {
+        let radians_per_second = share(dice, 0.03);
+        let is_solid = !dice.one_in(4);
+        let after = move |level: &Level, stage: &Stage, _: f32, told: &mut Answers| {
+            let body = level.added.bodies[OWN].map(|body| stage.scene.bodies[body].top_spin);
+            told.say(words(&[body.unwrap_or_default()]));
+        };
+        let own = vec![Part::MaxAngularVelocity { radians_per_second }];
+        Set {
+            own: if is_solid { own.into_iter().chain([a_body()]).collect() } else { own },
+            each_frame: EachFrame { after: Box::new(after), ..EachFrame::default() },
+            ..Set::default()
+        }
+    });
+}
+
+#[test]
+fn random_material() {
+    play("RandomMaterial", |dice| {
+        let after = |level: &Level, _: &Stage, _: f32, told: &mut Answers| {
+            let material = level.looks.get(&OWN).and_then(|look| look.material).expect("it has chosen one");
+            told.say(format_args!("material{material}"));
+        };
+        Set {
+            own: vec![Part::RandomMaterial { possible_materials: 1 + dice.roll(5) as i32 }],
             each_frame: EachFrame { after: Box::new(after), ..EachFrame::default() },
             ..Set::default()
         }

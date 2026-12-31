@@ -24,6 +24,7 @@ invented = ["sf-characters/puppet"]
 [dev-dependencies]
 fastrand.workspace = true
 sf-game = { path = ".", features = ["invented"] }
+sf-unused-scripts.workspace = true
 
 [lints]
 workspace = true

@@ -233,3 +233,25 @@ TestChamberSyncObjectSender.FakeRandomMovement	port	crates/unused-scripts/src/te
 TestChamberSyncObjectSender.AssignNewDestination	port	crates/unused-scripts/src/test_chamber.rs::TestChamberSyncObjectSender::assign_new_destination		recorded in crates/game/tests/scripts/answers.tsv#TestChamberSyncHandler
 TestChamberSyncObjectSender.GetNewPositionPackage	port	crates/unused-scripts/src/test_chamber.rs::TestChamberSyncObjectSender::get_new_position_package		recorded in crates/game/tests/scripts/answers.tsv#TestChamberSyncHandler
 TestChamberSyncObjectSender..ctor	inline	crates/unused-scripts/src/test_chamber.rs::TestChamberSyncObjectSender::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#TestChamberSyncHandler
+AddRandomTorqueAndForce.Start	port	crates/unused-scripts/src/moves.rs::AddRandomTorqueAndForce::start	it sits on nine cubes that are off and push with nothing	recorded in crates/game/tests/scripts/answers.tsv#Map.AddRandomTorqueAndForce
+KillIfFast.Start	inline	crates/unused-scripts/src/moves.rs::KillIfFast::kills	the body is handed in	recorded in crates/game/tests/scripts/answers.tsv#Map.KillIfFast
+KillIfFast.Update	port	crates/unused-scripts/src/moves.rs::KillIfFast::kills		recorded in crates/game/tests/scripts/answers.tsv#Map.KillIfFast
+MovePlayers.Start	port	crates/unused-scripts/src/moves.rs::MovePlayers::start		recorded in crates/game/tests/scripts/answers.tsv#Map.MovePlayers
+MovePlayers.FixedUpdate	port	crates/unused-scripts/src/moves.rs::MovePlayers::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#Map.MovePlayers
+Prop.Destroy	port	crates/unused-scripts/src/moves.rs::Prop::destroy	nothing calls it	recorded in crates/game/tests/scripts/answers.tsv#Map.Prop
+Scaler.Update	port	crates/unused-scripts/src/moves.rs::Scaler::update		recorded in crates/game/tests/scripts/answers.tsv#Map.Scaler
+SetChildrenFree.Start	port	crates/unused-scripts/src/moves.rs::SetChildrenFree::start		recorded in crates/game/tests/scripts/answers.tsv#Map.SetChildrenFree
+SetChildrenFree.SetFree	port	crates/unused-scripts/src/moves.rs::SetChildrenFree::set_free		recorded in crates/game/tests/scripts/answers.tsv#Map.SetChildrenFree
+SetWorldPosition.Awake	port	crates/unused-scripts/src/moves.rs::SetWorldPosition::awake		recorded in crates/game/tests/scripts/answers.tsv#Map.SetWorldPosition
+SetWorldPosition.LateUpdate	port	crates/unused-scripts/src/moves.rs::SetWorldPosition::late_update		recorded in crates/game/tests/scripts/answers.tsv#Map.SetWorldPosition
+DisableIfNetwork.OnEnable	port	crates/unused-scripts/src/switches.rs::DisableIfNetwork::on_enable		recorded in crates/game/tests/scripts/answers.tsv#Map.DisableIfNetwork
+DisableIfNetwork.Check	port	crates/unused-scripts/src/switches.rs::DisableIfNetwork::check		recorded in crates/game/tests/scripts/answers.tsv#Map.DisableIfNetwork
+EnableAll.Awake	port	crates/unused-scripts/src/switches.rs::EnableAll::awake		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAll
+EnableComponent.Enable	port	crates/unused-scripts/src/switches.rs::EnableComponent::enable		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableComponent
+EnableComponent.Disable	port	crates/unused-scripts/src/switches.rs::EnableComponent::disable		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableComponent
+EnableObjectEvent.Enable	port	crates/unused-scripts/src/switches.rs::EnableObjectEvent::enable		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObjectEvent
+EnableObjectEvent.Disable	port	crates/unused-scripts/src/switches.rs::EnableObjectEvent::disable		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObjectEvent
+EnableObjectsOnAwake.Awake	port	crates/unused-scripts/src/switches.rs::EnableObjectsOnAwake::awake	only the level editor has one	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObjectsOnAwake
+SetRandomEnabledObjects..ctor	inline	crates/unused-scripts/src/switches.rs::SetRandomEnabledObjects::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.SetRandomEnabledObjects
+SetRandomEnabledObjects.Update	port	crates/unused-scripts/src/switches.rs::SetRandomEnabledObjects::update		recorded in crates/game/tests/scripts/answers.tsv#Map.SetRandomEnabledObjects
+SetRandomEnabledObjects.ChangeMode	port	crates/unused-scripts/src/switches.rs::SetRandomEnabledObjects::change_mode		recorded in crates/game/tests/scripts/answers.tsv#Map.SetRandomEnabledObjects

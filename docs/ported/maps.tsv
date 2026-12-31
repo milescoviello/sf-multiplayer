@@ -133,8 +133,8 @@ PillarHandler.OnCollisionStay	port	crates/stage/src/scripts/pillar_handler.rs::P
 PillarHandler.SetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::set_data		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
 PillarHandler.Start	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
 PillarHandler.Update	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::update		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
-RandomMaterial..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with
-RandomMaterial.Start	own	crates/stage/src/scripts/mod.rs#making	the material is drawn, and the client does not use it yet
+RandomMaterial..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomMaterial
+RandomMaterial.Start	port	crates/stage/src/scripts/mod.rs#making	the client does not use the material yet	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomMaterial
 RandomMaterial.Update	inline	crates/stage/src/scripts/mod.rs#making	empty in the game
 RandomPitch..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::script_parts	the values of the files	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 RandomPitch.Awake	port	crates/client/src/random_pitch.rs#awake	drawn in awake_draws.rs	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
@@ -196,3 +196,5 @@ TreadMill.OnCollisionStay	port	crates/stage/src/scripts/tread_mill.rs::TreadMill
 TreadMill.Start	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	empty in the game	alike in scripts/TreadMill
 TreadMill.Update	port	crates/stage/src/scripts/tread_mill.rs::TreadMill::update		alike in scripts/TreadMill
 TreadmillPerson..ctor	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::on_collision_stay	
+DestroyObject.GO	inline	crates/stage/src/level.rs::Level::act	CallAction::Destroy	recorded in crates/game/tests/scripts/answers.tsv#Map.DestroyObject
+SetRigidbodySettings.Start	inline	crates/stage/src/lib.rs::Builder::add_body	the limit is part of the body from the start	recorded in crates/game/tests/scripts/answers.tsv#Map.SetRigidbodySettings

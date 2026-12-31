@@ -1849,6 +1849,7 @@ dependencies = [
  "sf-protocol",
  "sf-runtime",
  "sf-stage",
+ "sf-unused-scripts",
  "sf-world",
 ]
 
@@ -1985,6 +1986,7 @@ dependencies = [
  "sf-maps",
  "sf-physics",
  "sf-runtime",
+ "sf-stage",
 ]
 
 [[package]]

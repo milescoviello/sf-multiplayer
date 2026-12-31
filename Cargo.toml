@@ -26,6 +26,7 @@ sf-router = { path = "crates/router" }
 sf-runtime = { path = "crates/runtime" }
 sf-stage = { path = "crates/stage" }
 sf-trainer = { path = "crates/trainer" }
+sf-unused-scripts = { path = "crates/unused-scripts" }
 sf-world = { path = "crates/world" }
 sf-xinputdotnetpure = { path = "crates/xinputdotnetpure" }
 signal-hook = "0.4"

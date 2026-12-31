@@ -9,7 +9,7 @@ using UnityEngine;
 /// The managers of the level editor in a scene with blocks, spikes, barrels and chains.
 static partial class Editor
 {
-    static readonly Dictionary<Renderer, Material> Painted = new Dictionary<Renderer, Material>();
+    public static readonly Dictionary<Renderer, Material> Painted = new Dictionary<Renderer, Material>();
     static readonly Dictionary<IntPtr, Vector3> Centers = new Dictionary<IntPtr, Vector3>(), Sizes = new Dictionary<IntPtr, Vector3>();
     const string Unknown = "nothing known";
 

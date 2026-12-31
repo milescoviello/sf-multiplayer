@@ -22,3 +22,4 @@ RayCastForward.FixedUpdate	port	crates/characters/src/ray_cast_forward.rs::RayCa
 Gravity..ctor	inline	crates/characters/src/gravity.rs::Gravity::new	the values a script starts with	alike in arms/*
 Gravity.Start	inline	crates/characters/src/gravity.rs::Gravity::new	empty in the game	alike in arms/*
 Gravity.Update	port	crates/characters/src/gravity.rs::Gravity::update		alike in arms/*
+MoveTransform.Awake	inline	crates/characters/src/shots.rs::Bullet::new	the shot starts that far ahead	alike in arms/*
