@@ -35,6 +35,8 @@ static partial class Objects
         Engine.On("Transform::INTERNAL_CALL_InverseTransformDirection", new Bring((own, way, value) =>
             Write(value, Turned(TurnedBack(TurnedInTheWorld(Under(own))), Read(way)))));
         Engine.On("Rigidbody::INTERNAL_CALL_AddTorque", new Push((own, turn, mode) => Spun(Engine.At(own), Read(turn), (ForceMode)mode)));
+        Engine.On("Rigidbody::get_isKinematic", new Asked(own => Flag(IsHeld(own))));
+        Engine.On("Rigidbody::set_isKinematic", new Switch((own, on) => StandsStill(own, on != 0)));
         Engine.On("GameObject::get_layer", new Count(own => PlaceOf(own).Layer));
         Engine.On("GameObject::set_layer", new GiveLayer((own, layer) => PlaceOf(own).Layer = layer));
     }
@@ -46,6 +48,9 @@ static partial class Objects
 
     public static void TellASpin(object own, Vector3 turn, ForceMode mode) =>
         Tell("turns " + NameOf(own) + " " + Text(new[] { turn.x, turn.y, turn.z }) + " " + mode);
+
+    public static Func<IntPtr, bool> IsHeld = own => false;
+    public static Action<IntPtr, bool> StandsStill = (own, on) => { };
 
     public static void Stand(GameObject own, Vector3 at, float degreesAcross, Vector3 scale)
     {

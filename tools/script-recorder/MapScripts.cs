@@ -24,8 +24,6 @@ static partial class MapScripts
     public static void Record(Answers answers)
     {
         told = answers;
-        Engine.On("ConstantForce::INTERNAL_get_force", new Give((own, value) => Objects.Write(value, constantForce)));
-        Engine.On("ConstantForce::INTERNAL_set_force", new Give((own, value) => constantForce = Objects.Read(value)));
         Engine.Instead(typeof(MultiplayerManager), new Spawn(SpawnObject).Method);
         Engine.Instead(typeof(MultiplayerManager), new SpawnTurned(SpawnObject).Method);
         Action hostsAgain = Engine.Instead(typeof(MultiplayerManager), new Func<bool>(get_IsServer).Method);

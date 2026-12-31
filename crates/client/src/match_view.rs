@@ -49,7 +49,6 @@ pub struct MatchView {
     pub map_sounds: MapSounds,
     shown: Drawn,
     coming: Option<Drawn>,
-    coming_map_name: Option<String>,
     caption: Option<String>,
     lost_boss_weapons: Vec<u32>,
     on_the_loading_screen: Vec<OnScreen>,
@@ -71,7 +70,6 @@ impl MatchView {
             map_sounds: MapSounds::default(),
             shown: Drawn::Room { places },
             coming: None,
-            coming_map_name: None,
             caption: None,
             lost_boss_weapons: vec![],
             on_the_loading_screen: vec![],
@@ -154,7 +152,6 @@ impl MatchView {
                 None
             }
             Happening::MapSizeChanges { scale } => {
-                self.coming_map_name = None;
                 self.show.props.announcer.iter_mut().for_each(|own| own.change_map_size(scale));
                 None
             }
@@ -162,17 +159,24 @@ impl MatchView {
                 let files = &game.files.pack;
                 let maps = files.maps.iter().chain(files.start.iter().map(|start| &start.statistics));
                 let map = maps.into_iter().find(|map| map.scene == scene);
-                self.coming_map_name = map.filter(|map| map.source.is_none()).map(|map| map.name.clone());
                 self.coming = map.map(|map| Drawn::Map { places_in_file: map.places_in_file.clone() });
                 Some(MapTurn::Load(scene))
             }
-            Happening::OldMapLeaves => {
-                if let Some(name) = self.coming_map_name.take()
-                    && let Some(announcer) = &mut self.show.props.announcer
-                {
-                    announcer.assign_new_map(&name, self.caption.as_deref().unwrap_or("Landfall"));
+            Happening::OldMapLeaves => Some(MapTurn::Leave),
+            Happening::MapInfoChanges { ref map } => {
+                if let Some(announcer) = &mut self.show.props.announcer {
+                    if let Err(error) = announcer.assign_new_map(map, &game.map_selection_handler) {
+                        eprintln!("the name of the map stays: {error}");
+                    }
+                    if let Some(caption) = &self.caption {
+                        announcer.assign_author_text(caption);
+                    }
                 }
-                Some(MapTurn::Leave)
+                None
+            }
+            Happening::OffersToSubscribe => {
+                self.show.props.announcer.iter_mut().for_each(Announcer::show_subscribe);
+                None
             }
             Happening::MapComes => {
                 self.shown = self.coming.take().unwrap_or(Drawn::Map { places_in_file: vec![] });
@@ -195,7 +199,7 @@ impl MatchView {
                 self.on_the_loading_screen.push(what.clone());
                 None
             }
-            Happening::ReadyUp => None,
+            Happening::ReadyUp | Happening::MatchEnds { .. } => None,
             Happening::LeftATrail { player, moved_by } => {
                 let fight = Fight::of(game);
                 if let Some(slot) = fight.slot_of(player) {

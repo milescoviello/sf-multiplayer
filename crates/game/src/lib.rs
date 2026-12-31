@@ -1,4 +1,7 @@
 pub mod analytics_events;
+#[cfg(test)]
+#[path = "../tests/scripts/answers.rs"]
+mod answers;
 pub mod aspect_fix;
 mod binary_reader;
 pub mod callback;
@@ -8,12 +11,15 @@ mod connected_client_data;
 mod controller_handler;
 mod crown;
 pub mod destructible_piece;
+#[cfg(test)]
+#[path = "../tests/scripts/dice.rs"]
+mod dice;
 mod elsewhere;
 mod game;
 mod game_manager;
 mod hoard_handler;
 mod host_lever_handler;
-#[cfg(feature = "invented")]
+#[cfg(any(test, feature = "invented"))]
 pub mod invented;
 mod level_selection;
 pub mod map_info_syncable_base;

@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: the end of a round, one to one
+
+- In the client without Unity the offer to subscribe to a map of the Workshop comes up when a round on it is over, and
+  goes with the next map.
+- Whoever a computer player kills counts as having killed themselves, as in the game's statistics.
+
 ## 2026-12-31: shakes and snakes at the right moment
 
 - In the client without Unity the camera shakes in the same frame as in the game when a bullet hits early in its flight.

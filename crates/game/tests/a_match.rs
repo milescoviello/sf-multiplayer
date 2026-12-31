@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sf_characters::{Input, Limb, MAP, MovementAbility, START, SetMovementAbility, ValueCurve};
 use sf_game::invented::{BLOCKERS, BOX, DOOR, EDGE, LID, ROOM, files};
-use sf_game::{ConnectionErrorType, Controls, Device, Game, Happening, OnScreen, Script, WeaponsSpawn};
+use sf_game::{ConnectionErrorType, Controls, Device, Game, Happening, MapWrapper, OnScreen, Script, WeaponsSpawn};
 use sf_maps::{Curve, Key};
 use sf_physics::math::Vec3;
 use sf_physics::unity::Local;
@@ -64,7 +64,12 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     assert!(happened.is_empty() && game.time.time_scale < 0.02, "time slows down first");
     assert_eq!(
         run(&mut game, 30),
-        [Happening::MapSizeChanges { scale: 1.0 }, Happening::MapIsThere { scene: 1 }, Happening::OldMapLeaves]
+        [
+            Happening::MapSizeChanges { scale: 1.0 },
+            Happening::MapIsThere { scene: 1 },
+            Happening::OldMapLeaves,
+            Happening::MapInfoChanges { map: MapWrapper::of_scene(1) }
+        ]
     );
     assert!(!game.manager.still_in_menu && !game.brawl.levels[&START].tree.nodes[ROOM as usize].active);
     assert!(game.brawl.levels[&START].tree.nodes[EDGE as usize].active, "the edges come with the first fight");

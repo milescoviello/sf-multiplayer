@@ -4,12 +4,14 @@ use std::sync::Arc;
 
 use glam::Vec3;
 use sf_game::chat_manager::Chat;
+use sf_game::{MapSelectionHandler, MapWrapper};
 use sf_maps::draw::Art;
 use sf_stage::Frame;
 
 use crate::board::{Board, Sheet};
-use crate::custom_map_info_subscriber_handler::CustomMapInfoSubscriberHandler;
+use crate::custom_map_info_subscriber_handler::{CustomMapInfoSubscriberHandler, MapDataTooShort};
 use crate::win_counter_ui::WinCounterUI;
+use crate::without_steam::WithoutSteam;
 
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
 
@@ -96,9 +98,13 @@ impl Announcer {
         self.names_for = Some(0.0);
     }
 
-    pub fn assign_new_map(&mut self, name: &str, author: &str) {
-        self.map_info.assign_text(&mut self.board, name, author);
-        self.map_info.show_map_info(&mut self.board);
+    pub fn assign_new_map(&mut self, map: &MapWrapper, maps: &MapSelectionHandler) -> Result<(), MapDataTooShort> {
+        self.map_info.hide_subscribe(&mut self.board);
+        self.map_info.assign_new_map(map, maps, &mut self.board, &mut WithoutSteam)
+    }
+
+    pub fn show_subscribe(&mut self) {
+        self.map_info.show_subscribe(&mut self.board, &WithoutSteam);
     }
 
     pub fn assign_author_text(&mut self, author: &str) {

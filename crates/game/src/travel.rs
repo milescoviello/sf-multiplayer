@@ -12,6 +12,9 @@ use crate::multiplayer_manager::arriving;
 use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
 
 const EDGE: &str = "Death";
+#[cfg(test)]
+mod between_two_maps;
+
 const ONE_ABOVE: Vec3 = vec3(0.0, 1.0, 0.0);
 const LATE_COMERS_FALL_FROM: Vec3 = vec3(0.0, 12.0, 0.0);
 const THE_DEAD_WAIT_AT: Vec3 = vec3(0.0, -100.0, 0.0);
@@ -211,10 +214,12 @@ impl Game {
             Sequence::HasLoaded => {
                 if self.is_network_match() {
                     self.multiplayer_manager.check_for_ground_weapons();
+                    arriving::update_ui(self);
                 }
                 self.happened.push(Happening::OldMapLeaves);
                 self.send_the_players_to_the_map(&next, move_players);
                 self.remove_the_old_map();
+                self.happened.push(Happening::MapInfoChanges { map: next.clone() });
                 Sequence::Waits { until: self.realtime + NEW_MAP_COMES_AFTER }
             }
             Sequence::Waits { until } if self.is_waiting(until) => at,

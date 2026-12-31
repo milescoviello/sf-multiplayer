@@ -56,6 +56,8 @@ static class Achievements
         }
     }
 
+    public static void Begin() => Engine.On("Time::get_timeSinceLevelLoad", new AskTime(() => SinceLevelLoad()));
+
     public static void Record(Answers answers)
     {
         told = answers;
@@ -63,7 +65,6 @@ static class Achievements
         AskSteamItself = Engine.Instead(typeof(SteamManager), new Func<bool>(get_Initialized).Method);
         Engine.Instead(typeof(SteamUtils), new Func<AppId_t>(GetAppID).Method);
         Action undo = Engine.Instead(typeof(Debug), new Action<object>(Log).Method);
-        Engine.On("Time::get_timeSinceLevelLoad", new AskTime(() => SinceLevelLoad()));
         answers.Row("MemoryBucket", 300, _ => ABucket());
         answers.Row("SteamStatsAndAchievements", 200, _ => TheStats());
         answers.Row("Controller.Achievements", 300, _ => Kills());

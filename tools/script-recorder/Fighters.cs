@@ -35,7 +35,7 @@ static partial class Fighters
         Engine.On("ParticleSystem/MainModule::SetStartSpeedMultiplier", new Share((own, speed) => told.Say("flies at", speed)));
         Engine.On("ParticleSystem::INTERNAL_CALL_Emit", new Whole((own, count) => told.Say("bleeds", count, In(((ParticleSystem)Engine.At(own)).transform.position))));
         Engine.On("Rigidbody::get_mass", new AskShare(own => mass));
-        Engine.On("Rigidbody::get_isKinematic", new Play(own => (byte)(isKinematic ? 1 : 0)));
+        Objects.IsHeld = own => isKinematic;
         Engine.On("Renderer::INTERNAL_get_bounds", new Turn((own, bounds) => Marshal.StructureToPtr(BoundsOf((Renderer)Engine.At(own)), bounds, false)));
         Engine.Instead(typeof(Fighting), new Action<Fighting, bool>(DropWeapon).Method);
         Engine.Instead(typeof(NetworkPlayer), new Tells(UnitWasDamaged).Method);

@@ -1,0 +1,153 @@
+use std::sync::Arc;
+
+use sf_characters::Limb;
+use sf_maps::{Curve, GameMap, Key, Source};
+use sf_protocol::SteamId;
+
+use crate::answers::{Answers, compare, list, yes};
+use crate::controller_handler::Device;
+use crate::dice::Dice;
+use crate::invented::files;
+use crate::multiplayer_manager::elsewhere::Elsewhere;
+use crate::network_player::NetworkPlayer;
+use crate::options_holder::WeaponsSpawn;
+use crate::{ConnectedClientData, Controls, Game, Happening, MapType, MapWrapper, OnScreen};
+
+const DEVICES: [Device; 4] = [Device::Keyboard, Device::Gamepad(0), Device::Gamepad(1), Device::Gamepad(2)];
+const OWN: SteamId = SteamId(0x0110_0001_0000_0001);
+const OWN_MAP: u32 = 7;
+const KNOWN: u64 = OWN_MAP as u64;
+const UNKNOWN: u64 = KNOWN + 1;
+const LOBBY: SteamId = SteamId(0x0184_0000_0000_0077);
+
+fn steps(from: f32, to: f32) -> Curve {
+    let key = |step: u8| {
+        let time = f32::from(step) / 4.0;
+        Key { time, value: from + (to - from) * time, slope_in: f32::INFINITY, slope_out: f32::INFINITY }
+    };
+    Curve { keys: (0..5).map(key).collect() }
+}
+
+fn prepare(dice: &mut Dice) -> Game {
+    dice.roll(1_000_000);
+    let is_online = dice.chance();
+    let mut files = files();
+    if let Some(start) = &mut files.pack.start {
+        start.travel.map.first.curve = steps(40.0, 0.0);
+        start.travel.map.second.curve = steps(0.0, 40.0);
+        start.travel.players = steps(0.0, 1.0);
+    }
+    let own_map = GameMap {
+        scene: OWN_MAP,
+        map_size: Some(20.0),
+        source: Some(Source::Workshop(KNOWN)),
+        ..files.pack.maps[0].clone()
+    };
+    files.pack.maps.push(own_map);
+    let mut game = Game::new(Arc::new(files), 1).expect("the invented files have a start scene");
+    game.options.weapons_spawn = WeaponsSpawn::NEVER;
+    let count = 1 + dice.roll(4) as usize;
+    game.frame(1.0 / 64.0, &Controls { pressed: DEVICES[..count].to_vec(), inputs: vec![] });
+    let players = game.players();
+    for player in &players {
+        game.brawl.fighters[*player].controller.has_control = !dice.one_in(3);
+    }
+    if is_online {
+        for (seat, player) in players.iter().enumerate() {
+            let mut own = NetworkPlayer::default();
+            own.init_network_spawn_id(seat as u16);
+            own.has_local_control = true;
+            game.network_players.insert(*player, own);
+        }
+    }
+    let network = &mut game.multiplayer_manager;
+    network.matchmaking_handler.is_network_match = is_online;
+    network.matchmaking_handler.lobby = LOBBY;
+    (network.steam.own, network.steam.lobby_owner) = (OWN, OWN);
+    network.connected_clients = players.iter().map(|_| Some(ConnectedClientData::new(OWN))).collect();
+    game.manager.in_fight = false;
+    game.unscaled_seconds = 0.0;
+    game
+}
+
+fn next(trip: u32, dice: &mut Dice) -> MapWrapper {
+    let kind = dice.roll(4);
+    if trip == 0 || kind > 1 {
+        return MapWrapper::of_scene(1 + trip % 2);
+    }
+    let number = if kind == 0 && trip == 1 { KNOWN } else { UNKNOWN };
+    MapWrapper { map_type: MapType::CustomOnline as u8, map_data: number.to_le_bytes().to_vec() }
+}
+
+fn in_words(MapWrapper { map_type, map_data }: &MapWrapper) -> String {
+    let digits: Vec<String> = map_data.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("{map_type}:x{}", digits.concat())
+}
+
+fn tell(game: &Game, has_ever_come: &mut bool, answers: &mut Answers) {
+    let mut hides = false;
+    for happening in &game.happened {
+        match happening {
+            Happening::MapIsThere { scene } if *scene != OWN_MAP => answers.say(format_args!("map {scene} is there")),
+            Happening::OnScreen(OnScreen::LoadsThenFails { error, .. }) => answers.say(format_args!("fails {error:?}")),
+            Happening::OnScreen(OnScreen::PlayersChange) => answers.say("updates the interface"),
+            Happening::OffersToSubscribe => answers.say("offers to subscribe"),
+            Happening::MapInfoChanges { map } => {
+                answers.say("takes the offer back");
+                answers.say(format_args!("names {}", in_words(map)));
+            }
+            Happening::ReadyUp => answers.say("is ready"),
+            Happening::MapInfoHides => hides = true,
+            Happening::MapComes => *has_ever_come = true,
+            _ => {}
+        }
+    }
+    if hides {
+        answers.say("hides the name of the map");
+    }
+    let manager = &game.manager;
+    let [is_loading, in_fight, still_in_menu] = [manager.is_loading, manager.in_fight, manager.still_in_menu].map(yes);
+    let time = game.time.manager_time.to_bits();
+    let (map, alive) = (in_words(&manager.last_map_number), manager.players_alive.len());
+    let fighters: Vec<_> = game.players().into_iter().map(|player| &game.brawl.fighters[player]).collect();
+    let dead = list(fighters.iter().map(|own| yes(own.info.is_dead)));
+    let first = list(fighters.iter().map(|own| yes(own.health_handler.first_death_flag)));
+    answers.say(format_args!("{time:08x} {is_loading} {in_fight} {still_in_menu} {map} {alive} {dead} {first}"));
+    let maps = &manager.maps;
+    let is_on = *has_ever_come && (maps.has_come || manager.is_loading);
+    let [state1, is_animating, is_on] = [maps.animation.state1, maps.animation.is_animating(), is_on].map(yes);
+    let (along, count) = (maps.holder.position.z.to_bits(), game.brawl.levels.len() - 1);
+    answers.say(format_args!("{along:08x} {state1} {is_animating} {is_on} {count}"));
+    let hip = game.brawl.fighters[game.players()[0]].bodies[Limb::Hip as usize];
+    let is_held = game.stage.scene.bodies[hip].is_kinematic;
+    let [waits, counts, is_held] = [manager.is_wait_text_shown, manager.playing_countdown, is_held].map(yes);
+    answers.say(format_args!("{waits} {counts} {is_held} {:08x}", manager.last_applied_scale.to_bits()));
+}
+
+#[test]
+fn time_players_and_maps_go_from_one_map_to_the_next_as_in_the_game() {
+    compare("GameManager.StartMapSequence", |dice, answers| {
+        let mut game = prepare(dice);
+        let mut has_ever_come = false;
+        for trip in 0..3 {
+            let frames = dice.of(&[320, 400]);
+            answers.say(format_args!("trip {trip}"));
+            game.happened.clear();
+            let next = next(trip, dice);
+            game.start_match(next.clone(), !dice.one_in(3));
+            tell(&game, &mut has_ever_come, answers);
+            let (fall, who) = (dice.roll(frames), dice.of(&game.players()));
+            for index in 0..frames {
+                if index == fall && game.is_network_match() {
+                    game.forced_die(who);
+                }
+                let seconds = dice.of(&[1.0, 1.0, 2.0]) / 64.0;
+                game.frame(seconds, &Controls::default());
+                tell(&game, &mut has_ever_come, answers);
+            }
+            if next.map_data[0] == UNKNOWN as u8 {
+                break;
+            }
+        }
+    });
+}
