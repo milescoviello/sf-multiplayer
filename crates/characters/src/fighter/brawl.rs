@@ -191,7 +191,9 @@ impl Brawl {
         {
             shape.layer = layer;
         }
-        bodies.iter().for_each(|body| stage.scene.bodies[*body].layer = layer);
+        for body in &bodies {
+            stage.scene.bodies[*body].layer = layer;
+        }
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
         self.move_over(&mut stage.scene, &bodies, &holder);
@@ -728,6 +730,8 @@ mod tests {
     fn a_gun_that_is_held_still_stays_where_slow_motion_showed_it_last() {
         let (mut brawl, mut stage) = with_a_gun();
         let anatomy = brawl.anatomy.clone();
+        let gun = brawl.fighters[0].held.as_ref().expect("the gun").body();
+        stage.scene.bodies[gun].velocity = vec3(0.0, 0.0, 3.0);
         stage.scene.smooth_every_object();
         brawl.step(&mut stage);
         brawl.step(&mut stage);
@@ -737,7 +741,7 @@ mod tests {
         brawl.fighters[0].hold(&anatomy, &mut stage, true);
         stage.scene.stop_smoothing();
         brawl.step(&mut stage);
-        let gun = brawl.fighters[0].held.as_ref().expect("the gun").body();
-        assert!(shown(&brawl) == before && stage.scene.bodies[gun].pose().position != before);
+        assert_eq!(shown(&brawl), before);
+        assert_ne!(stage.scene.bodies[gun].pose().position, before);
     }
 }

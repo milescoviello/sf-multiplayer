@@ -176,7 +176,14 @@ fn gun(fly_up_after: f32) -> Vec<Part> {
     vec![
         solid(),
         body,
-        Part::WeaponPickup { id: 0, up_force: 0.0, fly_up_after, unending: false, send_the_movement_ability: None },
+        Part::WeaponPickup {
+            id: 0,
+            up_force: 0.0,
+            fly_up_after,
+            cant_be_pickled_up_for: 1.0,
+            unending: false,
+            send_the_movement_ability: None,
+        },
     ]
 }
 

@@ -54,6 +54,7 @@ fn gun() -> Tree {
         id: 0,
         up_force: 0.0,
         fly_up_after: 1.0,
+        cant_be_pickled_up_for: 1.0,
         unending: false,
         send_the_movement_ability: None,
     };

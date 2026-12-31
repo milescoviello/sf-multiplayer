@@ -69,6 +69,7 @@ fn a_gun_that_nobody_can_take_yet_is_a_ghost_as_in_the_game() {
             id: 1,
             up_force: 0.0,
             fly_up_after: 0.0,
+            cant_be_pickled_up_for: 1.0,
             unending: false,
             send_the_movement_ability: None,
         };
