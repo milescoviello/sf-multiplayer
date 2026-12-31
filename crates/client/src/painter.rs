@@ -107,6 +107,7 @@ pub struct Painter {
     output: wgpu::TextureFormat,
     map: Option<Map>,
     next_map: Option<Map>,
+    last_applied_scale: f32,
     shot_sparks: Option<Sparks>,
     ribbons: Option<Ribbons>,
     figures: Option<Figures>,
@@ -143,6 +144,7 @@ impl Painter {
             output,
             map: None,
             next_map: None,
+            last_applied_scale: 1.0,
             shot_sparks: None,
             ribbons: None,
             figures: None,
@@ -173,7 +175,7 @@ impl Painter {
         let swarm = Swarm::new(scene, &shown, &placed.world, gravity, || seeds.next().unwrap_or_default());
         let particles = shown.iter().map(|particles| particles.node).collect();
         let (sprites, unit) = (stage.sprites_of_the_background(), vec3(1.0, 1.0, 1.0));
-        let background = BackGround::start(vec3(0.0, 0.0, 0.0), unit, sprites, 1.0);
+        let background = BackGround::start(vec3(0.0, 0.0, 0.0), unit, sprites, self.last_applied_scale);
         Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, background }
     }
 
@@ -186,6 +188,13 @@ impl Painter {
 
     pub fn prepare(&mut self, art: &Art, scene: &Scene, gravity: f32) {
         self.next_map = Some(self.map(art, scene, gravity));
+    }
+
+    pub fn change_map_size(&mut self, scale: f32) {
+        if std::mem::replace(&mut self.last_applied_scale, scale).to_bits() != scale.to_bits() {
+            let maps = self.map.iter_mut().chain(&mut self.next_map);
+            maps.for_each(|map| map.background.grow_with_the_map(scale));
+        }
     }
 
     pub fn let_the_map_leave(&mut self) {
@@ -282,7 +291,7 @@ impl Painter {
         let Some(map) = &mut self.map else { return };
         map.swarm.step(seconds);
         map.background.late_update(false, seconds);
-        map.stage.slide(map.slid, &map.background.sprites);
+        map.stage.slide(map.slid, &map.background);
     }
 
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: Loose<'_>) -> Recording {

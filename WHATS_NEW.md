@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: large maps are shown whole
+
+- In the client without Unity a map from the level editor that is larger than usual is shown whole, with its background
+  and the texts on the screen, and fighters die at its edge, not where a map of the usual size ends. Weapons fall from
+  above the picture. The camera also moves in at the start, as in the game.
+
 ## 2026-12-31: a blocked bullet flies where the block points
 
 - In the client without Unity a bullet that someone blocks turns along the angle of the block, as in the game, not along

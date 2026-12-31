@@ -8,19 +8,21 @@ const HALF_HEIGHT: f32 = 10.0;
 pub struct View {
     pub center: Vec2,
     pub zoom: f32,
+    pub zoom_of_the_map: f32,
     pub shaken_by: Vec2,
     pub slid: f32,
 }
 
 impl Default for View {
     fn default() -> Self {
-        Self { center: Vec2::ZERO, zoom: 1.0, shaken_by: Vec2::ZERO, slid: 0.0 }
+        Self { center: Vec2::ZERO, zoom: 1.0, zoom_of_the_map: 1.0, shaken_by: Vec2::ZERO, slid: 0.0 }
     }
 }
 
 impl View {
     pub fn half_height(&self, aspect: f32) -> f32 {
-        aspect.max(NARROWEST_ASPECT) * HALF_HEIGHT / aspect / self.zoom
+        let [widened, own, zoom] = [aspect.max(NARROWEST_ASPECT), aspect, self.zoom_of_the_map].map(f64::from);
+        (widened * f64::from(HALF_HEIGHT) / own * zoom) as f32 / self.zoom
     }
 
     pub fn looks_at(&self) -> Vec2 {

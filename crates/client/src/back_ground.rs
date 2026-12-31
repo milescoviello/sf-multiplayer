@@ -33,6 +33,10 @@ impl BackGround {
         }
     }
 
+    pub fn grow_with_the_map(&mut self, scale: f32) {
+        self.local_scale = self.start_scale.map(|part| part * scale);
+    }
+
     pub fn come_at_once(&mut self) {
         self.sprites.clone_from(&self.start_colors);
     }

@@ -1,3 +1,4 @@
+use sf_game::aspect_fix::USUAL_MAP_SIZE;
 use sf_game::{MapType, MapWrapper, WorkshopMapsLoader};
 use sf_maps::editor::{CustomLevel, SaveableLevelObject, SaveableWeaponObject};
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -11,7 +12,6 @@ use crate::resources_manager::{ResourcesManager, theme_in_use};
 use crate::scene::{Scene, Thing};
 
 const BEHIND_THE_LAST_MAP: Vec3 = Vec3 { x: 0.0, y: 0.0, z: -40.0 };
-const DEFAULT_MAP_SIZE: f32 = 10.0;
 const NOT_OF_THE_NETWORK: i32 = -1;
 
 pub struct Surroundings<'a> {
@@ -216,8 +216,7 @@ impl WorkshopLevelManager {
             return Err(EditorError::NoLevel);
         };
         let Some(level) = level else { return Ok(false) };
-        let has_a_size = level.map_size.abs() > 0.0 || level.map_size.is_nan();
-        map_size_action(if has_a_size { level.map_size } else { DEFAULT_MAP_SIZE });
+        map_size_action(level.map_size_unless_missing().unwrap_or(USUAL_MAP_SIZE));
         self.set_new_loaded_level(level, index.clone());
         self.init_current_loaded_level(false, around, &mut |_, _| {}, scene)?;
         Ok(true)

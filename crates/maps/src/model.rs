@@ -102,6 +102,8 @@ pub struct GameMap {
     pub spawn_points: Vec<[f32; 3]>,
     pub no_weapon_drops: bool,
     pub extra_weapon_delay: f32,
+    #[serde(default)]
+    pub map_size: Option<f32>,
     pub tree: Tree,
     #[serde(default)]
     pub places_in_file: Vec<NodeId>,

@@ -56,6 +56,12 @@ pub struct CustomLevel {
     pub version: Option<String>,
 }
 
+impl CustomLevel {
+    pub fn map_size_unless_missing(&self) -> Option<f32> {
+        Some(self.map_size).filter(|size| size.abs() > 0.0 || size.is_nan())
+    }
+}
+
 #[derive(Clone, Debug)]
 enum Value {
     Null,
@@ -715,6 +721,7 @@ pub fn custom_map_with_source(files: &GameFiles, level: &CustomLevel, name: &str
         spawn_points,
         no_weapon_drops: false,
         extra_weapon_delay: 0.0,
+        map_size: level.map_size_unless_missing(),
         tree,
         places_in_file,
         meta_data: vec![],

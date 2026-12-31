@@ -26,9 +26,9 @@ impl Internet {
 
 const PINGS: [f64; 2] = [0.02, 0.3];
 
-const CANVAS: usize = 8;
-const LEVER: usize = 10;
-const TIP_OF_THE_LEVER: usize = 11;
+const CANVAS: usize = 9;
+const LEVER: usize = 11;
+const TIP_OF_THE_LEVER: usize = 12;
 
 fn body(mass: f32, gravity: bool) -> Part {
     let (drag, angular_drag) = if gravity { (0.0, 0.05) } else { (1.0, 1.0) };

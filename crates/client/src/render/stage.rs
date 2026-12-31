@@ -10,8 +10,8 @@ use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
 use super::{Drawing, Gpu, Recording, Target};
-use crate::back_ground::Color;
-use crate::place::Placed;
+use crate::back_ground::{BackGround, Color};
+use crate::place::{BACKGROUND_AT, Placed};
 
 pub struct Frame<'a> {
     pub clip_from_world: Mat4,
@@ -52,6 +52,7 @@ pub struct Stage {
     placed: Placed,
     lives_at: HashMap<usize, Affine3A>,
     slid: Vec3,
+    scale_of_the_background: Vec3,
     background: BTreeMap<usize, Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
@@ -84,6 +85,7 @@ impl Stage {
             kept: vec![],
             lives_at: HashMap::new(),
             slid: Vec3::ZERO,
+            scale_of_the_background: Vec3::ONE,
             background,
             placed,
             batches: vec![],
@@ -153,10 +155,12 @@ impl Stage {
         self.background.values().copied().collect()
     }
 
-    pub fn slide(&mut self, by: Vec3, background: &[Color]) {
-        if self.slid != by || !self.background.values().eq(background) {
-            self.slid = by;
-            self.background.values_mut().zip(background).for_each(|(own, color)| *own = *color);
+    pub fn slide(&mut self, by: Vec3, background: &BackGround) {
+        let scale = Vec3::from_array(background.local_scale.to_array());
+        if self.slid != by || self.scale_of_the_background != scale || !self.background.values().eq(&background.sprites)
+        {
+            (self.slid, self.scale_of_the_background) = (by, scale);
+            self.background.values_mut().zip(&background.sprites).for_each(|(own, color)| *own = *color);
             let world = self.placed.with(&self.lives_at);
             self.place(&world);
         }
@@ -164,9 +168,13 @@ impl Stage {
 
     fn place(&mut self, world: &[Affine3A]) {
         let background = self.sprites_of_the_background();
+        let slid = Affine3A::from_translation(self.slid);
+        let grown = Affine3A::from_translation(BACKGROUND_AT)
+            * Affine3A::from_scale(self.scale_of_the_background)
+            * Affine3A::from_translation(-BACKGROUND_AT);
         for kept in &mut self.kept {
-            let slid = if kept.is_background { Vec3::ZERO } else { self.slid };
-            let place = Affine3A::from_translation(slid) * world[kept.node] * Affine3A::from_scale(kept.flip);
+            let moved = if kept.is_background { grown } else { slid };
+            let place = moved * world[kept.node] * Affine3A::from_scale(kept.flip);
             kept.instance.rows = rows(place);
             if let Some(offset) = self.texture_offsets.get(&kept.node) {
                 kept.instance.uv_scale_offset[2..].copy_from_slice(&[*offset, 0.0]);

@@ -16,6 +16,8 @@ static class Managers
         answers.Row("GameManager.KillAllPlayers", 100, _ => Players(answers));
         answers.Row("GameManager.Update", 40, _ => Clocks(answers));
         answers.Row("GameManager.IsInLobby", 60, _ => Lobby(answers));
+        answers.Row("GameManager.OnMapSizeChanged", 200, _ => Sizes(answers, TellWhatFightsFeel));
+        answers.Row("MapSizeOnTheScreen", 200, _ => Sizes(answers, TellWhatIsSeen));
     }
 
     static string Gun() => Dice.Of("Gun", "Gun", "gun", "Gun ", "") + Dice.Roll(12) + Dice.Of("", "", "(Clone)", " ");
@@ -88,6 +90,40 @@ static class Managers
             answers.Say(own.matchTime, bots.specificNumber, Answers.Get<float>(own, "randomWeaponCounter"));
         }
     }
+
+    static float Some(float parts) => (1 + Dice.Roll(40)) / parts;
+
+    static Vector3 Side(float parts) => new Vector3(Some(parts), Some(parts), Some(parts));
+
+    static void Sizes(Answers answers, Action<Answers, GameManager, GameObject[]> tell)
+    {
+        Levels.Start();
+        var own = Objects.New<GameManager>("game");
+        GameObject edge = Objects.New("Death");
+        GameObject box = Objects.In<BoxCollider>(edge, "Death").gameObject;
+        box.transform.localScale = new Vector3(10f, 11f, 65f);
+        Objects.New<BoxCollider>("floor");
+        Answers.Set(own, "m_CameraAspectFix", Objects.New<AspectFix>("camera"));
+        own.GameCanvas = Objects.New("canvas");
+        own.GameCanvas.transform.localScale = Side(300f);
+        own.winText = Objects.In<TMPro.TextMeshProUGUI>(own.GameCanvas, "words");
+        GameObject[] all = { edge, own.GameCanvas, Objects.New<BarsHandler>("bars").gameObject, Objects.New<BackGround>("background").gameObject, Objects.New<BackGround>("another").gameObject };
+        foreach (GameObject background in all.Skip(3)) background.GetComponent<BackGround>().StartScale = Side(13f);
+        for (int i = 0; i < 6; i++)
+        {
+            own.winText.gameObject.SetActive(true);
+            answers.Ask(own, "OnMapSizeChanged", Dice.Of(10f, Some(3f), Some(0.7f)));
+            tell(answers, own, all);
+        }
+    }
+
+    static float[] Numbers(GameObject own) => new[] { own.transform.localScale.x, own.transform.localScale.y, own.transform.localScale.z };
+
+    static void TellWhatFightsFeel(Answers answers, GameManager own, GameObject[] all) =>
+        answers.Say(own.LastAppliedScale, Answers.Get<float>(Answers.Get<AspectFix>(own, "m_CameraAspectFix"), "mapSize"), Numbers(all[0]));
+
+    static void TellWhatIsSeen(Answers answers, GameManager own, GameObject[] all) =>
+        answers.Say(own.winText.gameObject.activeSelf, all.Skip(1).SelectMany(Numbers));
 
     static void Lobby(Answers answers)
     {

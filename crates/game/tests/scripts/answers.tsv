@@ -220,3 +220,5 @@ Map.KillIfFast	100	7c3bab0b53856f78
 Map.MovePlayers	50	2516214d12488a43
 Map.Prop	50	4b5025f37e8c42bc
 Map.RandomMaterial	50	9a56db461574ee83
+GameManager.OnMapSizeChanged	200	42a95e5d50b8b713
+MapSizeOnTheScreen	200	1209fe12f9b84efe

@@ -75,7 +75,7 @@ fn words_for_statistics() -> StatWords {
 
 fn start_scene() -> StartScene {
     let one = [1.0; 3];
-    let edge = Node { active: false, ..node("Death", None, [0.0, -40.0, 0.0], [10.0, 1.0, 60.0], vec![solid()]) };
+    let edge = Node { active: false, ..node("Death", None, [0.0; 3], one, vec![]) };
     let door_moves = Part::StateAnimation(slides([false, true, false], [0.0, 0.0], [0.0, 4.0], true));
     let nodes = vec![
         edge,
@@ -86,11 +86,12 @@ fn start_scene() -> StartScene {
         node("Host", Some(ROOM), BOX, one, vec![lowers_the_lid_without_its_flag()]),
         node("Blockers", Some(HOST_BOX), [0.0, 4.0, 0.0], one, vec![solid()]),
         node("Lid", Some(HOST_BOX), [0.0, 5.0, 0.0], one, vec![]),
+        node("Death", Some(EDGE), [0.0, -40.0, 0.0], [10.0, 1.0, 60.0], vec![solid()]),
     ];
     StartScene {
         tree: Tree { name: "start".into(), nodes },
         room: ROOM,
-        places_in_the_room: vec![None, None, Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)],
+        places_in_the_room: vec![None, None, Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), None],
         door: DOOR,
         under_the_manager: vec![ROOM],
         enabled_on_start: vec![EDGE],

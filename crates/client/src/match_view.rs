@@ -153,9 +153,9 @@ impl MatchView {
                 self.refresh_win_texts(game);
                 None
             }
-            Happening::MapLoads => {
+            Happening::MapSizeChanges { scale } => {
                 self.coming_map_name = None;
-                self.show.props.announcer.iter_mut().for_each(Announcer::stop_praising);
+                self.show.props.announcer.iter_mut().for_each(|own| own.change_map_size(scale));
                 None
             }
             Happening::MapIsThere { scene } => {
