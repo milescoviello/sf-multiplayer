@@ -8,7 +8,9 @@ use crate::extract::{Hierarchy, TreeReader, drop_by_index, prefabs};
 use crate::model::{GameMap, Part, Source};
 use crate::unity::{FormatError, GameFiles, Pointer, Result, fail};
 
+mod binder;
 mod write;
+pub use binder::{StronglyTypedBinder, Type};
 pub use write::write_custom_level;
 
 const MAX_MEMBERS: i32 = 64;
@@ -83,11 +85,13 @@ struct Parser<'a> {
     nulls: usize,
     metadata: HashMap<i32, ClassMeta>,
     objects: HashMap<i32, Value>,
+    binder: StronglyTypedBinder,
 }
 
 impl<'a> Parser<'a> {
     fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, pos: 0, records: 0, nulls: 0, metadata: HashMap::new(), objects: HashMap::new() }
+        let binder = StronglyTypedBinder::compute_allowed_types(&Type::custom_level());
+        Self { bytes, pos: 0, records: 0, nulls: 0, metadata: HashMap::new(), objects: HashMap::new(), binder }
     }
 
     fn take(&mut self, count: usize) -> Result<&'a [u8]> {
@@ -186,6 +190,9 @@ impl<'a> Parser<'a> {
     fn class(&mut self, tag: u8) -> Result<Value> {
         let object_id = self.i32()?;
         let name = self.string()?;
+        if self.binder.bind_to_type(&name) != name {
+            return fail(format!("Type not found: {name}"));
+        }
         let count = self.i32()?;
         if !(0..=MAX_MEMBERS).contains(&count) {
             return fail(format!("class {name} has {count} members, the limit is {MAX_MEMBERS}"));

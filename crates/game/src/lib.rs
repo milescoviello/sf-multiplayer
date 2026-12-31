@@ -45,6 +45,7 @@ mod training;
 mod travel;
 mod update_index_handler;
 mod weapon_selection_handler;
+pub mod workshop;
 mod workshop_map_wrapper;
 mod workshop_maps_loader;
 
@@ -105,4 +106,7 @@ pub use weapon_selection_handler::{
     WeaponSelectionHandler,
 };
 pub use workshop_map_wrapper::{Visibility, WorkshopMapWrapper};
-pub use workshop_maps_loader::WorkshopMapsLoader;
+pub use workshop_maps_loader::{
+    ItemDownloaded, LoaderRequest, PlayableWorkshopLevel, WaitThenPerformAction, Waited, WorkshopMapsLoader,
+    deserialize_level,
+};

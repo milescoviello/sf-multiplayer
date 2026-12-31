@@ -9,23 +9,10 @@ use sf_stage::Frame;
 
 use crate::board::{Board, Sheet};
 use crate::count_down::CountDown;
+use crate::custom_map_info_subscriber_handler::CustomMapInfoSubscriberHandler;
 use crate::win_counter_ui::WinCounterUI;
 
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
-
-#[derive(Default)]
-struct MapInfo {
-    animation: usize,
-    name: usize,
-    author: usize,
-}
-
-impl MapInfo {
-    fn new(board: &Board) -> Result<Self, Box<dyn Error>> {
-        let find = |name: &str| board.find(name).ok_or_else(|| format!("the game's canvas has no {name}"));
-        Ok(Self { animation: find("MapInfo")?, name: find("CurrentMapText")?, author: find("By")? })
-    }
-}
 
 pub struct Announcer {
     pub board: Board,
@@ -37,7 +24,7 @@ pub struct Announcer {
     words: Vec<String>,
     names: Vec<usize>,
     names_for: Option<f32>,
-    map_info: MapInfo,
+    map_info: CustomMapInfoSubscriberHandler,
     win_counter_ui: WinCounterUI,
     count_down: CountDown,
 }
@@ -49,7 +36,7 @@ impl Announcer {
         let find = |name: &str| board.find(name).ok_or_else(|| format!("the game's canvas has no {name}"));
         let (winner, loading) = (find("Wintext")?, find("CodeState")?);
         let (field, typed) = (find("TextMeshPro - InputField")?, find("Text")?);
-        let map_info = MapInfo::new(&board)?;
+        let map_info = CustomMapInfoSubscriberHandler::awake(&board)?;
         let count_down = CountDown::new(&board)?;
         let names = NAMES.into_iter().map(find).collect::<Result<Vec<_>, _>>()?;
         for ((name, color), number) in names.iter().zip(art.colors_of_the_names()?).zip(1..) {
@@ -96,29 +83,16 @@ impl Announcer {
     }
 
     pub fn assign_new_map(&mut self, name: &str, author: &str) {
-        self.assign_text(name, author);
-        self.show_map_info();
-    }
-
-    pub fn assign_text(&mut self, name: &str, author: &str) {
-        self.assign_map_text(name);
-        self.assign_author_text(author);
-    }
-
-    pub fn assign_map_text(&mut self, name: &str) {
-        self.board.write_text(self.map_info.name, name);
+        self.map_info.assign_text(&mut self.board, name, author);
+        self.map_info.show_map_info(&mut self.board);
     }
 
     pub fn assign_author_text(&mut self, author: &str) {
-        self.board.write_text(self.map_info.author, author);
-    }
-
-    pub fn show_map_info(&mut self) {
-        self.board.switch(self.map_info.animation, false);
+        self.map_info.assign_author_text(&mut self.board, author);
     }
 
     pub fn hide_map_info(&mut self) {
-        self.board.switch(self.map_info.animation, true);
+        self.map_info.hide_map_info(&mut self.board);
     }
 
     pub fn name_the_players(&mut self, names: &[String]) {
@@ -177,60 +151,5 @@ impl Announcer {
 
     pub fn sheets(&self) -> Arc<[Sheet]> {
         self.board.sheets(None)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::collections::HashMap;
-
-    use sf_maps::draw::{Element, Filling, Frame, Picture, Screen};
-
-    use super::{Announcer, MapInfo};
-    use crate::board::Board;
-    use crate::count_down::CountDown;
-    use crate::invented_screen::{self, picture, state_animation};
-    use crate::win_counter_ui::WinCounterUI;
-
-    fn element(name: &str) -> Element {
-        let picture = Picture { filling: Filling::Solid, ..picture() };
-        Element { frame: Some(Frame::default()), picture: Some(picture), ..invented_screen::element(None, name) }
-    }
-
-    fn announcer(board: Board) -> Announcer {
-        Announcer {
-            board,
-            winner: 0,
-            color: [1.0; 4],
-            loading: 0,
-            field: 0,
-            typed: 0,
-            words: Vec::new(),
-            names: Vec::new(),
-            names_for: None,
-            map_info: MapInfo::default(),
-            win_counter_ui: WinCounterUI::default(),
-            count_down: CountDown::default(),
-        }
-    }
-
-    #[test]
-    fn map_info_references_are_resolved_from_the_canvas() {
-        let elements = ["MapInfo", "CurrentMapText", "By"].map(element).to_vec();
-        let board = Board::with(Screen { elements }, &[], HashMap::new());
-        let info = MapInfo::new(&board).expect("the map-info references exist");
-        assert_eq!((info.animation, info.name, info.author), (0, 1, 2));
-    }
-
-    #[test]
-    fn map_info_uses_its_animation() {
-        let mut map = element("MapInfo");
-        map.state_animation = Some(state_animation());
-        let board = Board::with(Screen { elements: vec![map] }, &[], HashMap::new());
-        let mut announcer = announcer(board);
-        announcer.assign_new_map("Woods1", "Landfall");
-        assert!(!announcer.board.state1(0));
-        announcer.hide_map_info();
-        assert!(announcer.board.state1(0));
     }
 }

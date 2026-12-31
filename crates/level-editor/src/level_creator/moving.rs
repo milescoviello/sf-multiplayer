@@ -78,11 +78,11 @@ impl LevelCreator {
     }
 
     pub fn run_the_coroutines(&mut self, frame: &mut Frame<'_, impl Scene, impl Input>) {
-        for mut own in std::mem::take(&mut self.moving) {
-            if std::mem::take(&mut own.has_just_begun) {
-                self.moving.push(own);
-                continue;
-            }
+        let (begun, moving): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut self.moving).into_iter().partition(|own| own.has_just_begun);
+        self.moving = begun;
+        self.moving.iter_mut().for_each(|own| own.has_just_begun = false);
+        for own in moving {
             if living(Some(own.thing), frame.scene).is_none() {
                 continue;
             }
