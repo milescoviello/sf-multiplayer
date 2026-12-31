@@ -1,6 +1,9 @@
-use crate::actions::{HEADS, LOGITS, write_the_shares};
+use std::sync::Arc;
+
+use crate::actions::{HEADS, LOGITS, usual_shares, write_the_shares};
 use crate::network::{Activations, Network};
 use crate::rollout::Samples;
+use crate::school::Lessons;
 use crate::settings::LearningSettings;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -15,7 +18,7 @@ pub struct Learner {
 pub struct Lesson {
     pub policy: f64,
     pub value: f64,
-    pub entropy: f64,
+    pub habit: f64,
     pub change: f64,
     count: f64,
 }
@@ -24,7 +27,7 @@ impl Lesson {
     fn add(&mut self, other: Self) {
         self.policy += other.policy;
         self.value += other.value;
-        self.entropy += other.entropy;
+        self.habit += other.habit;
         self.change += other.change;
         self.count += other.count;
     }
@@ -34,7 +37,7 @@ impl Lesson {
         Self {
             policy: self.policy * share,
             value: self.value * share,
-            entropy: self.entropy * share,
+            habit: self.habit * share,
             change: self.change * share,
             count: self.count,
         }
@@ -65,10 +68,14 @@ impl Worker {
             let advantage = (samples.advantages[index] - mean) / spread;
             let wanted = samples.advantages[index] + samples.worths[index];
             let choice = samples.choices[index].0;
+            let usual = usual_shares(samples.urges[index]);
+            for (output, usual) in self.at.outputs.iter_mut().zip(&usual) {
+                *output += usual.max(f32::MIN_POSITIVE).ln();
+            }
             let old = samples.log_shares[index];
             lesson.add(write_the_errors(
                 &self.at.outputs,
-                (choice, old),
+                (choice, old, &usual),
                 (advantage, wanted),
                 settings,
                 &mut self.errors,
@@ -81,20 +88,24 @@ impl Worker {
 
 fn write_the_errors(
     outputs: &[f32],
-    (choice, old_log_share): ([u8; HEADS.len()], f32),
+    (choice, old_log_share, first): ([u8; HEADS.len()], f32, &[f32; LOGITS]),
     (advantage, wanted): (f32, f32),
     settings: &LearningSettings,
     errors: &mut [f32],
 ) -> Lesson {
     let mut shares = [0.0; LOGITS];
-    let (mut start, mut log_share, mut entropy) = (0, 0.0, 0.0);
-    let mut entropies = [0.0; HEADS.len()];
+    let (mut start, mut log_share, mut habit) = (0, 0.0, 0.0);
+    let mut away = [0.0; HEADS.len()];
     for (head, size) in HEADS.into_iter().enumerate() {
         let own = &mut shares[start..start + size];
         write_the_shares(&outputs[start..start + size], own);
         log_share += own[usize::from(choice[head])].max(f32::MIN_POSITIVE).ln();
-        entropies[head] = -own.iter().map(|share| share * share.max(f32::MIN_POSITIVE).ln()).sum::<f32>();
-        entropy += entropies[head];
+        let logs = own
+            .iter()
+            .zip(&first[start..])
+            .map(|(share, first)| share * (share.max(f32::MIN_POSITIVE) / first.max(f32::MIN_POSITIVE)).ln());
+        away[head] = logs.sum();
+        habit += away[head];
         start += size;
     }
     let change = log_share - old_log_share;
@@ -107,8 +118,10 @@ fn write_the_errors(
         for place in 0..size {
             let share = shares[start + place];
             let is_chosen = f32::from(u8::from(place == usize::from(choice[head])));
-            let evens_out = settings.entropy * share * (share.max(f32::MIN_POSITIVE).ln() + entropies[head]);
-            errors[start + place] = push * (is_chosen - share) + evens_out;
+            let from_first =
+                (share.max(f32::MIN_POSITIVE) / first[start + place].max(f32::MIN_POSITIVE)).ln() - away[head];
+            let goes_back = settings.exploration * share * from_first;
+            errors[start + place] = push * (is_chosen - share) + goes_back;
         }
         start += size;
     }
@@ -117,7 +130,7 @@ fn write_the_errors(
     Lesson {
         policy: f64::from(-(ratio * advantage).min(clipped * advantage)),
         value: f64::from(miss * miss),
-        entropy: f64::from(entropy),
+        habit: f64::from(habit),
         change: f64::from(ratio - 1.0 - change),
         count: 1.0,
     }
@@ -131,7 +144,67 @@ fn mean_and_spread(samples: &[&Samples]) -> (f32, f32) {
     (mean as f32, (square.sqrt() + 1e-8) as f32)
 }
 
+impl Worker {
+    fn copy(&mut self, network: &Network, lessons: &[(Arc<Lessons>, usize)], weight: f32) {
+        self.gradient.fill(0.0);
+        for (lessons, index) in lessons {
+            let samples = &lessons.samples;
+            let input = samples.input(*index);
+            network.forward(input, &mut self.at);
+            for (output, usual) in self.at.outputs.iter_mut().zip(usual_shares(samples.urges[*index])) {
+                *output += usual.max(f32::MIN_POSITIVE).ln();
+            }
+            self.errors.fill(0.0);
+            let mut start = 0;
+            for (head, size) in HEADS.into_iter().enumerate() {
+                let mut shares = [0.0; LOGITS];
+                write_the_shares(&self.at.outputs[start..start + size], &mut shares[..size]);
+                for (choice, better) in &lessons.ideas[*index] {
+                    for (place, share) in shares[..size].iter().enumerate() {
+                        let is_chosen = f32::from(u8::from(place == usize::from(choice.0[head])));
+                        self.errors[start + place] -= weight * better * (is_chosen - share);
+                    }
+                }
+                start += size;
+            }
+            network.add_the_gradient(input, &mut self.at, &self.errors, &mut self.gradient);
+        }
+    }
+}
+
 impl Learner {
+    pub fn copy(
+        &mut self,
+        lessons: &[(Arc<Lessons>, usize)],
+        weight: f32,
+        settings: &LearningSettings,
+        threads: usize,
+    ) {
+        if lessons.is_empty() {
+            return;
+        }
+        let shape = self.network.shape;
+        let network = &self.network;
+        let shares = lessons.chunks(lessons.len().div_ceil(threads));
+        let workers: Vec<Worker> = std::thread::scope(|scope| {
+            let copy = |share| {
+                scope.spawn(move || {
+                    let mut worker = Worker {
+                        at: Activations::of(shape),
+                        gradient: vec![0.0; shape.count_of_weights()],
+                        errors: vec![0.0; shape.outputs],
+                    };
+                    worker.copy(network, share, weight);
+                    worker
+                })
+            };
+            let running: Vec<_> = shares.map(copy).collect();
+            running.into_iter().map(|one| one.join().expect("the arithmetic never fails")).collect()
+        });
+        let gradient = add_up(&workers, lessons.len(), threads);
+        self.step(&gradient, settings);
+    }
+
     pub fn new(network: Network) -> Self {
         let zeros = vec![0.0; network.weights.len()];
         Self { network, means: zeros.clone(), squares: zeros, steps: 0 }
@@ -224,26 +297,36 @@ fn add_up(workers: &[Worker], count: usize, threads: usize) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::{Learner, write_the_errors};
-    use crate::actions::{Choice, LOGITS, draw};
+    use crate::actions::{Choice, LOGITS, Urge, draw, usual_shares};
     use crate::network::{Activations, Network, Shape};
+    use std::sync::Arc;
+
     use crate::rollout::Samples;
+    use crate::school::Lessons;
     use crate::settings::LearningSettings;
 
-    fn loss(outputs: &[f32], choice: [u8; 7], (advantage, wanted): (f32, f32), settings: &LearningSettings) -> f64 {
+    fn loss(outputs: &[f32], choice: [u8; 8], (advantage, wanted): (f32, f32), settings: &LearningSettings) -> f64 {
         let mut errors = [0.0; LOGITS + 1];
-        let lesson = write_the_errors(outputs, (choice, -8.0), (advantage, wanted), settings, &mut errors);
-        lesson.policy - f64::from(settings.entropy) * lesson.entropy + f64::from(settings.value) * lesson.value
+        let lesson = write_the_errors(
+            outputs,
+            (choice, -8.0, &usual_shares(Urge::default())),
+            (advantage, wanted),
+            settings,
+            &mut errors,
+        );
+        lesson.policy + f64::from(settings.exploration) * lesson.habit + f64::from(settings.value) * lesson.value
     }
 
     #[test]
     fn the_errors_say_how_the_loss_changes() {
         const STEP: f32 = 1e-3;
-        let settings = LearningSettings { clip: 0.9, entropy: 0.1, ..LearningSettings::default() };
+        let settings = LearningSettings { clip: 0.9, exploration: 0.1, ..LearningSettings::default() };
         let mut random = fastrand::Rng::with_seed(3);
         let mut outputs: Vec<f32> = (0..=LOGITS).map(|_| random.f32() - 0.5).collect();
-        let (choice, about) = ([1, 2, 0, 1, 0, 1, 5], (0.7, 0.3));
+        let (choice, about) = ([1, 2, 0, 1, 0, 1, 5, 3], (0.7, 0.3));
         let mut errors = vec![0.0; LOGITS + 1];
-        write_the_errors(&outputs, (choice, -8.0), about, &settings, &mut errors);
+        let usual = usual_shares(Urge::default());
+        write_the_errors(&outputs, (choice, -8.0, &usual), about, &settings, &mut errors);
         for place in 0..=LOGITS {
             let before = outputs[place];
             outputs[place] = before + STEP;
@@ -254,6 +337,33 @@ mod tests {
             let measured = (more - less) / f64::from(2.0 * STEP);
             assert!((measured - f64::from(errors[place])).abs() < 5e-3, "{place}: {measured} and {}", errors[place]);
         }
+    }
+
+    #[test]
+    fn it_leans_toward_the_ideas_that_did_better_and_luck_cancels_out() {
+        let share_of_blocks_after = |lessons: &[[f32; 2]]| {
+            const HEAD: usize = 12;
+            let shape = Shape { inputs: 2, hidden: [16, 16], outputs: LOGITS + 1 };
+            let mut learner = Learner::new(Network::new(shape, &mut fastrand::Rng::with_seed(2)));
+            let settings = LearningSettings { rate: 3e-3, ..LearningSettings::default() };
+            let (rests, blocks) = (Choice::default(), Choice([0, 0, 0, 0, 0, 1, 0, 0]));
+            let mut own = Lessons::default();
+            for [of_blocks, of_rests] in lessons {
+                own.samples.push(&[1.0, 0.0], Urge::default(), rests, 0.0, 0.0);
+                own.ideas.push(vec![(blocks, *of_blocks), (rests, *of_rests)]);
+            }
+            let own = Arc::new(own);
+            let picked: Vec<_> = (0..lessons.len()).map(|index| (Arc::clone(&own), index)).collect();
+            (0..200).for_each(|_| learner.copy(&picked, 1.0, &settings, 2));
+            let mut at = Activations::of(shape);
+            learner.network.forward(own.samples.input(0), &mut at);
+            let usual = usual_shares(Urge::default());
+            let [no, yes] = [HEAD, HEAD + 1].map(|place| (at.outputs[place] + usual[place].ln()).exp());
+            yes / (no + yes)
+        };
+        let first = share_of_blocks_after(&[[0.0, 0.0]]);
+        assert!(share_of_blocks_after(&[[0.5, -0.5]]) > 0.9);
+        assert!((share_of_blocks_after(&[[0.5, -0.5], [-0.5, 0.5]]) - first).abs() < 1e-3);
     }
 
     #[test]
@@ -272,13 +382,16 @@ mod tests {
                 let mut features = [0.0; 4];
                 features[seen] = 1.0;
                 let mut own = Samples::default();
-                own.push(&features, Choice::default(), 0.0, 0.0);
+                own.push(&features, Urge::default(), Choice::default(), 0.0, 0.0);
                 learner.network.forward(own.input(0), &mut at);
+                for (output, usual) in at.outputs.iter_mut().zip(usual_shares(Urge::default())) {
+                    *output += usual.max(f32::MIN_POSITIVE).ln();
+                }
                 let (choice, log_share) = draw(&at.outputs[..LOGITS], &mut random);
                 let is_right = usize::from(choice.0[2]) == seen;
                 right += usize::from(is_right);
                 let worth = at.outputs[LOGITS];
-                let place = samples.push(&features, choice, log_share, worth);
+                let place = samples.push(&features, Urge::default(), choice, log_share, worth);
                 samples.advantages[place] = f32::from(u8::from(is_right)) - worth;
             }
             share_of_right_ones = right as f32 / 512.0;

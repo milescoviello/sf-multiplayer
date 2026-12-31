@@ -22,6 +22,7 @@ sf-maps.workspace = true
 sf-physics.workspace = true
 sf-protocol.workspace = true
 sf-stage.workspace = true
+sf-trainer.workspace = true
 sf-world.workspace = true
 wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "metal", "dx12", "wgsl"] }
 winit = "0.30"

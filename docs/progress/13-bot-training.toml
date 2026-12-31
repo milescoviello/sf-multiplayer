@@ -24,8 +24,10 @@ parts = ["what a bot sees", "fixed observation offsets", "what a bot can do", "r
 
 [[section.group]]
 name = "Bots"
-parts = ["self-play training", "how a bot fights"]
+parts = ["self-play training", "how a bot fights", "ways around walls and dangers", "buttons held like a person holds them"]
 open = ["a trained bot in a lobby"]
 [section.group.proofs]
 "how a bot fights" = "test:the_fighter_written_by_hand_fights_a_bot_and_its_habits_are_counted"
+"ways around walls and dangers" = "test:the_way_keeps_away_from_a_danger_and_a_gap_is_unsafe"
+"buttons held like a person holds them" = "test:choices_are_drawn_as_often_as_their_share_says"
 "self-play training" = "test:bots_learn_by_fighting_each_other_and_the_same_seed_makes_the_same_bot"

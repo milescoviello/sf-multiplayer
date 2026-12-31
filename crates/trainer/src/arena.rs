@@ -1,28 +1,33 @@
-use std::sync::Arc;
+use std::collections::VecDeque;
 
-use sf_characters::{Input, KILLING_BLOW};
-use sf_game::{Action, Happening, OBSERVATION_FLOATS, Reward, TrainingMatch};
-use sf_world::GameFiles;
+use sf_characters::Input;
+use sf_game::{Controls, Game};
+use sf_physics::math::{Quat, vec3};
 
-use crate::actions::Choice;
-use crate::features::{self, FEATURES};
+use crate::actions::{Choice, Urge};
+use crate::aim::{Aims, TARGETS};
+use crate::eyes::Eyes;
 use crate::habits::Habits;
+use crate::instinct::instinct;
+use crate::outcome::{Before, Outcome, fighter_in, winner};
+use crate::rules::Rules;
 use crate::settings::{RewardSettings, Settings};
+use crate::sight;
+use crate::starts::{DEVICES, Starts};
 
-const FRAMES_A_SECOND: f32 = 60.0;
-const FRAMES_UNTIL_SOMEONE_CAN_DIE: usize = 60;
-const LONGEST_WAY_TO_A_FIGHT_IN_FRAMES: usize = 60 * 60;
-const FIGHTS_IN_ONE_MATCH: usize = 30;
+pub const FRAMES_A_SECOND: f32 = 60.0;
 
+#[derive(Clone)]
 pub struct Arena {
-    files: Arc<GameFiles>,
     settings: Settings,
-    played: TrainingMatch,
-    seeds: fastrand::Rng,
-    fights: usize,
+    pub game: Game,
+    pub rules: Rules,
+    pub players: usize,
+    random: fastrand::Rng,
+    waiting: Vec<VecDeque<Input>>,
+    pub eyes: Eyes,
     decisions_in_this_fight: usize,
-    actions: Vec<Action>,
-    observation: Vec<f32>,
+    share_of_a_bullet: Vec<f32>,
     pub frames: u64,
 }
 
@@ -39,139 +44,203 @@ pub enum Ending {
     Undecided,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Situation {
+    BothArmed,
+    OneArmed,
+    Weak,
+    RaceForAWeapon,
+}
+
 impl Arena {
-    pub fn new(files: Arc<GameFiles>, settings: &Settings, seed: u64) -> Result<Self, String> {
-        let mut seeds = fastrand::Rng::with_seed(seed);
-        let played = new_match(&files, settings, seeds.i32(..))?;
+    pub fn new(starts: &Starts, settings: &Settings, players: usize, seed: u64) -> Result<Self, String> {
+        let mut random = fastrand::Rng::with_seed(seed);
+        let game = starts.choose(players, &mut random)?;
+        sight::check(&game)?;
         let mut own = Self {
-            files,
             settings: *settings,
-            played,
-            seeds,
-            fights: 0,
+            game,
+            rules: Rules::default(),
+            players,
+            random,
+            waiting: vec![],
+            eyes: Eyes::default(),
             decisions_in_this_fight: 0,
-            actions: vec![Action { input: Input::default() }; settings.players],
-            observation: vec![0.0; OBSERVATION_FLOATS],
+            share_of_a_bullet: vec![0.0; players],
             frames: 0,
         };
-        own.leave_the_start_room()?;
+        own.prepare()?;
         Ok(own)
     }
 
-    fn frame(&mut self) -> Result<Reward, String> {
-        let reward = self.played.act(&self.actions)?;
-        self.played.end_of_frame();
-        self.frames += 1;
-        Ok(reward)
-    }
-
-    fn end_the_fight(&mut self) {
-        let last = self.settings.players - 1;
-        for seat in 0..last {
-            let fighter = self.played.game().controller_handler.players[seat].fighter;
-            self.played.game_mut().hurt(fighter, KILLING_BLOW, None);
+    pub fn around(game: Game, settings: &Settings, eyes: Eyes, seed: u64) -> Self {
+        let players = game.controller_handler.players.len();
+        Self {
+            settings: *settings,
+            game,
+            rules: Rules::default(),
+            players,
+            random: fastrand::Rng::with_seed(seed),
+            waiting: vec![VecDeque::new(); players],
+            eyes,
+            decisions_in_this_fight: 0,
+            share_of_a_bullet: vec![0.0; players],
+            frames: 0,
         }
     }
 
-    fn leave_the_start_room(&mut self) -> Result<(), String> {
-        self.actions.fill(Action { input: Input::default() });
-        for _ in 0..FRAMES_UNTIL_SOMEONE_CAN_DIE {
-            self.frame()?;
-        }
-        self.end_the_fight();
-        self.go_to_the_next_fight()
+    pub fn begin_again(&mut self, starts: &Starts) -> Result<(), String> {
+        self.game = starts.choose(self.players, &mut self.random)?;
+        self.prepare()
     }
 
-    fn go_to_the_next_fight(&mut self) -> Result<(), String> {
+    fn prepare(&mut self) -> Result<(), String> {
+        let weapons = self.game.weapon_selection_handler.weapons.len();
+        self.rules = Rules::draw(&self.settings.matches, weapons, &mut self.random);
+        self.rules.apply(&mut self.game)?;
+        if self.random.f32() < self.settings.matches.share_of_situations {
+            let situations = [
+                Situation::RaceForAWeapon,
+                Situation::RaceForAWeapon,
+                Situation::BothArmed,
+                Situation::OneArmed,
+                Situation::Weak,
+            ];
+            let place = self.random.usize(..situations.len());
+            self.set_up(situations[place]);
+        }
+        self.waiting = (0..self.players).map(|seat| vec![Input::default(); self.rules.delays[seat]].into()).collect();
+        self.eyes.forget(&mut self.game);
         self.decisions_in_this_fight = 0;
-        self.actions.fill(Action { input: Input::default() });
-        for _ in 0..LONGEST_WAY_TO_A_FIGHT_IN_FRAMES {
-            self.frame()?;
-            let manager = &self.played.game().manager;
-            if manager.in_fight && manager.players_alive.len() == self.settings.players {
-                return Ok(());
+        Ok(())
+    }
+
+    fn set_up(&mut self, situation: Situation) {
+        let lucky = self.random.usize(..self.players);
+        for seat in 0..self.players {
+            let fighter = self.game.controller_handler.players[seat].fighter;
+            match situation {
+                Situation::BothArmed => self.arm(fighter),
+                Situation::OneArmed if seat == lucky => self.arm(fighter),
+                Situation::Weak if seat == lucky || self.random.bool() => {
+                    self.game.brawl.fighters[fighter].health_handler.health = 5.0 + 60.0 * self.random.f32();
+                }
+                _ => {}
             }
         }
-        Err("the next fight never began".into())
+        if situation == Situation::RaceForAWeapon
+            && let Some(weapon) = self.a_weapon()
+        {
+            const WIDEST: f32 = 8.0;
+            const HEIGHT: f32 = 8.0;
+            let height = HEIGHT * self.game.manager.last_applied_scale;
+            let at = vec3(0.0, height, WIDEST * (2.0 * self.random.f32() - 1.0));
+            self.game.brawl.drop_from_the_sky(&mut self.game.stage, weapon, at, Quat::IDENTITY);
+        }
+    }
+
+    fn a_weapon(&mut self) -> Option<usize> {
+        let Game { weapon_selection_handler, stage, .. } = &mut self.game;
+        weapon_selection_handler.get_random_weapon_index(&mut stage.random).map(usize::from)
+    }
+
+    fn arm(&mut self, fighter: usize) {
+        if let Some(weapon) = self.a_weapon() {
+            self.game.hand_over(fighter, weapon);
+        }
+    }
+
+    pub fn urge(&self, seat: usize) -> Urge {
+        Urge { before: self.eyes.last_choice(seat), instinct: instinct(&self.game, &self.eyes, seat) }
+    }
+
+    pub fn discount(&self) -> f32 {
+        self.settings.learning.discount
     }
 
     pub fn is_alive(&self, seat: usize) -> bool {
-        let game = self.played.game();
-        let fighter = game.controller_handler.players[seat].fighter;
-        !game.brawl.fighters[fighter].info.is_dead
+        !fighter_in(&self.game, seat).info.is_dead
     }
 
-    pub fn look(&mut self, seat: usize, out: &mut [f32]) -> Result<[f32; 2], String> {
-        debug_assert_eq!(out.len(), FEATURES);
-        self.played.write_observation(seat, &mut self.observation)?;
-        Ok(features::write(&self.observation, seat, out))
+    pub fn look(&self, seat: usize, out: &mut [f32]) -> Aims {
+        self.eyes.look(&self.game, &self.rules, seat, out)
     }
 
-    pub fn observe(&mut self, seat: usize) -> Result<&[f32], String> {
-        self.played.write_observation(seat, &mut self.observation)?;
-        Ok(&self.observation)
+    fn frame(&mut self, choices: &[Choice], aims: &[Aims], is_first_frame: bool) -> Vec<Outcome> {
+        let inputs = self.waiting.iter_mut().zip(choices.iter().zip(aims)).zip(DEVICES);
+        let inputs = inputs.map(|((waiting, (choice, aims)), device)| {
+            waiting.push_back(choice.input(aims, is_first_frame));
+            (device, waiting.pop_front().unwrap_or_default())
+        });
+        let controls = Controls { pressed: vec![], inputs: inputs.collect() };
+        let before = Before::of(&self.game);
+        let seconds = self.game.files.pack.physics.step_seconds;
+        self.game.frame(seconds, &controls);
+        self.frames += 1;
+        before.outcomes(&self.game)
     }
 
-    pub fn step(&mut self, choices: &[Choice], toward_the_enemy: &[[f32; 2]]) -> Result<Turn, String> {
-        let players = self.settings.players;
-        let mut turn = Turn { rewards: vec![0.0; players], habits: vec![Habits::default(); players], ending: None };
+    pub fn step(&mut self, choices: &[Choice], aims: &[Aims]) -> Turn {
+        let mut turn =
+            Turn { rewards: vec![0.0; self.players], habits: vec![Habits::default(); self.players], ending: None };
+        let before = self.promises();
         for frame in 0..self.settings.frames_per_decision {
-            for ((action, choice), toward) in self.actions.iter_mut().zip(choices).zip(toward_the_enemy) {
-                action.input = choice.input(*toward, frame == 0);
+            let was_alive: Vec<bool> = (0..self.players).map(|seat| self.is_alive(seat)).collect();
+            self.note_the_magazines();
+            let outcomes = self.frame(choices, aims, frame == 0);
+            let lost: f32 = outcomes.iter().map(|outcome| outcome.damage_taken).sum();
+            for (seat, outcome) in outcomes.iter().enumerate() {
+                let lost_by_others = (lost - outcome.damage_taken) / (self.players - 1) as f32;
+                let gained = f32::midpoint(outcome.damage_dealt, lost_by_others) - outcome.damage_taken;
+                let wasted = (outcome.shots as f32 - outcome.hits as f32) * self.share_of_a_bullet[seat];
+                turn.rewards[seat] +=
+                    worth(outcome, gained, &self.settings.reward) - wasted * self.settings.reward.wasted_magazine;
+                turn.habits[seat].note(&self.game, seat, outcome, was_alive[seat]);
             }
-            let reward = self.frame()?;
-            for (seat, own) in reward.players.iter().enumerate() {
-                turn.rewards[seat] += worth(own, &self.settings.reward);
-                turn.habits[seat].note(self.played.game(), seat, own);
-            }
-            turn.ending = self.ending();
+            turn.ending = winner(&self.game).map(|winner| winner.map_or(Ending::Undecided, Ending::Won));
             if turn.ending.is_some() {
                 break;
             }
         }
+        self.eyes.note(&mut self.game, choices);
         self.decisions_in_this_fight += 1;
         let frames = self.decisions_in_this_fight * self.settings.frames_per_decision;
         if turn.ending.is_none() && frames as f32 > self.settings.longest_fight_seconds * FRAMES_A_SECOND {
-            self.end_the_fight();
+            for seat in (0..self.players).filter(|seat| self.is_alive(*seat)) {
+                turn.rewards[seat] -= self.settings.reward.undecided;
+            }
             turn.ending = Some(Ending::Undecided);
         }
-        if turn.ending.is_some() {
-            self.begin_again()?;
+        let discount = self.settings.learning.discount;
+        let after = if turn.ending.is_some() { vec![0.0; self.players] } else { self.promises() };
+        for ((reward, before), now) in turn.rewards.iter_mut().zip(before).zip(after) {
+            *reward += self.settings.reward.guidance * (discount * now - before);
         }
-        Ok(turn)
+        turn
     }
 
-    fn ending(&self) -> Option<Ending> {
-        let game = self.played.game();
-        let seat = |fighter: usize| game.controller_handler.players.iter().position(|own| own.fighter == fighter);
-        game.happened.iter().find_map(|happening| match happening {
-            Happening::Won { winner, .. } => Some(winner.and_then(seat).map_or(Ending::Undecided, Ending::Won)),
-            _ => None,
-        })
+    fn note_the_magazines(&mut self) {
+        for (seat, share) in self.share_of_a_bullet.iter_mut().enumerate() {
+            if let Some(held) = &fighter_in(&self.game, seat).held {
+                let settings = &self.game.brawl.anatomy.armory[held.weapon].settings;
+                *share = if settings.is_gun { 1.0 / settings.start_bullets.max(1) as f32 } else { 0.0 };
+            }
+        }
     }
 
-    fn begin_again(&mut self) -> Result<(), String> {
-        self.fights += 1;
-        if self.fights < FIGHTS_IN_ONE_MATCH {
-            return self.go_to_the_next_fight();
-        }
-        self.fights = 0;
-        self.played = new_match(&self.files, &self.settings, self.seeds.i32(..))?;
-        self.leave_the_start_room()
+    fn promises(&self) -> Vec<f32> {
+        (0..self.players).map(|seat| self.eyes.routes.promise(&self.game, seat)).collect()
     }
 }
 
-fn new_match(files: &Arc<GameFiles>, settings: &Settings, seed: i32) -> Result<TrainingMatch, String> {
-    let mut played = TrainingMatch::new_with_limits(Arc::clone(files), seed, settings.players, &settings.limits())?;
-    played.game_mut().map_selection_handler.random_order_maps = true;
-    Ok(played)
+pub fn no_aims(players: usize) -> Vec<Aims> {
+    vec![[[1.0, 0.0]; TARGETS]; players]
 }
 
-fn worth(own: &sf_game::PlayerReward, settings: &RewardSettings) -> f32 {
+fn worth(own: &Outcome, gained: f32, settings: &RewardSettings) -> f32 {
     const FULL_HEALTH: f32 = 100.0;
-    let RewardSettings { win, death, full_health_of_damage, weapon } = *settings;
-    let damage = |points: f32| points.min(FULL_HEALTH) / FULL_HEALTH * full_health_of_damage;
-    f32::from(u8::from(own.round_won)) * win - own.deaths as f32 * death + damage(own.damage_dealt)
-        - damage(own.damage_taken)
-        + own.weapons_picked_up as f32 * weapon
+    let RewardSettings { win, death, full_health_of_damage, block, .. } = *settings;
+    f32::from(u8::from(own.has_won)) * win - own.deaths as f32 * death
+        + gained / FULL_HEALTH * full_health_of_damage
+        + own.blocks as f32 * block
 }

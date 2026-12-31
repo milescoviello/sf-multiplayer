@@ -2,10 +2,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use glam::Vec2;
+use sf_characters::Input;
 use sf_game::{Controls, Device, Game, Passed, Script};
 use sf_maps::draw::Art;
 use sf_world::GameFiles;
 
+use crate::bots::Bots;
 use crate::hands::Hands;
 use crate::keys::Key;
 use crate::local::{LocalDevice, settings_for};
@@ -24,6 +26,7 @@ pub struct LocalMatch {
     pressed: Vec<Device>,
     passed: Passed,
     script: Option<Script>,
+    bots: Option<Bots>,
 }
 
 fn device_of(device: LocalDevice) -> Device {
@@ -32,6 +35,7 @@ fn device_of(device: LocalDevice) -> Device {
         LocalDevice::Keyboard => Device::Keyboard,
         LocalDevice::KeyboardSecond => Device::Gamepad(SECOND_ON_THE_KEYBOARD),
         LocalDevice::Pad(id) => Device::Gamepad(usize::from(id)),
+        LocalDevice::Bot(place) => Device::Gamepad(SECOND_ON_THE_KEYBOARD - 1 - place),
     }
 }
 
@@ -50,6 +54,7 @@ impl LocalMatch {
             pressed: vec![],
             passed: Passed { seconds: 0.0, unscaled_seconds: 0.0, realtime_seconds: 0.0, pause_time: 1.0 },
             script: None,
+            bots: None,
         })
     }
 
@@ -122,16 +127,36 @@ impl LocalMatch {
             script.end_the_frame(&mut self.game);
             passed
         } else {
-            let controls = self.controls_of_the_players();
+            let controls = self.controls_of_the_players(unscaled_seconds);
             self.game.frame(unscaled_seconds, &controls);
             self.game.passed_in(unscaled_seconds)
         };
         self.passed = passed;
+        if let Some(bots) = &mut self.bots {
+            let happened = self.game.happened.clone();
+            bots.hear(&mut self.game, &happened);
+            self.view.name_the_players(&bots.names(), &bots.caption());
+        }
         self.view.show_the_frame(&mut self.game, &passed)
     }
 
-    fn controls_of_the_players(&mut self) -> Controls {
-        let inputs = self.players.iter_mut().map(|player| (device_of(player.device), player.hands.act())).collect();
+    pub fn let_bots_play(&mut self, bots: Bots) {
+        self.game.map_selection_handler.random_order_maps = true;
+        (0..bots.count()).for_each(|place| self.join(LocalDevice::Bot(place)));
+        if bots.is_against_me() {
+            self.join(LocalDevice::Keyboard);
+        }
+        self.bots = Some(bots);
+    }
+
+    fn controls_of_the_players(&mut self, seconds: f32) -> Controls {
+        let inputs = self.players.iter_mut().map(|player| (device_of(player.device), player.hands.act()));
+        let mut inputs: Vec<(Device, Input)> = inputs.collect();
+        if let Some(bots) = &mut self.bots {
+            for ((_, input), of_the_bot) in inputs.iter_mut().zip(bots.inputs(&mut self.game, seconds)) {
+                *input = of_the_bot;
+            }
+        }
         Controls { pressed: std::mem::take(&mut self.pressed), inputs }
     }
 }

@@ -15,9 +15,11 @@ use crate::league::{League, OlderBot};
 use crate::learner::{Learner, Lesson};
 use crate::network::{Network, Shape};
 use crate::rollout::{Samples, Table, Tally};
+use crate::school::{Desk, Library};
 use crate::settings::Settings;
+use crate::starts::Starts;
 
-const KIND: &str = "sf-training 1";
+const KIND: &str = "sf-training 4";
 const SETTINGS: &str = "settings.toml";
 const STATE: &str = "training.state";
 const PROGRESS: &str = "progress.csv";
@@ -57,7 +59,10 @@ pub struct Training {
     pub totals: Totals,
     pub learner: Learner,
     pub league: League,
+    starts: Starts,
     tables: Vec<Table>,
+    desks: Vec<Desk>,
+    library: Library,
     random: fastrand::Rng,
 }
 
@@ -98,23 +103,44 @@ impl Training {
             if state.exists() { load(folder, &settings)? } else { begin(folder, &settings)? };
         let mut random = fastrand::Rng::with_seed(settings.seed);
         (0..totals.rounds).for_each(|_| random = random.fork());
-        let mut seats: Vec<(u64, Option<Result<Table, String>>)> =
-            (0..settings.threads() * settings.matches_per_thread).map(|_| (random.u64(..), None)).collect();
-        in_parallel(&mut seats, settings.threads(), |(seed, table)| {
-            let arena = Arena::new(Arc::clone(files), &settings, *seed);
-            *table = Some(arena.map(|arena| Table::new(arena, !*seed)));
+        let starts = Starts::new(files, &starts_for(&settings), settings.threads(), &mut random)?;
+        let tables = (0..settings.count_of_matches()).map(|place| {
+            let seed = random.u64(..);
+            Ok(Table::new(Arena::new(&starts, &settings, settings.players_in(place), seed)?, !seed))
         });
-        let tables = seats.into_iter().filter_map(|(_, table)| table).collect::<Result<_, _>>()?;
-        Ok(Self { folder: folder.to_path_buf(), settings, totals, learner, league, tables, random })
+        let tables = tables.collect::<Result<_, String>>()?;
+        let desks = (0..settings.threads() * settings.school.desks_per_thread).map(|_| {
+            let seed = random.u64(..);
+            Ok(Desk::new(Arena::new(&starts, &settings, 2, seed)?, !seed))
+        });
+        let desks = desks.collect::<Result<_, String>>()?;
+        Ok(Self {
+            folder: folder.to_path_buf(),
+            settings,
+            totals,
+            learner,
+            league,
+            starts,
+            tables,
+            desks,
+            library: Library::default(),
+            random,
+        })
     }
 
     pub fn round(&mut self) -> Result<(Tally, Lesson), String> {
         let threads = self.settings.threads();
+        self.starts.renew(self.settings.matches.new_starts_per_round, threads, &mut self.random)?;
         let (network, league, settings) = (&self.learner.network, &self.league, &self.settings);
+        let starts = &self.starts;
         let frames_before = self.frames();
         let mut slowest_first: Vec<&mut Table> = self.tables.iter_mut().collect();
         slowest_first.sort_by_key(|table| std::cmp::Reverse(table.took));
-        in_parallel(&mut slowest_first, threads, |table| table.play(network, league, settings));
+        in_parallel(&mut slowest_first, threads, |table| table.play(network, league, starts, settings));
+        let school = &settings.school;
+        in_parallel(&mut self.desks, threads, |desk| {
+            desk.study(network, starts, &school.foresight, school.decisions_per_round);
+        });
         let mut tally = Tally::default();
         for table in &mut self.tables {
             tally.add(std::mem::replace(&mut table.tally, Ok(Tally::default()))?);
@@ -125,6 +151,13 @@ impl Training {
         let samples: Vec<&Samples> = self.tables.iter().map(|table| &table.samples).collect();
         let decisions = samples.iter().map(|own| own.len() as u64).sum::<u64>();
         let lesson = self.learner.learn(&samples, &self.settings.learning, threads, &mut self.random);
+        let school = self.settings.school;
+        self.library.keep(self.desks.iter_mut().map(|desk| std::mem::take(&mut desk.written)), school.most_lessons);
+        let weight = school.weight / self.library.spread().max(1e-6);
+        for _ in 0..school.batches_per_round {
+            let lessons = self.library.pick(school.batch, &mut self.random);
+            self.learner.copy(&lessons, weight, &self.settings.learning, threads);
+        }
         self.totals.rounds += 1;
         self.totals.decisions += decisions;
         self.totals.fights += tally.fights;
@@ -188,11 +221,14 @@ impl Training {
 
     fn report(&self, report: &Report, time: Duration) -> Result<(), String> {
         const NAMES: &str = "round,hours,decisions,frames_per_second,decisions_per_second,fights,seconds_per_fight,\
-                             undecided_share,score_against_older_bots,rating,entropy,value_error,change";
+                             undecided_share,score_against_older_bots,score_against_the_fixed_opponent,rating,away_from_usual_choices,value_error,change,\
+                             time_with_a_weapon,share_of_shots_that_hit,degrees_off,punches,blocks,weapons,falls,broken_matches";
         let Report { tally, lesson, .. } = report;
         let share = |part: f64, all: usize| part / all.max(1) as f64;
         let older = &tally.against_older_bots;
         let score = share(older.iter().map(|(_, score)| f64::from(*score)).sum(), older.len());
+        let fixed = &tally.against_the_fixed_opponent;
+        let score_against_the_fixed = share(fixed.iter().map(|score| f64::from(*score)).sum(), fixed.len());
         let fights = tally.fights as usize;
         let frames_per_fight =
             share(tally.decisions_in_fights as f64, fights) * self.settings.frames_per_decision as f64;
@@ -207,14 +243,17 @@ impl Training {
             frames_per_fight / 60.0,
             share(tally.fights_nobody_won as f64, fights),
             score,
+            score_against_the_fixed,
             f64::from(self.league.rating),
-            lesson.entropy,
+            lesson.habit,
             lesson.value,
             lesson.change,
         ];
+        let habits = tally.habits.numbers();
         println!(
             "round {}: {:.1} million decisions, {:.0} frames/s, {:.1} s per fight, {:.0} % undecided, \
-             {:.0} % against {} older bots, rating {:.0}, entropy {:.2}",
+             {:.0} % against {} older bots, {:.0} % against the fixed one, rating {:.0}, {:.2} away from the usual choices, \
+             {:.0} % of the time with a weapon, {:.0} % of the shots hit, {} broken matches, {} lessons",
             self.totals.rounds,
             self.totals.decisions as f64 / 1e6,
             speed(report.frames),
@@ -222,16 +261,35 @@ impl Training {
             100.0 * share(tally.fights_nobody_won as f64, fights),
             100.0 * score,
             self.league.bots.len(),
+            100.0 * score_against_the_fixed,
             self.league.rating,
-            lesson.entropy,
+            lesson.habit,
+            100.0 * habits[0],
+            100.0 * habits[1],
+            tally.broken_matches,
+            self.library.count(),
         );
         let path = self.folder.join(PROGRESS);
         let is_new = !path.exists();
         let mut file = fs::OpenOptions::new().create(true).append(true).open(&path).map_err(problem_with(&path))?;
-        let line = numbers.map(|number| number.to_string()).join(",");
+        let broken = [tally.broken_matches as f64];
+        let numbers = numbers.iter().chain(&habits).chain(&broken).map(f64::to_string);
+        let line = numbers.collect::<Vec<_>>().join(",");
         let lines = if is_new { format!("{NAMES}\n{line}\n") } else { format!("{line}\n") };
         file.write_all(lines.as_bytes()).map_err(problem_with(&path))
     }
+}
+
+fn starts_for(settings: &Settings) -> Vec<(usize, usize)> {
+    let mut counts = [0; sf_game::MAX_PLAYERS + 1];
+    (0..settings.count_of_matches()).for_each(|place| counts[settings.players_in(place)] += 1);
+    let share = |count: usize| (settings.matches.starts * count).div_ceil(settings.count_of_matches());
+    counts
+        .into_iter()
+        .enumerate()
+        .filter(|(_, count)| *count > 0)
+        .map(|(players, count)| (players, share(count)))
+        .collect()
 }
 
 fn begin(folder: &Path, settings: &Settings) -> Result<(Totals, Learner, League), String> {

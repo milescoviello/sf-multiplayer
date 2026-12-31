@@ -121,6 +121,18 @@ impl Announcer {
         self.board.switch(self.map_info.animation, true);
     }
 
+    pub fn name_the_players(&mut self, names: &[String]) {
+        for (place, name) in self.names.iter().zip(names) {
+            self.board.write_text(*place, name);
+        }
+    }
+
+    pub fn follow_the_names_all_the_time(&mut self, torso_of: impl Fn(u8) -> Option<Vec3>) {
+        const WHILE_THEY_ARE_SHOWN: f32 = 1.0;
+        self.names_for = Some(WHILE_THEY_ARE_SHOWN);
+        self.follow_the_names(0.0, torso_of);
+    }
+
     pub fn follow_the_names(&mut self, seconds: f32, torso_of: impl Fn(u8) -> Option<Vec3>) {
         const FROM: f32 = 0.5;
         const UNTIL: f32 = 3.0;

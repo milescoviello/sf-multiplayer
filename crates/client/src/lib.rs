@@ -8,6 +8,7 @@ pub mod audio_manager;
 pub mod audio_source;
 pub mod board;
 pub mod boss_bars;
+pub mod bots;
 pub mod chain_sounds;
 pub mod count_down;
 pub mod devices;

@@ -23,6 +23,7 @@ use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::board::{Board, Sheet};
 use crate::boss_bars::BossBars;
+use crate::bots::Bots;
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
 use crate::keys::Key;
@@ -171,9 +172,12 @@ pub fn go_replay(game_data: &Path, path: &Path, speaker: Option<Speaker>) -> Res
     viewer.error.map_or(Ok(()), Err)
 }
 
-pub fn go_local(game_data: &Path, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
+pub fn go_local(game_data: &Path, speaker: Option<Speaker>, bots: Option<Bots>) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
-    let local_match = LocalMatch::open(&mut art, game_data)?;
+    let mut local_match = LocalMatch::open(&mut art, game_data)?;
+    if let Some(bots) = bots {
+        local_match.let_bots_play(bots);
+    }
     let joins = Joins::new().inspect_err(|error| eprintln!("no gamepads: {error}")).ok();
     let mut viewer = Viewer::new(game_data, art, 0, None, speaker);
     viewer.joins = joins;

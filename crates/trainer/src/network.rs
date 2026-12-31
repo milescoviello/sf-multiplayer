@@ -84,9 +84,9 @@ fn rectify(values: &mut [f32]) {
 
 impl Network {
     pub fn new(shape: Shape, random: &mut fastrand::Rng) -> Self {
-        const FIRST_CHOICES_ARE_EVEN: f32 = 0.01;
+        const FIRST_OUTPUTS_ARE_THE_SAME_FOR_ALL: f32 = 0.01;
         let mut weights = vec![0.0; shape.count_of_weights()];
-        let scales = [1.0, 1.0, FIRST_CHOICES_ARE_EVEN];
+        let scales = [1.0, 1.0, FIRST_OUTPUTS_ARE_THE_SAME_FOR_ALL];
         for ((start, [from, to]), scale) in shape.starts().into_iter().zip(shape.layers()).zip(scales) {
             const ACTIVE_INPUTS: f32 = 128.0;
             let spread = scale * (2.0 / (from as f32).min(ACTIVE_INPUTS)).sqrt();

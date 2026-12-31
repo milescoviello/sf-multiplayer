@@ -144,18 +144,41 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   with every setting, `progress.csv` with a line every ten seconds, `newest.bot`, and in `bots/` the bot after every
   100 rounds; `0000000.bot` is the one that has learned nothing. A changed `settings.toml` counts from the next start;
   only `hidden`, the size of the network, needs a new folder.
-  - `players` (2 to 4), `frames_per_decision`, `reaction_seconds` and `max_aim_turn_degrees_per_second` say what the bots
-    play and how fast they may be; `[reward]` what counts for them; `threads` and `matches_per_thread` how much of the
-    machine they get (0 threads are all of them).
-  - Every match plays with the game's option for maps in random order, so the bots meet all of them from the start.
-  - A quarter of the matches (`[league] share_against_older_bots`) is against older bots, most often those that are still
-    hard to beat. `rating` goes up as long as these lose; the bot that has learned nothing starts at 1000.
+  - **Matches:** a fight begins as a copy of one that has just begun on one of the game's maps, and new ones are prepared
+    all the time. `[matches]` says how many have three or four players, other rules (health, regeneration, weapon rate,
+    pickup with full hands, a part of the weapons) or a delay, and how many begin in a situation to practise: both or one
+    with a weapon, little health, or a weapon that falls between them. The bot sees the rules it plays with.
+  - **What a bot sees:** both bodies with the real direction of the weapon, what they did up to 20 decisions ago, its own
+    last buttons, bullets, loose weapons, snakes and other moving things, dangers, rays to the ground, and the way to the
+    nearest enemy and weapon around walls, pits and dangers. `frames_per_decision` says how often it decides.
+  - **Instinct:** before it has learned anything, a bot mostly follows a few rules written by hand: run along the way to a
+    weapon or an enemy with punches that make it faster, shoot when nothing is in between, block what is about to hit, throw
+    a weapon with its last bullet. Otherwise it goes on with what it did before. Learning moves it away from there wherever
+    something else wins more. Followed strictly, the same rules are the fixed opponent `sparring`.
+  - **School:** `[school]` lets a few matches on every thread be played by bots that think ahead: they play a dozen choices on
+    for less than half a second and take the best. The training copies those choices, more the clearer they were better.
+    `desks_per_thread = 0` switches it off.
+  - **Broken matches:** the physics of a match now and then ends in numbers that are none. Such a match is given up and
+    counted, and the training goes on.
+  - **Rewards:** `[reward]` weighs winning, dying, damage, blocked punches, bullets that miss and fights that take too
+    long. `guidance` adds a promise for holding a weapon, being near one and standing safely. It is taken back when that
+    ends, so nothing is won by repeating it.
+  - **Opponents:** `[league]` says how many matches are against older bots, most often those that are still hard to beat,
+    and how many against the fighter written by hand. `rating` goes up as long as older bots lose; the bot that has learned
+    nothing starts at 1000.
   - `sf-train compare "<game folder>/StickFight_Data" ONE.bot OTHER.bot [FIGHTS]` lets two bots fight, 1,000 times
     unless told otherwise, and prints who won how often. This and not the reward says whether a training helped. Below each
     bot stands how it fights: kills, falls, weapons, shots, punches, blocks, damage with and without a weapon, the share
     of the time it holds one, and how far the aim is off when it shoots. A bot that wins without ever holding a weapon has
     not learned the game. `sparring` in place of a file is a fighter written by hand that never learns, so bots of
-    different trainings can be measured against the same opponent.
+    different trainings can be measured against the same opponent. `think:FILE.bot` is a bot that plays a dozen choices on
+    for a moment before it takes one, which needs many times the time.
+  - `cargo run --release -p sf-trainer --example find_tricks -- "<game folder>/StickFight_Data" [PATTERNS]` tries patterns of
+    buttons on several maps and prints the best for speed, height, damage and blocking, with the result on each map.
+  - `sf-client "<game folder>/StickFight_Data" --bots FOLDER [think | sparring | me | me-think | OTHER.bot]` shows the newest
+    bot of a training in a window, against itself or one of these. It says which generation fights, which is the round of
+    learning, takes the bot saved last after each round, and swaps the sides. `think` and `me-think` let it think ahead on a
+    thread of its own; with `me` and `me-think` it fights whoever sits at the keyboard.
   - The learning is PPO with a network of two hidden layers, written for this and without a library. The same seed, settings
     and number of threads give the same bot, unless the training was stopped in between.
 - **Two players on a slow line:** `cargo run --release -p sf-client --example ping_sync -- GAME_DATA [SECONDS] [DELAY_MS]
