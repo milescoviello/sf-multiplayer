@@ -10,6 +10,7 @@ use super::forward_shader_render_loop::{
     LAST_OPAQUE_QUEUE, RenderObjectData, RuntimeNumbers, back_to_front, front_to_back, sprite_properties_hash,
 };
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use crate::back_ground::Color;
 use crate::view::depth;
 
 const MOST_BATCHED_VERTICES: usize = 300;
@@ -26,6 +27,7 @@ struct Shape {
     part: Part,
     center: Vec3,
     tint: [f32; 4],
+    sprite_color: Option<Color>,
     image: Option<usize>,
     material_index: usize,
     mesh: u32,
@@ -42,13 +44,9 @@ pub struct Item {
     pub part: Part,
     pub instance: Instance,
     pub data: RenderObjectData,
+    pub sprite_color: Option<Color>,
+    pub material_alpha: f32,
     sprite: Option<SpriteBatching>,
-}
-
-impl Item {
-    pub fn is_a_sprite(&self) -> bool {
-        self.sprite.is_some()
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,6 +200,7 @@ impl<'a> Builder<'a> {
                             part,
                             center,
                             tint: WHITE,
+                            sprite_color: None,
                             image: None,
                             material_index: index,
                             mesh: self.numbers.mesh(*mesh) << 16 | index.min(last) as u32,
@@ -235,6 +234,7 @@ impl<'a> Builder<'a> {
                         part,
                         center,
                         tint: look.color.map(in_eight_bits),
+                        sprite_color: Some(look.color),
                         image: sprite_data.image,
                         material_index: 0,
                         mesh: 0,
@@ -291,6 +291,8 @@ impl<'a> Builder<'a> {
                 material: material_number << 20 | shape.sprite.map_or(0, |sprite| sprite.properties & 0xf_ffff),
                 mesh: shape.mesh,
             },
+            sprite_color: shape.sprite_color,
+            material_alpha: paint.color[3],
             sprite: shape.sprite,
         });
     }

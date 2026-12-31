@@ -330,7 +330,7 @@ impl Elsewhere for Game {
     }
 
     fn box_joined(&mut self) {
-        self.has_joined = true;
+        self.joining.joined();
     }
 
     fn start_loading_at_a_box(&mut self) {

@@ -9,6 +9,7 @@ mod level_files;
 mod level_selection;
 mod map_scripts;
 mod map_selection_handler;
+mod online_box;
 mod online_lobby;
 mod options_holder;
 mod physics_animation;

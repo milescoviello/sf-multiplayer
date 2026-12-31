@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: backgrounds fade sprite by sprite
+
+- In the client without Unity every picture of a background now comes and goes by its own color, as in the game.
+- The menu's Editor button leaves the match and lets the music fade as in the game, and then goes back to the start: the
+  editor has no screen in this client yet.
+
 ## 2026-12-31: a match plays with the keys that are bound
 
 - In the client without Unity the keys chosen under Keybindings now count in a match, at once for whoever plays, and any

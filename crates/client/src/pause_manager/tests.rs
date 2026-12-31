@@ -5,16 +5,18 @@ use glam::Vec2;
 use sf_game::{OptionsHolder, Preferences, Resolution};
 use sf_incontrol::{Input, InputManager, KeyCode, Platform, Tick, TwoAxisInputControl};
 use sf_maps::draw::{Arrow, Keybindings, MenuScript, OptionButton, Panel, PauseMenu, Screen};
-use sf_maps::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve};
+use sf_maps::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve, UnityRandom};
 use sf_stage::Frame;
 
 use super::{ActiveDevice, PauseManager, Presses, Request, Rights};
 use crate::answers::{Answers, compare, list, yes};
+use crate::audio_source::AudioSource;
 use crate::board::Board;
 use crate::dice::Dice;
 use crate::event_system::{Mouse, set_selected};
 use crate::invented_screen::{button, element, label, picture};
 use crate::keybinding_button_handler::ActivePlayers;
+use crate::music_handler::MusicHandler;
 use crate::select_me::Pad;
 
 const CALLS: [&str; 12] = [
@@ -419,6 +421,38 @@ fn some_coroutines_of_the_menu_only_wait() {
             }
             own.end_pause();
             answers.say(own.waits_for_nothing.len());
+        }
+    });
+}
+
+#[test]
+fn the_music_fades_before_the_level_editor_opens_as_in_the_game() {
+    let mut own = Builder::default().build(&mut Dice::begin("a way to the editor")).own;
+    compare("PauseManager.GoToLevelEditor", |dice, answers| {
+        let mut random = UnityRandom::new(dice.roll(1_000_000) as i32);
+        let sources = [(); 3].map(|()| AudioSource::new(None, [dice.roll(17) as f32 / 16.0, 1.0, 0.0]));
+        let [special_au, special_au2, au] = sources;
+        let mut music = MusicHandler::awake(vec![], [au, special_au, special_au2], 0.0, &mut random);
+        own.rights.is_network_match = dice.chance();
+        own.is_paused = !dice.one_in(4);
+        own.sounds_to_lower = 0;
+        for frame in 0..15 {
+            let seconds = dice.of(&[1.0 / 64.0, 1.0 / 60.0, 0.03]);
+            let mut begins = false;
+            if frame == 1 || dice.one_in(9) {
+                own.go_to_level_editor();
+                begins = own.take_requests().contains(&Request::GoToLevelEditor);
+                if begins && own.rights.is_network_match {
+                    answers.say("disconnects no");
+                }
+                own.is_paused = dice.chance();
+            }
+            for _ in 0..own.lower_sound_then(begins, || music.fade_out_volume(seconds)) {
+                answers.say("loads LevelEditor");
+            }
+            let volumes = [&music.special_au, &music.special_au2, &music.au];
+            let volumes = volumes.map(|source| format!("{:08x}", source.volume().to_bits())).join(",");
+            answers.say(format_args!("{} {volumes} {}", yes(own.is_paused), own.sounds_to_lower));
         }
     });
 }

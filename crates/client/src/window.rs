@@ -80,6 +80,7 @@ struct Viewer {
     album: Option<Album>,
     stopwatch: Option<Stopwatch>,
     frames_drawn: usize,
+    unscaled_seconds: f32,
     replay: Option<Replay>,
     pause_manager: Option<PauseManager>,
     inputs: Inputs,
@@ -115,6 +116,7 @@ impl Viewer {
             album: None,
             stopwatch: None,
             frames_drawn: 0,
+            unscaled_seconds: 0.0,
             replay: None,
             pause_manager: None,
             inputs: Inputs::without_pads(),
@@ -439,6 +441,7 @@ impl Viewer {
         let since_the_last = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
         let seconds = if self.album.is_some() { FRAME_OF_A_RECORDING } else { since_the_last };
         open.last_frame = Instant::now();
+        self.unscaled_seconds = seconds;
         if let (Some(replay), Some(online)) = (&mut self.replay, &mut self.online)
             && online.has_a_seat()
         {
@@ -739,6 +742,7 @@ impl Viewer {
     }
 
     fn do_what_the_menu_asks(&mut self, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
+        let mut begins_to_leave = false;
         let requests = self.pause_manager.as_mut().map_or(vec![], PauseManager::take_requests);
         for request in requests {
             match request {
@@ -749,11 +753,28 @@ impl Viewer {
                 Request::Deselect(element) => self.select_weapon(element, false),
                 Request::ToggleWeapon { element, on } => self.update_weapon_choice(element, on, false)?,
                 Request::ToggleWeaponCategory { element, on } => self.update_weapon_choice(element, on, true)?,
-                Request::GoToLevelEditor | Request::OpenMapSelect | Request::CloseMapSelect => {}
+                Request::GoToLevelEditor => {
+                    self.online.iter_mut().try_for_each(Online::leave)?;
+                    begins_to_leave = true;
+                }
+                Request::OpenMapSelect | Request::CloseMapSelect => {}
             }
         }
+        self.lower_the_sound(begins_to_leave)?;
         let menu = self.pause_manager.as_ref().filter(|_| self.stopwatch.is_none());
         menu.map_or(Ok(()), |menu| self.options.save(&menu.preferences))
+    }
+
+    fn lower_the_sound(&mut self, begins: bool) -> Result<(), Box<dyn Error>> {
+        let Some(own) = &mut self.pause_manager else { return Ok(()) };
+        let music = &mut self.soundtrack;
+        let fade_out = || music.as_mut().is_none_or(|own| own.music.fade_out_volume(self.unscaled_seconds));
+        if own.lower_sound_then(begins, fade_out) > 0 {
+            eprintln!("the level editor has no screen here yet");
+            self.soundtrack.iter_mut().for_each(|own| own.music.start_music());
+            self.restart()?;
+        }
+        Ok(())
     }
 
     fn restart(&mut self) -> Result<(), Box<dyn Error>> {

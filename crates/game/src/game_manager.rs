@@ -456,13 +456,17 @@ impl Game {
             return;
         }
         self.time.manager_time = 0.0;
-        self.happened.extend([Happening::MapInfoHides, Happening::CountsDown]);
+        self.happened.push(Happening::MapInfoHides);
+        if !self.manager.count_down.is_counting() {
+            self.manager.routines.push(Routine::Count);
+        }
         self.manager.count_down.countdown();
-        self.manager.routines.extend([Routine::Count, Routine::CountDown { until: self.realtime + COUNTS_FOR }]);
+        self.manager.routines.push(Routine::CountDown { until: self.realtime + COUNTS_FOR });
     }
 
     pub(crate) fn count(&mut self) {
-        self.manager.count_down.count(&mut self.stage.random, self.realtime_seconds);
+        let shown = self.manager.count_down.count(self.realtime, &mut self.stage.random);
+        self.happened.extend(shown.into_iter().map(|digit| Happening::Counts { digit }));
         if self.manager.count_down.is_counting() {
             self.manager.routines.push(Routine::Count);
         }

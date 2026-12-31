@@ -48,15 +48,15 @@ GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start
 GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down; has tests
 GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby		recorded in crates/game/tests/scripts/answers.tsv#GameManager.IsInLobby
 OnlineRoom.GoBack	port	crates/game/src/online_room.rs::OnlineRoom::go_back		recorded in crates/game/tests/scripts/answers.tsv#OnlineRoom.GoBack
-OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with
-OnlineBox.Start	inline	crates/game/src/online_box.rs::OnlineBox::new	finds the other parts of the game
-OnlineBox.CheckPlayers	port	crates/game/src/online_box.rs::Game::check_players
-OnlineBox.Update	port	crates/game/src/online_box.rs::Game::update_a_box	has tests
-OnlineBox.Awake	inline	crates/game/src/game.rs::Game::new	nobody has joined and no time has passed
-OnlineBox.Joined	port	crates/game/src/elsewhere/mod.rs::Game::box_joined
-OnlineBox.StartLoading	port	crates/game/src/online_box.rs::Game::start_loading
-OnlineBox.TickDisconnectTimer	port	crates/game/src/online_box.rs::Game::tick_disconnect_timer
-OnlineBox.PlayBoxAnimation	port	crates/game/src/online_box.rs::Game::play_the_animation_of_the_box
+OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.Start	inline	crates/game/src/online_box.rs::OnlineBox::new	the game knows its parts	recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.CheckPlayers	port	crates/game/src/online_box.rs::OnlineBox::check_players		recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.Update	port	crates/game/src/online_box.rs::OnlineBox::update	Game::update_a_box does what it says	recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.Awake	inline	crates/game/src/game.rs::Game::new	Joining begins anew with every game	recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.Joined	port	crates/game/src/online_box.rs::Joining::joined		recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.StartLoading	port	crates/game/src/online_box.rs::Game::start_loading		recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.TickDisconnectTimer	port	crates/game/src/online_box.rs::Joining::tick_disconnect_timer		recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
+OnlineBox.PlayBoxAnimation	port	crates/game/src/online_box.rs::Game::play_the_animation_of_the_box		recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
 LoadingScreenManager..ctor	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
 LoadingScreenManager.Awake	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
 LoadingScreenManager.get_Instance	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
@@ -142,3 +142,15 @@ ControllerHandler.set_players	inline	crates/client/src/controller_handler.rs::Co
 ControllerHandler.IsPressingKeyBoardButton	port	crates/client/src/controller_handler.rs#is_pressing_key_board_button		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 ControllerHandler.JoinButtonWasPressedOnDevice	port	crates/client/src/controller_handler.rs#join_button_was_pressed_on_device		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 Controller.AssignNewDevice	port	crates/client/src/controller_handler.rs#assign_new_device		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+BackGround.Start	port	crates/client/src/back_ground.rs::BackGround::start		recorded in crates/game/tests/scripts/answers.tsv#BackGround
+BackGround.LateUpdate	port	crates/client/src/back_ground.rs::BackGround::late_update		recorded in crates/game/tests/scripts/answers.tsv#BackGround
+BackGround.FadeOut	port	crates/client/src/back_ground.rs::BackGround::fade_out		recorded in crates/game/tests/scripts/answers.tsv#BackGround
+PauseManager.<GoToLevelEditor>m__0	inline	crates/client/src/window.rs::Viewer::lower_the_sound	the editor has no screen here yet	recorded in crates/game/tests/scripts/answers.tsv#PauseManager.GoToLevelEditor
+PauseManager.LowerSoundThen	port	crates/client/src/pause_manager.rs::PauseManager::lower_sound_then		recorded in crates/game/tests/scripts/answers.tsv#PauseManager.GoToLevelEditor
+PauseManager.<LowerSoundThen>c__Iterator0.MoveNext	port	crates/client/src/pause_manager.rs::PauseManager::lower_sound_then		recorded in crates/game/tests/scripts/answers.tsv#PauseManager.GoToLevelEditor
+StickFightConstants.get_LOBBY_TYPE_KEY	inline	crates/game/src/multiplayer_manager/leaving.rs#on_server_created	the constant LOBBY_TYPE_KEY	recorded in crates/game/tests/scripts/answers.tsv#StickFightConstants
+StickFightConstants.get_VERSION_KEY	inline	crates/game/src/matchmaking_handler.rs#on_random_server_joined	the constant VERSION_KEY	recorded in crates/game/tests/scripts/answers.tsv#StickFightConstants
+StickFightConstants.get_VERSION_VALUE	inline	crates/game/src/matchmaking_handler.rs#on_random_server_joined	the constant VERSION_VALUE	recorded in crates/game/tests/scripts/answers.tsv#StickFightConstants
+CustomLevelWrapper..ctor	port	crates/level-editor/src/custom_level_wrapper.rs::CustomLevelWrapper::new		recorded in crates/game/tests/scripts/answers.tsv#CustomLevelWrapper
+CustomLevelWrapper.get_LevelData	inline	crates/level-editor/src/custom_level_wrapper.rs::CustomLevelWrapper::new	a field	recorded in crates/game/tests/scripts/answers.tsv#CustomLevelWrapper
+CustomLevelWrapper.get_PublishID	inline	crates/level-editor/src/custom_level_wrapper.rs::CustomLevelWrapper::new	a field	recorded in crates/game/tests/scripts/answers.tsv#CustomLevelWrapper

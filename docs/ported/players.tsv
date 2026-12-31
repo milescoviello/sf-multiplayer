@@ -316,15 +316,10 @@ BossTimer..ctor	inline	crates/characters/src/boss_timer.rs::BossTimer::connect_w
 BossTimer.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::update_the_timer	finds the fighting of its player	alike in matches/boss-bars
 BossTimer.ConnectWeapon	port	crates/characters/src/boss_timer.rs::BossTimer::connect_weapon		alike in matches/boss-bars
 BossTimer.Update	port	crates/characters/src/boss_timer.rs::BossTimer::update		alike in matches/boss-bars
-CountDown..ctor	inline	crates/characters/src/count_down.rs::CountDown::countdown	the seconds of a message are a constant
-CountDown.Countdown	port	crates/characters/src/count_down.rs::CountDown::countdown	the client shows the digits by a counter of its own
-CountDown.Count	inline	crates/characters/src/count_down.rs::CountDown::count	starts the coroutine
-CountDown.<Count>c__Iterator0.MoveNext	port	crates/characters/src/count_down.rs::CountDown::count	one part of it a frame
-CountDown.<Count>c__Iterator0..ctor	inline	crates/characters/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
-CountDown.<Count>c__Iterator0.Dispose	inline	crates/characters/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
-CountDown.<Count>c__Iterator0.Reset	inline	crates/characters/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
-CountDown.<Count>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
-CountDown.<Count>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
+CountDown..ctor	inline	crates/characters/src/count_down.rs::CountDown::count	the seconds of a message are a constant	recorded in crates/game/tests/scripts/answers.tsv#CountDown
+CountDown.Countdown	port	crates/characters/src/count_down.rs::CountDown::countdown		recorded in crates/game/tests/scripts/answers.tsv#CountDown
+CountDown.Count	inline	crates/characters/src/count_down.rs::CountDown::countdown	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#CountDown
+CountDown.<Count>c__Iterator0.MoveNext	port	crates/characters/src/count_down.rs::CountDown::count		recorded in crates/game/tests/scripts/answers.tsv#CountDown
 SetImageColorByID..ctor	inline	crates/client/src/board.rs::Board::color_by_id	the colors come from the game
 SetImageColorByID.Start	port	crates/client/src/board.rs::Board::color_by_id
 SetImageColorByID.Update	inline	crates/client/src/board.rs::Board::color_by_id	empty in the game

@@ -1,5 +1,6 @@
 pub mod action;
 pub mod aspect_fix;
+pub mod custom_level_wrapper;
 pub mod dialouge_panel_ui;
 pub mod editor;
 pub mod editor_camera_handler;

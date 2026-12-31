@@ -8,7 +8,6 @@ use sf_maps::draw::Art;
 use sf_stage::Frame;
 
 use crate::board::{Board, Sheet};
-use crate::count_down::CountDown;
 use crate::custom_map_info_subscriber_handler::CustomMapInfoSubscriberHandler;
 use crate::win_counter_ui::WinCounterUI;
 
@@ -26,7 +25,12 @@ pub struct Announcer {
     names_for: Option<f32>,
     map_info: CustomMapInfoSubscriberHandler,
     win_counter_ui: WinCounterUI,
-    count_down: CountDown,
+    digits: [usize; 4],
+}
+
+pub fn digits_of(board: &Board) -> Result<[usize; 4], String> {
+    let digit = |name: &str| board.find(name).ok_or_else(|| format!("nothing to count down with: no {name}"));
+    Ok([digit("3")?, digit("2")?, digit("1")?, digit("Fight")?])
 }
 
 impl Announcer {
@@ -37,7 +41,7 @@ impl Announcer {
         let (winner, loading) = (find("Wintext")?, find("CodeState")?);
         let (field, typed) = (find("TextMeshPro - InputField")?, find("Text")?);
         let map_info = CustomMapInfoSubscriberHandler::awake(&board)?;
-        let count_down = CountDown::new(&board)?;
+        let digits = digits_of(&board)?;
         let names = NAMES.into_iter().map(find).collect::<Result<Vec<_>, _>>()?;
         for ((name, color), number) in names.iter().zip(art.colors_of_the_names()?).zip(1..) {
             board.write(*name, &format!("PLAYER {number}"), color);
@@ -56,7 +60,7 @@ impl Announcer {
             names_for: None,
             map_info,
             win_counter_ui,
-            count_down,
+            digits,
         })
     }
 
@@ -123,8 +127,8 @@ impl Announcer {
         }
     }
 
-    pub fn count_down(&mut self) {
-        self.count_down.count_down();
+    pub fn count(&mut self, digit: usize) {
+        self.board.show(self.digits[digit], true);
     }
 
     pub fn tell_someone_loads(&mut self, is_loading: bool) {
@@ -140,8 +144,7 @@ impl Announcer {
         self.board.type_text(self.typed, &mut chat.field);
     }
 
-    pub fn step(&mut self, frame: Frame, realtime_seconds: f32) {
-        self.count_down.count(&mut self.board, realtime_seconds);
+    pub fn step(&mut self, frame: Frame) {
         self.board.step(frame);
     }
 

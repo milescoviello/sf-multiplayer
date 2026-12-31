@@ -25,7 +25,7 @@ use crate::multiplayer_manager::{MultiplayerManager, Shared, joining};
 use crate::network_player::NetworkPlayer;
 use crate::network_player::packages::ProjectilePackage;
 use crate::network_syncable_object::NetworkSyncableObject;
-use crate::online_box::OnlineBox;
+use crate::online_box::{Joining, OnlineBox};
 use crate::online_room::OnlineRoom;
 use crate::options_holder::{OptionsHolder, Preferences};
 use crate::stat_level::StatLevel;
@@ -58,7 +58,7 @@ pub enum Happening {
     MapComes,
     MapInfoHides,
     ReadyUp,
-    CountsDown,
+    Counts { digit: usize },
     LeftATrail { player: usize, moved_by: Vec3 },
     OnScreen(OnScreen),
 }
@@ -97,8 +97,7 @@ pub struct Game {
     pub(crate) news_heard: usize,
     pub(crate) bursts_heard: usize,
     pub(crate) box_that_closes: Option<usize>,
-    pub(crate) has_joined: bool,
-    pub(crate) disconnect_timer: f32,
+    pub(crate) joining: Joining,
     pub crown: Crown,
     pub stat_level: Option<StatLevel>,
     pub(crate) stat_level_at: Option<(u64, usize)>,
@@ -154,8 +153,7 @@ impl Game {
             news_heard: 0,
             bursts_heard: 0,
             box_that_closes: None,
-            has_joined: false,
-            disconnect_timer: 0.0,
+            joining: Joining::default(),
             stage,
             brawl,
             options: OptionsHolder::default(),

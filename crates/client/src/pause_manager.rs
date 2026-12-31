@@ -94,6 +94,7 @@ pub struct PauseManager {
     realtime: f32,
     panels: Panels,
     hidden_on_unpause: Option<usize>,
+    sounds_to_lower: usize,
 }
 
 impl PauseManager {
@@ -136,6 +137,7 @@ impl PauseManager {
             realtime: 0.0,
             panels: Panels { pause, options, game_settings, keybindings, weapon_selection, map_selection },
             hidden_on_unpause: menu.hidden_on_unpause,
+            sounds_to_lower: 0,
         };
         own.keybindings.update_texts(&mut own.board, &own.preferences);
         own
@@ -345,6 +347,13 @@ impl PauseManager {
         if std::mem::take(&mut self.is_paused) {
             self.requests.push(Request::GoToLevelEditor);
         }
+    }
+
+    pub fn lower_sound_then(&mut self, begins: bool, mut fade_out_volume: impl FnMut() -> bool) -> usize {
+        let waiting = self.sounds_to_lower + usize::from(begins);
+        let silent = (0..waiting).filter(|_| fade_out_volume()).count();
+        self.sounds_to_lower = waiting - silent;
+        silent
     }
 
     pub fn open_map_select(&mut self) {

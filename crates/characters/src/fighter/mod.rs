@@ -111,7 +111,7 @@ pub enum Event {
     Died,
     BecameTheBoss,
     PhaseBegan,
-    PhaseEnds,
+    Counts { digit: usize },
 }
 
 #[derive(Clone, Debug)]
@@ -290,7 +290,8 @@ impl Fighter {
     ) {
         Weapon::shoot_after_delay(self, anatomy, stage, seconds);
         StepController::play_step_sound(self, &mut stage.random);
-        self.movement_ability.boss_timer.count_down(&mut stage.random, realtime_seconds);
+        let shown = self.movement_ability.boss_timer.count_down(&mut stage.random, realtime_seconds);
+        self.events.extend(shown.into_iter().map(|digit| Event::Counts { digit }));
     }
 
     pub(super) fn end_of_frame(&mut self) {
@@ -324,10 +325,7 @@ impl Fighter {
     fn update_the_timer(&mut self, anatomy: &Anatomy) {
         let boss_timer = &mut self.movement_ability.boss_timer;
         let Some(held) = self.held.as_ref().filter(|_| boss_timer.is_active) else { return };
-        let is_ending = boss_timer.update(&anatomy.armory[held.weapon].settings, held, self.fighting.counter);
-        if is_ending {
-            self.events.push(Event::PhaseEnds);
-        }
+        boss_timer.update(&anatomy.armory[held.weapon].settings, held, self.fighting.counter);
     }
 
     pub(super) fn late_update(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
