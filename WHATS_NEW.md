@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: guns that are swapped fly as in the game
+
+- In the client without Unity a gun that is dropped for another one flies up like in the game, hovers over what lies below
+  it also when that is another gun, and a fan or a flame thrower already works in the moment it is taken.
+- A gun fires in the direction in which slow motion showed it last, not in the one it had before.
+- The guns of the ghost maps are ghosts for the first 6 to 9 seconds, as in the game, and nobody can take them before.
+- Chains look as thick as in the game while a map slides in.
+
 ## 2026-12-31: moving platforms are there to be seen
 
 - In the client without Unity everything a map brings in while it is played is drawn: the blocks that slide through the

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
-use sf_maps::{Curve, Result, UnityRandom};
+use sf_maps::{Curve, Result};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_stage::{Coroutines, Frame, Stage, Yield};
@@ -140,8 +140,10 @@ impl Weapon {
         armament: &Armament,
         counter: f32,
         frame: Frame,
-        random: &mut UnityRandom,
+        stage: &mut Stage,
     ) -> Held {
+        let turn = stage.next_in_the_order_of_updates();
+        let random = &mut stage.random;
         held.body_part.iter_mut().for_each(BodyPart::on_enable);
         if counter > 0.0 {
             WeaponPart::invoke(&mut held.parts, &armament.events.ready_to_shoot_event, frame, random);
@@ -160,7 +162,7 @@ impl Weapon {
         Held {
             is_awake: true,
             has_just_come_on: true,
-            turn: None,
+            turn,
             seconds_of_use_left: armament.settings.seconds_of_use,
             lose_weapon_current_time: 0.0,
             shoots_after: Coroutines::default(),

@@ -152,6 +152,23 @@ fn follow(stage: &mut Stage, level: &mut Level, cue: Cue) {
 }
 
 #[test]
+fn a_copy_does_not_know_the_scale_of_what_it_hangs_on() {
+    let hanging = body(false).into_iter().chain([Part::Joint(rope())]).collect();
+    let half = Node { scale: [0.5; 3], ..node("Chain", Some(0), [0.0; 3], vec![]) };
+    let nodes = vec![node("Map", None, [0.0; 3], vec![]), half, node("Lamp", Some(1), [0.0, 10.0, 0.0], hanging)];
+    let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
+    let mut level = Level::new(&mut stage, &Tree { name: "Map".into(), nodes }, Luck::of(|_, [least, _]| least));
+    let mut lamp = |cue| {
+        follow(&mut stage, &mut level, cue);
+        let own = &level.nodes_that_show(2)[2];
+        (own.position, own.scale)
+    };
+    lamp(Cue::Hide { share_of_a_step: 0.5 });
+    assert_eq!(lamp(Cue::SlideIn), ([0.0, 10.0, 0.0], [2.0; 3]));
+    assert_eq!(lamp(Cue::LetGo), ([0.0, 10.0, 0.0], [1.0; 3]));
+}
+
+#[test]
 fn a_copy_is_made_before_what_hangs_is_switched_off() {
     let (mut stage, mut level) = with_a_lamp(vec![]);
     let numbers = [Cue::Hide { share_of_a_step: 0.5 }, Cue::SlideIn, Cue::LetGo].map(|cue| {

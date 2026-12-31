@@ -223,10 +223,10 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::Spin { degrees_per_second, start_seconds, delay, curve } => {
             Box::new(Spin::start(*degrees_per_second, [*start_seconds, *delay], curve))
         }
-        Part::WeaponPickup { up_force, unending, send_the_movement_ability, .. } => {
+        Part::WeaponPickup { up_force, cant_be_pickled_up_for, unending, send_the_movement_ability, .. } => {
             let returns_to = unending.then_some(moment.own().position);
             let is_haunted = moment.own().parts.iter().any(|part| matches!(part, Part::GhostGun));
-            let pick_up = WeaponPickUp::new(*up_force, returns_to, *send_the_movement_ability);
+            let pick_up = WeaponPickUp::new(*up_force, *cant_be_pickled_up_for, returns_to, *send_the_movement_ability);
             Box::new(pick_up.haunted_by(is_haunted.then(GhostGun::default)))
         }
         Part::PathMover(own) => Box::new(MoveAlongPathUsingForce::start(own, moment)),

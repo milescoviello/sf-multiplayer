@@ -28,11 +28,16 @@ pub struct WeaponPickUp {
 }
 
 impl WeaponPickUp {
-    pub fn new(up_force: f32, returns_to: Option<[f32; 3]>, send_the_movement_ability: Option<usize>) -> Self {
+    pub fn new(
+        up_force: f32,
+        cant_be_pickled_up_for: f32,
+        returns_to: Option<[f32; 3]>,
+        send_the_movement_ability: Option<usize>,
+    ) -> Self {
         let returns_to = returns_to.map(vector);
         Self {
             counter: 0.0,
-            cant_be_pickled_up_for: 1.0,
+            cant_be_pickled_up_for,
             current_dead_time: 0.0,
             send_the_movement_ability,
             up_force,
@@ -81,7 +86,7 @@ impl Script for WeaponPickUp {
         self.counter += seconds;
         let scene = &mut moment.stage.scene;
         let below = scene.nearest_on_a_ray(from, DOWN, REACH, |shape| shape.layer != PASSED_BY_RAYS);
-        if let Some((_, hit)) = below.filter(|(shape, _)| scene.shapes[*shape].layer != NOT_GROUND) {
+        if let Some((_, hit)) = below.filter(|(shape, _)| scene.layer_of_the_object_hit(*shape) != NOT_GROUND) {
             let up = vec3(0.0, seconds * 60.0 * self.up_force / distance(from, hit.point), 0.0);
             scene.bodies[body].shove(up, Push::Acceleration);
         }

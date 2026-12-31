@@ -80,7 +80,6 @@ pub struct Brawl {
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
     punch_turns: u64,
-    weapon_turns: u64,
     pub camera: Option<Camera>,
     pub time_scale: f32,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
@@ -154,7 +153,6 @@ impl Brawl {
             scorches: vec![],
             shakes: vec![],
             punch_turns: 0,
-            weapon_turns: 0,
             camera: None,
             time_scale: 1.0,
             device_bodies: BTreeMap::new(),
@@ -192,6 +190,9 @@ impl Brawl {
         for shape in stage.scene.shapes.iter_mut().filter(|shape| shape.body.is_some_and(|body| bodies.contains(&body)))
         {
             shape.layer = layer;
+        }
+        for body in &bodies {
+            stage.scene.bodies[*body].layer = layer;
         }
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
@@ -335,20 +336,24 @@ impl Brawl {
     }
 
     /// The engine updates what comes on later behind everything that is on already, so the weapon of one player waits for
-    /// the scripts of all of them.
+    /// the scripts of all of them, and a weapon that was dropped for another one goes before that.
     fn update_the_weapons(&mut self, stage: &mut Stage, seconds: f32) {
-        for held in self.fighters.iter_mut().filter_map(|fighter| fighter.held.as_mut()) {
-            held.turn.get_or_insert_with(|| {
-                self.weapon_turns += 1;
-                self.weapon_turns
-            });
+        enum Whose {
+            Held(usize),
+            Lying(BodyId),
         }
-        let held = self.fighters.iter().enumerate();
-        let mut turns: Vec<(Option<u64>, usize)> =
-            held.filter_map(|(index, fighter)| Some((fighter.held.as_ref()?.turn, index))).collect();
-        turns.sort_unstable();
-        for (_, index) in turns {
-            self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds);
+        let fighters = self.fighters.iter().enumerate();
+        let held = fighters.filter_map(|(index, fighter)| Some((fighter.held.as_ref()?.turn, Whose::Held(index))));
+        let lying = self.loose.iter().map(|(body, loose)| (loose.turn, Whose::Lying(*body)));
+        let mut turns: Vec<(u64, Whose)> = held.chain(lying).collect();
+        turns.sort_unstable_by_key(|(turn, _)| *turn);
+        for (_, whose) in turns {
+            match whose {
+                Whose::Held(index) => self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds),
+                Whose::Lying(body) => {
+                    self.loose.get_mut(&body).into_iter().for_each(|loose| loose.update(stage, seconds));
+                }
+            }
         }
     }
 
@@ -598,7 +603,7 @@ impl Brawl {
                 }
                 let is_owned = owner_of_other.is_some();
                 let shape = shapes[other];
-                let layer = scene.shapes[shape].layer;
+                let layer = scene.layer_of_the_object_hit(shape);
                 let touch = punch_force::Collision {
                     own,
                     own_body,
@@ -674,7 +679,7 @@ mod tests {
 
     use super::*;
     use crate::Toss;
-    use crate::puppet::{GUN, puppet};
+    use crate::puppet::{GUN, SWORD, puppet};
 
     #[test]
     fn two_that_hit_each_other_hear_of_it_in_the_order_of_the_engine() {
@@ -702,5 +707,41 @@ mod tests {
             });
             assert_eq!(things.collect::<Vec<_>>(), expected);
         }
+    }
+
+    fn with_a_gun() -> (Brawl, Stage) {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut brawl = Brawl::new(puppet());
+        brawl.join(&mut stage, vec3(0.0, 1.0, 0.0));
+        brawl.hand_over(&mut stage, 0, GUN);
+        (brawl, stage)
+    }
+
+    #[test]
+    fn a_gun_that_is_dropped_for_another_one_updates_before_it() {
+        let (mut brawl, mut stage) = with_a_gun();
+        brawl.hand_over(&mut stage, 0, SWORD);
+        brawl.lay_down_what_was_tossed(&mut stage);
+        let lying = brawl.loose.values().next().expect("the gun").turn;
+        assert!(lying < brawl.fighters[0].held.as_ref().expect("the sword").turn);
+    }
+
+    #[test]
+    fn a_gun_that_is_held_still_stays_where_slow_motion_showed_it_last() {
+        let (mut brawl, mut stage) = with_a_gun();
+        let anatomy = brawl.anatomy.clone();
+        let gun = brawl.fighters[0].held.as_ref().expect("the gun").body();
+        stage.scene.bodies[gun].velocity = vec3(0.0, 0.0, 3.0);
+        stage.scene.smooth_every_object();
+        brawl.step(&mut stage);
+        brawl.step(&mut stage);
+        brawl.show_objects_between_steps(&mut stage, 0.5);
+        let shown = |brawl: &Brawl| brawl.fighters[0].weapon_object(&anatomy).expect("the gun").place().position;
+        let before = shown(&brawl);
+        brawl.fighters[0].hold(&anatomy, &mut stage, true);
+        stage.scene.stop_smoothing();
+        brawl.step(&mut stage);
+        assert_eq!(shown(&brawl), before);
+        assert_ne!(stage.scene.bodies[gun].pose().position, before);
     }
 }

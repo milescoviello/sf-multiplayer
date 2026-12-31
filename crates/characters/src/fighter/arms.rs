@@ -48,7 +48,7 @@ pub struct Held {
     pub(crate) drop_sound: i32,
     pub(crate) is_awake: bool,
     pub(crate) has_just_come_on: bool,
-    pub(crate) turn: Option<u64>,
+    pub(crate) turn: u64,
 }
 
 impl Held {
@@ -99,7 +99,7 @@ impl Held {
             drop_sound: armament.settings.drop_sound,
             is_awake: false,
             has_just_come_on: false,
-            turn: None,
+            turn: 0,
         }
     }
 
@@ -259,7 +259,9 @@ impl Fighter {
     }
 
     pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene) {
-        self.put_the_objects_of_the_weapon(|body| Some(scene.bodies[body].pose()));
+        self.put_the_objects_of_the_weapon(|body| {
+            scene.takes_its_object_along(body).then(|| scene.bodies[body].pose())
+        });
     }
 
     /// Slow motion smooths only the bodies that are there when it begins, not a gun that is taken later.

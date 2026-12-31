@@ -39,6 +39,7 @@ pub struct Loose {
     pub(crate) starts_in_the_next_frame: bool,
     papers: i32,
     pub paper: Option<usize>,
+    pub(crate) turn: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -127,7 +128,13 @@ impl Loose {
         stage.switch_colliders(&mut self.tree, Some(place), &mut self.added, (0, true));
     }
 
-    fn update(&mut self, stage: &mut Stage, seconds: f32) {
+    pub(crate) fn update(&mut self, stage: &mut Stage, seconds: f32) {
+        if self.papers > 0 && self.paper.is_none() {
+            self.paper = usize::try_from(stage.random.range(0, self.papers)).ok();
+        }
+        if std::mem::take(&mut self.starts_in_the_next_frame) {
+            return;
+        }
         if self.turns_into_its_motion {
             let forward = turn_vector(self.place(&stage.scene).rotation, FORWARD);
             let own = &mut stage.scene.bodies[self.body];
@@ -147,7 +154,7 @@ pub(crate) fn hover(scene: &mut Scene, body: BodyId, force: f32, seconds: f32) {
     let from = scene.place_of_the_object(body).position;
     let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.layer != PASSED_BY_RAYS);
     if let Some((shape, hit)) = below
-        && scene.shapes[shape].layer != HOLLOW_LAYER
+        && scene.layer_of_the_object_hit(shape) != HOLLOW_LAYER
     {
         let lift = UP * seconds * 60.0 * force;
         push(scene, body, lift.map(|part| part / distance(from, hit.point)));
@@ -187,6 +194,7 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
         starts_in_the_next_frame: false,
         papers: 0,
         paper: None,
+        turn: stage.next_in_the_order_of_updates(),
         shrinks: None,
     })
 }
@@ -347,14 +355,6 @@ impl Brawl {
     }
 
     pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
-        for loose in self.loose.values_mut() {
-            if loose.papers > 0 && loose.paper.is_none() {
-                loose.paper = usize::try_from(stage.random.range(0, loose.papers)).ok();
-            }
-            if !std::mem::take(&mut loose.starts_in_the_next_frame) {
-                loose.update(stage, seconds);
-            }
-        }
         for empty in self.empties.values_mut() {
             let Empty { tree, added, leftover, .. } = empty;
             Leftover::pass(leftover, tree, added, stage, seconds);

@@ -67,6 +67,7 @@ fn a_gun_hovers_over_the_ground_and_turns_solid_after_its_hollow_time() {
         id: 1,
         up_force: 7.0,
         fly_up_after: 0.0,
+        cant_be_pickled_up_for: 1.0,
         unending: false,
         send_the_movement_ability: None,
     };
@@ -86,9 +87,30 @@ fn a_gun_hovers_over_the_ground_and_turns_solid_after_its_hollow_time() {
 }
 
 #[test]
+fn a_ghost_gun_is_there_when_its_map_says_so() {
+    let gun = Part::WeaponPickup {
+        id: 1,
+        up_force: 0.0,
+        fly_up_after: f32::MAX,
+        cant_be_pickled_up_for: 2.0,
+        unending: false,
+        send_the_movement_ability: None,
+    };
+    let gun = node("Gun", [0.0, 2.0, 0.0], vec![body(true), block([0.2; 3], true), gun, Part::GhostGun]);
+    let (mut stage, mut level) = level(vec![gun]);
+    let mut after = |steps| {
+        play(&mut stage, &mut level, steps);
+        level.looks.get(&0).map(|look| look.materials)
+    };
+    assert_eq!([after(1), after(90), after(60)], [Materials::Off, Materials::Off, Materials::On].map(Some));
+}
+
+#[test]
 fn a_gun_that_lands_pushes_the_camera_down() {
-    let (id, up_force, fly_up_after, unending, send_the_movement_ability) = (1, 0.0, 0.0, false, None);
-    let gun = Part::WeaponPickup { id, up_force, fly_up_after, unending, send_the_movement_ability };
+    let (id, up_force, fly_up_after, cant_be_pickled_up_for) = (1, 0.0, 0.0, 1.0);
+    let (unending, send_the_movement_ability) = (false, None);
+    let gun =
+        Part::WeaponPickup { id, up_force, fly_up_after, cant_be_pickled_up_for, unending, send_the_movement_ability };
     let ground = node("Ground", [0.0, -0.5, 0.0], vec![block([20.0, 1.0, 20.0], true)]);
     let gun = node("Gun", [0.0, 2.0, 0.0], vec![body(true), block([0.2; 3], true), gun]);
     let (mut stage, mut level) = level(vec![ground, gun]);

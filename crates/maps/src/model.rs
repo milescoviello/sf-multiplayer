@@ -128,6 +128,10 @@ fn default_category_active() -> bool {
     true
 }
 
+fn a_second() -> f32 {
+    1.0
+}
+
 impl Default for Weapon {
     fn default() -> Self {
         Self { id: 0, name: String::new(), category: String::new(), rarity: 0, selected: false, category_active: true }
@@ -323,6 +327,8 @@ pub enum Part {
         id: i32,
         up_force: f32,
         fly_up_after: f32,
+        #[serde(default = "a_second")]
+        cant_be_pickled_up_for: f32,
         unending: bool,
         send_the_movement_ability: Option<usize>,
     },

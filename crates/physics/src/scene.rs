@@ -413,8 +413,11 @@ impl Scene {
             self.bodies.iter().enumerate().filter(|(_, body)| is_locked(body)).map(center).collect();
         centers.sort_unstable_by_key(|(id, _)| (self.parents.get(id).map_or(0, Object::depth), self.made_as[*id]));
         let was_placed = |body: BodyId| is_locked(&self.bodies[body]) && !self.bodies[body].sleep.asleep;
-        let has_moved = |body: BodyId| !self.bodies[body].is_kinematic && !self.bodies[body].sleep.asleep;
-        self.stored_places.retain(|body, _| !has_moved(*body));
+        let moved: Vec<BodyId> =
+            self.stored_places.keys().filter(|body| self.takes_its_object_along(**body)).copied().collect();
+        for body in moved {
+            self.stored_places.remove(&body);
+        }
         if (0..self.bodies.len()).any(was_placed) {
             for (key, pair) in &mut self.pairs {
                 if [key.0, key.1].into_iter().filter_map(|shape| self.shapes[shape].body).any(was_placed) {
@@ -423,6 +426,12 @@ impl Scene {
             }
         }
         centers
+    }
+
+    /// After a step the engine writes the places of the bodies it moved itself. What is held or sleeps stays where it was
+    /// shown last, also between two steps.
+    pub fn takes_its_object_along(&self, body: BodyId) -> bool {
+        !self.bodies[body].is_kinematic && !self.bodies[body].sleep.asleep
     }
 
     fn hanging(&self) -> Vec<(BodyId, BodyId, Local)> {
