@@ -30,8 +30,7 @@ scenes = ["fall-free", "fall-damped-spin", "nested", "pushed-and-turned", "push-
   "held-of-two-tiles", "held-wall-breaks", "held-with-locks", "held-off-center-under-a-load", "held-off-center-under-a-sleeper",
   "held-wall-with-loose-ends", "held-wall-under-a-falling-block", "held-wall-that-parts-and-sleeps", "part-a-chain",
   "remove-from-a-stack", "shoved-by-scripts", "twisted-by-scripts",
-  "blown-by-scripts", "zone", "zone-that-changes"]
-open = ["numbers of removed bodies used again"]
+  "blown-by-scripts", "zone", "zone-that-changes", "removed-and-new-in-a-pile", "removed-in-another-order"]
 
 [[section.group]]
 name = "What a cast meets first"
@@ -43,14 +42,15 @@ parts = ["new shapes from step to step", "new walls", "the handles of the shapes
 
 [[section.group]]
 name = "Balls"
-scenes = ["sphere-bounce", "balls-collide", "balls-pile"]
-open = ["ball that rests on a crate"]
+scenes = ["sphere-bounce", "balls-collide", "balls-pile", "ball-rests-on-a-crate", "ball-rolls-off-a-crate",
+  "ball-in-the-gap-of-two-crates", "ball-under-a-crate", "balls-on-a-crate-that-slides", "ball-bounces-on-a-crate"]
 
 [[section.group]]
 name = "Capsules"
 scenes = ["capsule-drop", "capsule-upright", "capsule-lying", "capsule-slanted", "capsule-sideways", "capsule-bounce",
-  "capsules-parallel", "ball-on-capsule"]
-open = ["capsules lying flat on a crate"]
+  "capsules-parallel", "ball-on-capsule", "capsule-flat-on-a-crate", "capsule-flat-along-a-crate",
+  "capsule-over-the-edge-of-a-crate", "capsules-crossed-on-a-crate", "capsules-side-by-side-on-a-crate",
+  "capsule-under-a-crate", "capsule-slides-on-a-crate", "capsule-tips-onto-a-crate"]
 
 [[section.group]]
 name = "Engine maths"
