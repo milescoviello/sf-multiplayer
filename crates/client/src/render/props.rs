@@ -9,7 +9,7 @@ use super::surfaces::{Instance, Surface, Surfaces};
 use super::uploads::Uploaded;
 use super::{Draw, Drawing, Gpu};
 use crate::place::Placed;
-use crate::view::depth;
+use crate::view::{EYE_AT_REST, distance_from_the_origin};
 use crate::weapons::Model;
 
 struct Piece {
@@ -48,7 +48,7 @@ impl Props {
                 }
             }
             let mut items = std::mem::take(&mut builder.items);
-            sort(&mut items);
+            sort(&mut items, EYE_AT_REST.x);
             let images = ImageGroups::of(gpu, surfaces, art, &items);
             let pieces = items.into_iter().map(|item| {
                 surfaces.prepare(gpu, item.surface);
@@ -84,7 +84,7 @@ impl Props {
         let draws = (0..).zip(shown).map(|(place, (own, piece, at))| Draw {
             data: RenderObjectData {
                 node: usize::MAX - 1 - own * usize::from(u16::MAX) - piece.data.node,
-                distance: -depth(at.transform_point3(piece.middle)),
+                distance_from_the_origin: distance_from_the_origin(at.transform_point3(piece.middle)),
                 ..piece.data
             },
             surface: piece.surface,

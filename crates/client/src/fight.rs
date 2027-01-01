@@ -14,6 +14,7 @@ use crate::devices::{LevelNow, Lit, Made, Saw};
 use crate::follow_rotation;
 use crate::gestures::Gesture;
 use crate::place::{facing, matrix_of};
+use crate::view::EYE_AT_REST;
 use crate::weapons::{Model, Thing};
 
 pub type Limbs = [Object; Limb::ALL.len()];
@@ -365,10 +366,8 @@ impl<'a> Fight<'a> {
         looks.filter_map(|(node, look)| Some((place_in_file(*node)?, *look))).collect()
     }
 
-    pub fn shaken_by(&self) -> Vec2 {
-        self.brawl.camera.map_or(Vec2::ZERO, |camera| {
-            let place = camera.place(&self.stage.scene);
-            Vec2::new(-place.z, place.y)
-        })
+    pub fn eye(&self, shake: f32) -> Vec3 {
+        let shaken = self.brawl.camera.map_or(EYE_AT_REST, |camera| drawn(camera.place(&self.stage.scene)));
+        EYE_AT_REST * (1.0 - shake) + shaken * shake
     }
 }

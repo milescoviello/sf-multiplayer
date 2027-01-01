@@ -13,6 +13,7 @@ use super::uploads::Uploaded;
 use super::{Drawing, Gpu, Recording, Target};
 use crate::back_ground::{BackGround, Color};
 use crate::place::Placed;
+use crate::view::EYE_AT_REST;
 
 pub struct Frame<'a> {
     pub clip_from_world: Mat4,
@@ -69,6 +70,7 @@ pub struct Stage {
     placed: Placed,
     lives_at: HashMap<usize, Object>,
     slid: Vec3,
+    eye: f32,
     backgrounds: BTreeMap<(usize, usize), Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
@@ -129,6 +131,7 @@ impl Stage {
             kept: vec![],
             lives_at: HashMap::new(),
             slid: Vec3::ZERO,
+            eye: EYE_AT_REST.x,
             backgrounds,
             placed,
             batches: vec![],
@@ -159,7 +162,7 @@ impl Stage {
     }
 
     fn put_in_order(&mut self) {
-        sort(&mut self.kept);
+        sort(&mut self.kept, self.eye);
         self.batches = self.images.batches(self.kept.iter().map(|kept| &kept.item));
     }
 
@@ -236,7 +239,18 @@ impl Stage {
                 item.instance.color[3] = item.material_alpha * in_a_byte(sprites[sprite][3]);
             }
         }
-        if !are_in_order(&self.kept) {
+        self.keep_in_order();
+    }
+
+    pub fn look_from(&mut self, eye: f32) {
+        if self.eye.to_bits() != eye.to_bits() {
+            self.eye = eye;
+            self.keep_in_order();
+        }
+    }
+
+    fn keep_in_order(&mut self) {
+        if !are_in_order(&self.kept, self.eye) {
             self.put_in_order();
         }
         self.instances.clear();
@@ -248,7 +262,8 @@ impl Stage {
     }
 
     pub fn draw_what_comes_before(&self, other: &RenderObjectData, drawing: &mut Drawing<'_>, so_far: &mut DrawnSoFar) {
-        let end = self.kept.partition_point(|kept| kept.item.data.in_the_order_of_drawing(other).is_le()) as u32;
+        let end =
+            self.kept.partition_point(|kept| kept.item.data.in_the_order_of_drawing(other, self.eye).is_le()) as u32;
         self.draw_until(end, drawing, so_far);
     }
 

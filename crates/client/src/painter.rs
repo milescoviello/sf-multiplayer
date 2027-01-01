@@ -364,6 +364,8 @@ impl Painter {
         let noise = loose.noise.unwrap_or_else(|| PictureNoise::drawn(&mut self.random));
         let aspect = size[0] as f32 / size[1] as f32;
         let clip_from_world = turned_over(self.view.clip_from_world(aspect));
+        let eye = self.view.distance_of_the_eye();
+        self.map.iter_mut().for_each(|map| map.stage.look_from(eye));
         let (gpu, surfaces) = (&self.gpu, &self.surfaces);
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         {
@@ -407,7 +409,7 @@ impl Painter {
         let mut things: Vec<_> = draws.into_iter().map(|draw| (draw.data, Thing::Draw(draw))).collect();
         let canvases = loose.sheets.iter().filter(|canvas| !canvas.is_empty());
         things.extend(canvases.map(|canvas| (RenderObjectData::of_a_canvas(middle_of(canvas)), Thing::Canvas(canvas))));
-        things.sort_by(|(a, _), (b, _)| a.in_the_order_of_drawing(b));
+        things.sort_by(|(a, _), (b, _)| a.in_the_order_of_drawing(b, self.view.distance_of_the_eye()));
         let mut stage = self.map.as_ref().map(|map| (&map.stage, map.stage.begin(drawing)));
         for (data, thing) in &things {
             if let Some((stage, so_far)) = &mut stage {

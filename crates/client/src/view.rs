@@ -11,13 +11,13 @@ pub struct View {
     pub center: Vec2,
     pub zoom: f32,
     pub zoom_of_the_map: f32,
-    pub shaken_by: Vec2,
+    pub shaken_to: Vec3,
     pub slid: f32,
 }
 
 impl Default for View {
     fn default() -> Self {
-        Self { center: Vec2::ZERO, zoom: 1.0, zoom_of_the_map: 1.0, shaken_by: Vec2::ZERO, slid: 0.0 }
+        Self { center: Vec2::ZERO, zoom: 1.0, zoom_of_the_map: 1.0, shaken_to: EYE_AT_REST, slid: 0.0 }
     }
 }
 
@@ -28,20 +28,24 @@ impl View {
     }
 
     pub fn looks_at(&self) -> Vec2 {
-        self.center + self.shaken_by - Vec2::X * self.slid
+        let eye = self.eye();
+        Vec2::new(-eye.z, eye.y)
     }
 
     pub fn eye(&self) -> Vec3 {
-        let center = self.looks_at();
-        Vec3::new(CAMERA_AT, center.y, -center.x)
+        self.shaken_to + Vec3::new(0.0, self.center.y, self.slid - self.center.x)
+    }
+
+    pub fn distance_of_the_eye(&self) -> f32 {
+        -distance_from_the_origin(self.eye())
     }
 
     pub fn camera_matrices(&self) -> CameraMatrices {
-        camera_from_world(self.looks_at()).into()
+        camera_from_world(self.eye()).into()
     }
 
     pub fn clip_from_world(&self, aspect: f32) -> Mat4 {
-        clip_from_world(self.looks_at(), self.half_height(aspect), aspect)
+        clip_from_camera(self.half_height(aspect), aspect) * camera_from_world(self.eye())
     }
 
     pub fn clip_from_menu(aspect: f32) -> Mat4 {
@@ -49,11 +53,10 @@ impl View {
     }
 }
 
-const CAMERA_AT: f32 = -10.000_001;
+pub const EYE_AT_REST: Vec3 = Vec3::new(-10.000_001, 0.0, 0.0);
 const TILT: f32 = 5.960_464_5e-8;
 
-fn camera_from_world(center: Vec2) -> Mat4 {
-    let (x, y, z) = (CAMERA_AT, center.y, -center.x);
+fn camera_from_world(Vec3 { x, y, z }: Vec3) -> Mat4 {
     Mat4::from_cols(
         Vec4::new(TILT, 0.0, -1.0, 0.0),
         Vec4::new(0.0, 1.0, 0.0, 0.0),
@@ -83,12 +86,8 @@ fn clip_from_camera(half_height: f32, aspect: f32) -> Mat4 {
     )
 }
 
-fn clip_from_world(center: Vec2, half_height: f32, aspect: f32) -> Mat4 {
-    clip_from_camera(half_height, aspect) * camera_from_world(center)
-}
-
-pub fn depth(place: Vec3) -> f32 {
-    (place.x + TILT * place.z) - CAMERA_AT
+pub fn distance_from_the_origin(place: Vec3) -> f32 {
+    -(place.x + TILT * place.z)
 }
 
 #[cfg(test)]

@@ -535,7 +535,7 @@ impl Viewer {
         }
         open.painter.slide(view.map_slid_to(game));
         open.painter.move_the_particles(times.seconds, Some(&Obstacles::of(&game.stage.scene)));
-        open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
+        open.painter.view.shaken_to = Fight::of(game).eye(shake);
         let loading = self.loading_screen.as_ref().map(|own| own.board.sheets(None));
         let loose = || {
             let mut loose = Loose { menu: menu.clone(), noise: Some(game.picture_noise), ..view.loose(game) };
