@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use glam::Affine3A;
 use sf_maps::draw::{Art, Look, Scene, SpriteLook};
@@ -12,7 +12,7 @@ use winit::window::{Window, WindowId};
 
 use crate::painter::{Loose, Painter, Shown};
 use crate::picture;
-use crate::render::{RuntimeNumbers, sprite_properties_hash, view_of};
+use crate::render::{PictureOfAMap, RuntimeNumbers, sprite_properties_hash, view_of};
 use crate::weapons::{Model, Thing};
 use crate::window::{Album, Screen};
 
@@ -88,11 +88,11 @@ impl Album {
             return Ok(None);
         }
         let mut numbers = recorded_numbers(&std::fs::read_to_string(numbers)?, art, scene)?;
-        for frame in &self.frames {
-            let places = recorded(format!("places-{frame}"));
-            if places.exists() {
+        for (picture, is_next) in self.frames.iter().flat_map(|frame| [(*frame, false), (*frame, true)]) {
+            let of = PictureOfAMap { picture, is_next };
+            if let Some(places) = file_with_the_places(&self.recording, level, of) {
                 let places = recorded_places(&std::fs::read_to_string(places)?, scene)?;
-                numbers.places_by_picture.insert(*frame, places);
+                numbers.places_by_picture.insert(of, places);
             }
         }
         Ok(Some(numbers))
@@ -108,6 +108,13 @@ impl Album {
         }
         Ok(())
     }
+}
+
+fn file_with_the_places(recording: &Path, level: u32, of: PictureOfAMap) -> Option<PathBuf> {
+    let name = recording.file_stem()?.to_string_lossy();
+    let file = |copy: &str| recording.with_file_name(format!("{name}-{level}-places-{}{copy}.tsv", of.picture));
+    let copies: &[&str] = if of.is_next { &["-next", ""] } else { &[""] };
+    copies.iter().map(|copy| file(copy)).find(|file| file.exists())
 }
 
 fn recorded_places_in_hands(table: &str) -> Result<HashMap<Model, i32>, Box<dyn Error>> {
@@ -231,7 +238,7 @@ mod tests {
 
     use glam::Affine3A;
 
-    use super::{put_in_the_order_of, recorded_places, recorded_places_in_hands};
+    use super::{PictureOfAMap, file_with_the_places, put_in_the_order_of, recorded_places, recorded_places_in_hands};
     use crate::weapons::{Model, Thing};
 
     #[test]
@@ -242,6 +249,24 @@ mod tests {
             [Model::Crown, part(58, 5), part(58, 9), part(58, 10), part(4, 1)].map(|model| (model, Affine3A::IDENTITY));
         put_in_the_order_of(&places, &mut models);
         assert_eq!(models.map(|(model, _)| model), [Model::Crown, part(58, 10), part(58, 9), part(58, 5), part(4, 1)]);
+    }
+
+    #[test]
+    fn a_second_copy_of_a_map_has_places_of_its_own() {
+        let folder = std::env::temp_dir().join(format!("sf-places-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let write = |name: &str| std::fs::write(folder.join(name), "").expect("a file");
+        write("duel-9-places-330.tsv");
+        write("duel-9-places-610.tsv");
+        write("duel-9-places-610-next.tsv");
+        let found = [(330, false), (330, true), (610, false), (610, true), (810, true)].map(|(picture, is_next)| {
+            let of = PictureOfAMap { picture, is_next };
+            file_with_the_places(&folder.join("duel.play"), 9, of)
+                .map(|file| file.file_name().expect("a name").to_owned())
+        });
+        std::fs::remove_dir_all(&folder).expect("the folder goes");
+        let [first, last] = ["duel-9-places-330.tsv", "duel-9-places-610.tsv"].map(|name| Some(name.into()));
+        assert_eq!(found, [first.clone(), first, last, Some("duel-9-places-610-next.tsv".into()), None]);
     }
 
     #[test]

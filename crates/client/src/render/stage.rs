@@ -5,7 +5,7 @@ use sf_maps::draw::{Art, Drawable, Look as Shape, Scene, SpriteLook};
 use sf_physics::unity::{Local, Object};
 use sf_stage::{Look, Materials};
 
-use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers};
+use super::forward_shader_render_loop::{PictureOfAMap, RenderObjectData, RuntimeNumbers};
 use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, are_in_order, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
@@ -71,7 +71,7 @@ pub struct Stage {
     lives_at: HashMap<usize, Object>,
     slid: Vec3,
     eye: f32,
-    places_by_picture: HashMap<usize, HashMap<usize, i32>>,
+    places_by_picture: HashMap<PictureOfAMap, HashMap<usize, i32>>,
     ranks: Vec<i32>,
     end_of_the_list: i32,
     backgrounds: BTreeMap<(usize, usize), Color>,
@@ -266,7 +266,7 @@ impl Stage {
         self.keep_in_order();
     }
 
-    pub fn draw_in_the_order_of_picture(&mut self, picture: usize) {
+    pub fn draw_in_the_order_of_picture(&mut self, picture: PictureOfAMap) {
         let Some(places) = self.places_by_picture.get(&picture) else { return };
         for item in self.items.iter_mut().chain(self.kept.iter_mut().map(|kept| &mut kept.item)) {
             item.data.place_in_the_list = places.get(&item.node).copied().unwrap_or_default();

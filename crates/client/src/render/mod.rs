@@ -19,7 +19,7 @@ use std::error::Error;
 pub use draw::Draw;
 pub use figures::{Figures, Player};
 pub use finisher::Finisher;
-pub use forward_shader_render_loop::{RenderObjectData, RuntimeNumbers, sprite_properties_hash};
+pub use forward_shader_render_loop::{PictureOfAMap, RenderObjectData, RuntimeNumbers, sprite_properties_hash};
 pub use images::upload;
 pub use overlay::Overlay;
 pub use props::Props;

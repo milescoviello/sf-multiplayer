@@ -53,6 +53,7 @@ struct Group {
     #[serde(default)]
     compared_in: BTreeMap<String, Vec<String>>,
     compared_as: Option<String>,
+    compared_in_play_as: Option<String>,
     #[serde(default)]
     all_compared_in: Vec<String>,
     values: Option<String>,
@@ -165,7 +166,11 @@ impl Group {
             .chain(values)
             .map(|part| {
                 let names = self.compared_in.get(&part.name).cloned();
-                let names = names.or_else(|| Some(vec![format!("{}{}", self.compared_as.as_ref()?, part.name)]));
+                let names = names.or_else(|| {
+                    let once = format!("{}{}", self.compared_as.as_ref()?, part.name);
+                    let in_play = self.compared_in_play_as.as_ref().map(|all| format!("{all}{}-*", part.name));
+                    Some(std::iter::once(once).chain(in_play).collect())
+                });
                 let names = names.unwrap_or_else(|| self.all_compared_in.clone());
                 let is_alike = part.state == State::Runs && facts.is_alike(&names);
                 let proof = if is_alike { format!("alike in {}", names.join(", ")) } else { part.proof.clone() };
@@ -326,6 +331,7 @@ impl List {
                     open: vec![],
                     compared_in: BTreeMap::new(),
                     compared_as: None,
+                    compared_in_play_as: None,
                     all_compared_in: vec![],
                     values: None,
                 };
@@ -364,6 +370,22 @@ mod tests {
         let parts = group.report(&facts).parts;
         let done: Vec<&str> = parts.iter().filter(|part| part.state == State::Done).map(|part| &*part.name).collect();
         assert_eq!((parts.len(), done), (3, vec!["1"]));
+    }
+
+    #[test]
+    fn a_map_is_done_only_when_it_is_alike_while_it_is_played_too() {
+        let text = "name = 'Lava'\nby = 'crates/a/src/x.rs#fn'\nparts = ['1', '2', '3']\n\
+                    compared_as = 'pictures/lava'\ncompared_in_play_as = 'frames/lava'";
+        let group: Group = toml::from_str(text).expect("a group");
+        let alike = ["pictures/lava1", "pictures/lava2", "pictures/lava3", "frames/lava1-330", "frames/lava2-330"];
+        let mut results: Results = alike.map(|name| (name.into(), [9, 9])).into();
+        results.extend([("frames/lava2-610".into(), [8, 9]), ("frames/lava10-330".into(), [8, 9])]);
+        let code = code(&[("crates/a/src/x.rs", "fn draw() {}")]);
+        let facts =
+            Facts { root: ".".as_ref(), code: &code, recordings: &[], compared: Some(&results), kind: Kind::Look };
+        let parts = group.report(&facts).parts;
+        let done: Vec<&str> = parts.iter().filter(|part| part.state == State::Done).map(|part| &*part.name).collect();
+        assert_eq!(done, ["1"]);
     }
 
     #[test]

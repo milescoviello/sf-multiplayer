@@ -69,7 +69,13 @@ pub struct RuntimeNumbers {
     pub meshes: HashMap<usize, u32>,
     pub textures: HashMap<usize, u32>,
     pub places_in_the_list: HashMap<usize, i32>,
-    pub places_by_picture: HashMap<usize, HashMap<usize, i32>>,
+    pub places_by_picture: HashMap<PictureOfAMap, HashMap<usize, i32>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PictureOfAMap {
+    pub picture: usize,
+    pub is_next: bool,
 }
 
 impl RuntimeNumbers {

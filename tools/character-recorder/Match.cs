@@ -221,8 +221,10 @@ namespace CharacterRecorder
             for (int i = 1; i < SceneManager.sceneCount; i++)
             {
                 Scene map = SceneManager.GetSceneAt(i);
+                if (map.rootCount == 0) continue;
                 RuntimeNumbers.Write(_output + "-" + map.buildIndex + "-numbers.tsv", map);
-                RuntimeNumbers.WritePlaces(_output + "-" + map.buildIndex + "-places-" + _frames + ".tsv", map);
+                string copy = SceneManager.GetSceneAt(i - 1).buildIndex == map.buildIndex ? "-next" : "";
+                RuntimeNumbers.WritePlaces(_output + "-" + map.buildIndex + "-places-" + _frames + copy + ".tsv", map);
             }
             File.WriteAllLines(_output + "-hands-places-" + _frames + ".tsv", PlacesInHands().ToArray());
         }
