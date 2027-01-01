@@ -58,7 +58,7 @@ impl Shields {
             }
             board.step(frame);
             if std::mem::replace(times_begun, own.times_begun) != own.times_begun {
-                board.play_during(self.rotation, frame);
+                board.play(self.rotation);
             }
         }
     }

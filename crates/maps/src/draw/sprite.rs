@@ -6,6 +6,8 @@ pub struct Sprite {
     pub image: Option<usize>,
     pub mesh: Mesh,
     pub pixels: [f32; 4],
+    pub trimmed: [f32; 4],
+    pub trimmed_at: [f32; 2],
     pub border: [f32; 4],
     pub pivot: [f32; 2],
     pub pixels_per_unit: f32,
@@ -32,8 +34,7 @@ pub fn sprite(mut data: Reader) -> Result<(Sprite, LocalPointer)> {
     let texture = data.pointer()?;
     data.pointer()?;
     let mut mesh = sprite_mesh(&mut data)?;
-    data.floats::<4>()?;
-    data.floats::<2>()?;
+    let (trimmed, trimmed_at) = (data.floats()?, data.floats()?);
     data.floats::<2>()?;
     data.u32()?;
     let [x_scale, x_offset, y_scale, y_offset] = data.floats()?;
@@ -49,6 +50,8 @@ pub fn sprite(mut data: Reader) -> Result<(Sprite, LocalPointer)> {
             image: None,
             mesh,
             pixels,
+            trimmed,
+            trimmed_at,
             border,
             pivot,
             pixels_per_unit,

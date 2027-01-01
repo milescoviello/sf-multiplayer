@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: shields, bars and the name of a boss's phase
+
+- In the client without Unity, shields, bars and the pictures in the menus are cut exactly where the game cuts them, and the
+  name of a boss's phase and the bob of a chat bubble no longer lag a frame behind.
+
 ## 2027-01-01: who goes through the door
 
 - The fading picture that a player leaves behind at the door of the online room, and the boss when it blinks, stands where the

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::sync::Arc;
 
@@ -21,6 +21,7 @@ pub struct BossBars {
     phase_ring: usize,
     text: usize,
     shown: BTreeMap<u8, Board>,
+    begun: BTreeSet<u8>,
 }
 
 impl BossBars {
@@ -31,7 +32,17 @@ impl BossBars {
         let (bars, red, white) = (find("Bars")?, find("Red")?, find("White")?);
         let (phase_ring, text) = (find("Phase")?, find("TextMeshPro Text")?);
         let digits = digits_of(&board)?;
-        Ok(Self { template: board, digits, bars, red, white, phase_ring, text, shown: BTreeMap::new() })
+        Ok(Self {
+            template: board,
+            digits,
+            bars,
+            red,
+            white,
+            phase_ring,
+            text,
+            shown: BTreeMap::new(),
+            begun: BTreeSet::new(),
+        })
     }
 
     pub fn boards(&self) -> [&Board; 1] {
@@ -39,10 +50,11 @@ impl BossBars {
     }
 
     pub fn tell(&mut self, slot: u8, event: &Event) {
-        let Some(board) = self.shown.get_mut(&slot) else { return };
         match event {
-            Event::PhaseBegan => board.play(self.text),
-            Event::Counts { digit } => board.show(self.digits[*digit], true),
+            Event::PhaseBegan => _ = self.begun.insert(slot),
+            Event::Counts { digit } => {
+                self.shown.get_mut(&slot).into_iter().for_each(|board| board.show(self.digits[*digit], true));
+            }
             _ => {}
         }
     }
@@ -52,7 +64,8 @@ impl BossBars {
         for (slot, fighter) in fight.seats.iter().filter_map(|seat| Some((seat.slot, fight.fighter(seat.slot)?))) {
             let (boss_health, boss_timer) =
                 (&fighter.movement_ability.boss_health, &fighter.movement_ability.boss_timer);
-            if boss_health.is_shown && !self.shown.contains_key(&slot) {
+            let has_begun = self.begun.remove(&slot);
+            if (boss_health.is_shown || has_begun) && !self.shown.contains_key(&slot) {
                 let mut bar = self.template.clone();
                 bar.color_by_id(slot.into());
                 bar.step(Frame::of(0.0));
@@ -72,6 +85,9 @@ impl BossBars {
                 None => {}
             }
             board.step(frame);
+            if has_begun {
+                board.play(self.text);
+            }
         }
     }
 

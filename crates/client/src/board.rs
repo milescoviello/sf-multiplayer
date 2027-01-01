@@ -4,7 +4,7 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Quat, Vec2, Vec3};
-use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Sprite, Trigger};
+use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Trigger};
 use sf_physics::math;
 use sf_stage::Frame;
 
@@ -12,11 +12,12 @@ use crate::letters::{Corner, Text, lay};
 use crate::origo_me_bro;
 
 mod filled;
+mod image;
 mod live;
 mod selectable;
 mod typed;
 
-use filled::Fill;
+use image::{Cutout, populate_mesh, quad};
 use live::{Live, Rect};
 use selectable::Reactions;
 pub use selectable::{Pressed, Selectable};
@@ -53,16 +54,6 @@ impl Sheet {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Cutout {
-    image: Option<usize>,
-    size: Vec2,
-    uv: [Vec2; 2],
-    border: [Vec2; 2],
-    units_per_pixel: f32,
-    border_uv: [Vec2; 2],
-}
-
 pub fn middle_of(canvas: &[Sheet]) -> Vec3 {
     let corners = || canvas.iter().flat_map(Sheet::corners);
     let low = corners().fold(Vec3::INFINITY, Vec3::min);
@@ -83,7 +74,8 @@ pub struct Board {
     typed: Option<Typed>,
     cutouts: HashMap<usize, Cutout>,
     changes: usize,
-    unfinished: Option<Frame>,
+    frame: Frame,
+    is_unfinished: bool,
     kept: RefCell<Option<Kept>>,
     reactions: Reactions,
 }
@@ -112,66 +104,10 @@ impl Laid {
     }
 }
 
-impl Cutout {
-    fn of(sprite: &Sprite, art: &Art) -> Self {
-        const PIXELS_PER_UNIT: f32 = 100.0;
-        let [x, y, width, height] = sprite.pixels;
-        let [left, bottom, right, top] = sprite.border;
-        let whole = sprite.image.map_or(Vec2::ONE, |image| {
-            let image = &art.images()[image];
-            Vec2::new(image.width as f32, image.height as f32)
-        });
-        let (from, size) = (Vec2::new(x, y), Vec2::new(width, height));
-        let border = [Vec2::new(left, bottom), Vec2::new(right, top)];
-        Self {
-            image: sprite.image,
-            size,
-            uv: [from / whole, (from + size) / whole],
-            border,
-            units_per_pixel: PIXELS_PER_UNIT / sprite.pixels_per_unit,
-            border_uv: border.map(|border| border / whole),
-        }
-    }
-}
-
-fn quad([low, high]: [Vec2; 2], [uv_low, uv_high]: [Vec2; 2]) -> [Corner; 4] {
-    let corner = |x: f32, y: f32, u: f32, v: f32| Corner { at: Vec2::new(x, y), uv: Vec2::new(u, v) };
-    [
-        corner(low.x, high.y, uv_low.x, uv_high.y),
-        corner(high.x, high.y, uv_high.x, uv_high.y),
-        corner(high.x, low.y, uv_high.x, uv_low.y),
-        corner(low.x, low.y, uv_low.x, uv_low.y),
-    ]
-}
-
 fn in_triangle(point: Vec2, [a, b, c]: [Vec2; 3]) -> bool {
     let side = |a: Vec2, b: Vec2, c: Vec2| (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     let sides = [side(a, b, point), side(b, c, point), side(c, a, point)];
     !sides.iter().any(|value| *value < 0.0) || !sides.iter().any(|value| *value > 0.0)
-}
-
-fn sliced(cutout: &Cutout, [low, high]: [Vec2; 2], has_middle: bool) -> Vec<[Corner; 4]> {
-    let room = high - low;
-    let border = cutout.border.map(|border| border * cutout.units_per_pixel);
-    let squeezed = (room / (border[0] + border[1]).max(Vec2::splat(f32::MIN_POSITIVE))).min(Vec2::ONE);
-    let across = [low, low + border[0] * squeezed, high - border[1] * squeezed, high];
-    let uv = [cutout.uv[0], cutout.uv[0] + cutout.border_uv[0], cutout.uv[1] - cutout.border_uv[1], cutout.uv[1]];
-    let mut quads = Vec::new();
-    for (column, row) in (0..3).flat_map(|column| (0..3).map(move |row| (column, row))) {
-        let part = |of: &[Vec2; 4]| [Vec2::new(of[column].x, of[row].y), Vec2::new(of[column + 1].x, of[row + 1].y)];
-        let [from, to] = part(&across);
-        if to.cmpgt(from).all() && (has_middle || (column, row) != (1, 1)) {
-            quads.push(quad([from, to], part(&uv)));
-        }
-    }
-    quads
-}
-
-fn fitted(cutout: &Cutout, [low, high]: [Vec2; 2], pivot: Vec2) -> [Vec2; 2] {
-    let room = high - low;
-    let size = cutout.size * (room / cutout.size).min_element();
-    let from = low + (room - size) * pivot;
-    [from, from + size]
 }
 
 impl Board {
@@ -191,7 +127,8 @@ impl Board {
             cutouts,
             typed: None,
             changes: 0,
-            unfinished: None,
+            frame: Frame::of(0.0),
+            is_unfinished: false,
             kept: RefCell::default(),
             reactions: Reactions::default(),
         };
@@ -216,7 +153,7 @@ impl Board {
             let stored = Vec3::from(element.position).truncate();
             places.push((anchored.distance(stored) < LAST_DIGITS).then_some([anchored, stored]));
             let pivot = Vec2::from(element.frame.unwrap_or_default().pivot);
-            rects.push([-pivot * size, (Vec2::ONE - pivot) * size]);
+            rects.push([-pivot * size, -pivot * size + size]);
         }
         places
     }
@@ -268,13 +205,10 @@ impl Board {
         }
     }
 
+    /// The first part of a coroutine runs at once, with the time of the frame that is on. So this comes after `step`.
     pub fn play(&mut self, element: usize) {
-        self.play_during(element, Frame::of(0.0));
-    }
-
-    pub fn play_during(&mut self, element: usize, frame: Frame) {
         let is_seen = self.is_seen(element);
-        self.states[element].play(&self.screen.elements[element], is_seen, frame);
+        self.states[element].play(&self.screen.elements[element], is_seen, self.frame);
     }
 
     pub fn button(&self, element: usize) -> Option<&Button> {
@@ -486,10 +420,12 @@ impl Board {
     }
 
     pub fn end_of_frame(&mut self) {
-        let Some(frame) = self.unfinished.take() else { return };
+        if !std::mem::take(&mut self.is_unfinished) {
+            return;
+        }
         let seen = self.are_seen();
         for (state, _) in self.states.iter_mut().zip(seen).filter(|(_, is_seen)| *is_seen) {
-            state.end_of_frame(frame);
+            state.end_of_frame(self.frame);
         }
     }
 
@@ -501,7 +437,7 @@ impl Board {
         for (state, _) in self.states.iter_mut().zip(seen).filter(|(_, is_seen)| *is_seen) {
             state.step(frame);
         }
-        self.unfinished = Some(frame);
+        (self.frame, self.is_unfinished) = (frame, true);
     }
 
     fn lay_out(&self, seen: &[bool]) -> Vec<Laid> {
@@ -540,7 +476,7 @@ impl Board {
             world = Affine3A::from_scale_rotation_translation(scale, turn, at);
         }
         let masks = above.map_or_else(Vec::new, |above| above.masks.clone());
-        let mut own = Laid { world, rect: [-pivot * size, (Vec2::ONE - pivot) * size], masks };
+        let mut own = Laid { world, rect: [-pivot * size, -pivot * size + size], masks };
         if element.is_mask {
             own.masks.push(own.corners());
         }
@@ -557,19 +493,8 @@ impl Board {
     }
 
     fn image(&self, picture: &Picture, rect: [Vec2; 2], pivot: Vec2) -> (Option<usize>, Ink, Vec<[Corner; 4]>) {
-        let Some(cutout) = picture.sprite.map(|sprite| &self.cutouts[&sprite]) else {
-            return (None, Ink::Image, vec![quad(rect, [Vec2::ZERO, Vec2::ONE])]);
-        };
-        let quads = match picture.filling {
-            Filling::Sliced { has_middle } if cutout.border != [Vec2::ZERO; 2] => sliced(cutout, rect, has_middle),
-            Filling::Partly { method, origin, share, clockwise } => {
-                let rect = if picture.keeps_its_shape { fitted(cutout, rect, pivot) } else { rect };
-                Fill { method, origin: origin as usize, amount: share, clockwise }.quads(rect, cutout.uv)
-            }
-            _ if picture.keeps_its_shape => vec![quad(fitted(cutout, rect, pivot), cutout.uv)],
-            _ => vec![quad(rect, cutout.uv)],
-        };
-        (cutout.image, Ink::Image, quads)
+        let cutout = picture.sprite.map(|sprite| &self.cutouts[&sprite]);
+        (cutout.and_then(|own| own.image), Ink::Image, populate_mesh(picture, cutout, rect, pivot))
     }
 
     fn looks_as_in(&self, kept: &Kept) -> bool {
@@ -725,15 +650,14 @@ mod tests {
 
     fn corners(board: &Board) -> Option<[Vec3; 2]> {
         let sheet = board.all_sheets().pop()?;
-        Some([3, 1].map(|corner| sheet.place.transform_point3(sheet.quads[0][corner].0)))
+        Some([0, 2].map(|corner| sheet.place.transform_point3(sheet.quads[0][corner].0)))
     }
 
-    #[test]
-    fn a_picture_fills_its_frame_grows_and_hides_itself() {
-        let animation = CodeAnimation {
+    fn grows(play_on_awake: bool) -> CodeAnimation {
+        CodeAnimation {
             animates: AnimationType::Scale,
             looping: false,
-            play_on_awake: true,
+            play_on_awake,
             disables_object: true,
             in_real_time: true,
             axes: [true, true, false],
@@ -745,8 +669,12 @@ mod tests {
             loops: 0,
             on_end: Vec::new(),
             synced: false,
-        };
-        let child = Element { code_animation: Some(animation), ..element(Some(0), [10.0, 0.0], [-20.0, 0.0]) };
+        }
+    }
+
+    #[test]
+    fn a_picture_fills_its_frame_grows_and_hides_itself() {
+        let child = Element { code_animation: Some(grows(true)), ..element(Some(0), [10.0, 0.0], [-20.0, 0.0]) };
         let mut board = board(vec![element(None, [0.0; 2], [100.0, 50.0]), child]);
         board.step(HALF);
         board.end_of_frame();
@@ -759,6 +687,17 @@ mod tests {
         board.step(HALF);
         board.end_of_frame();
         assert_eq!(corners(&board), None);
+    }
+
+    #[test]
+    fn a_played_animation_begins_with_the_frame_that_is_on() {
+        let child = Element { code_animation: Some(grows(false)), ..element(Some(0), [10.0, 0.0], [-20.0, 0.0]) };
+        let mut board = board(vec![element(None, [0.0; 2], [100.0, 50.0]), child]);
+        board.step(HALF);
+        board.play(1);
+        assert_eq!(board.scale_of(1).x, 0.5);
+        board.end_of_frame();
+        assert_eq!(board.scale_of(1).x, 1.0);
     }
 
     fn slides(starts_in_first: bool) -> StateAnimation {
