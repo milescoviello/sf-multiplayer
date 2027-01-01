@@ -81,6 +81,12 @@ impl Scene {
         self.touched = told.collect();
     }
 
+    pub(crate) fn lasting_from_the_next_step(&mut self, (one, other): Key) {
+        if [one, other].iter().any(|own| self.shapes[*own].hears_lasting_touches) {
+            self.lasting.add_for_the_next_step((one, other));
+        }
+    }
+
     fn by_two_owners<'a>(&self, keys: impl Iterator<Item = &'a Key>) -> Vec<Key> {
         let owner = |shape: usize| self.shapes[shape].body.map_or(2 * shape + 1, |body| 2 * body);
         let with_owners = |(turn, key): (usize, &Key)| {

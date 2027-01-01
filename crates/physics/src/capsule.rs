@@ -25,9 +25,17 @@ pub struct Capsule {
     pub half_height: f32,
 }
 
-struct Segment {
+pub(crate) struct Segment {
     ends: [Vec3; 2],
     radius: f32,
+    is_round: bool,
+}
+
+impl Segment {
+    /// What counts as round keeps its radius out of the depth, and the engine wants it in there when something flies.
+    pub(crate) fn in_flight(Capsule { radius, half_height }: Capsule) -> Self {
+        Self { ends: [half_height, -half_height].map(|end| vec3(end, 0.0, 0.0)), radius, is_round: false }
+    }
 }
 
 impl Convex for Segment {
@@ -49,7 +57,7 @@ impl Convex for Segment {
     }
 
     fn is_round(&self) -> bool {
-        true
+        self.is_round
     }
 }
 
@@ -109,7 +117,7 @@ fn capsule_and(
     }
     manifold.remember(relative);
     let tip = to_b.rotate(vec3(capsule.half_height, 0.0, 0.0));
-    let segment = Segment { ends: [to_b.position + tip, to_b.position - tip], radius: capsule.radius };
+    let segment = Segment { ends: [to_b.position + tip, to_b.position - tip], radius: capsule.radius, is_round: true };
     let toward = to_b.position - other.middle;
     let nearest = match gjk::nearest(&segment, other.shape, toward, reach, &mut manifold.warm, true) {
         Outcome::Apart => return vec![],
@@ -312,7 +320,7 @@ pub fn sphere_and_hull(
     }
     manifold.remember(relative);
     let center = relative.position;
-    let segment = Segment { ends: [center; 2], radius };
+    let segment = Segment { ends: [center; 2], radius, is_round: true };
     let shape = solid.whole();
     let nearest = match gjk::nearest(&segment, &shape, center, reach, &mut manifold.warm, true) {
         Outcome::Apart => return None,

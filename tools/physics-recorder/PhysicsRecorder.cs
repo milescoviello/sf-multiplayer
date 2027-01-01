@@ -275,6 +275,7 @@ namespace PhysicsRecorder
             else if (kind == "remove") _bodies[words.Text()].SetActive(false);
             else if (kind == "show") _bodies[words.Text()].SetActive(true);
             else if (kind == "kinematic") _bodies[words.Text()].GetComponent<Rigidbody>().isKinematic = words.Text() == "on";
+            else if (kind == "continuous") _bodies[words.Text()].GetComponent<Rigidbody>().collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             else if (kind == "part") UnityEngine.Object.DestroyImmediate(_bodies[words.Text()].GetComponent<ConfigurableJoint>());
             else if (kind == "material") AddMaterial(words);
             else if (kind == "body") AddBody(words);

@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: the falling stone hits what it flies at
+
+- The big stone that falls through the factory (map 19) no longer flies through fighters and weapons when it is fast. It stops
+  at the first thing in its way and pushes it on, as in the game, so a fight there goes on as it does in the game.
+
 ## 2026-12-31: flames, snow and lightning like in the game
 
 - In the client without Unity every gun has its muzzle flame. It was a dot, because the flame was turned to the camera
