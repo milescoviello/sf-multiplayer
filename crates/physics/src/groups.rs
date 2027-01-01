@@ -30,6 +30,15 @@ impl Ids {
         self.freed.push(id);
     }
 
+    /// The engine does not keep the highest number it has given out as a free one, it counts back by one.
+    pub fn give_back_or_count_back(&mut self, id: usize) {
+        if id + 1 == self.next {
+            self.next = id;
+        } else {
+            self.give_back(id);
+        }
+    }
+
     pub fn use_up_freed(&mut self, count: usize) {
         self.freed.truncate(self.freed.len().saturating_sub(count));
     }

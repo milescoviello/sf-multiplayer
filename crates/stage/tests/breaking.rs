@@ -216,3 +216,21 @@ fn a_body_that_shrinks_weighs_its_own_collider_again() {
     };
     assert_eq!(turns_by(1.0, Some(0.5)), turns_by(0.5, None));
 }
+
+#[test]
+fn a_body_whose_collider_comes_first_is_placed_after_it_is_weighed() {
+    let lopsided = || {
+        let Part::Collider(own) = block() else { panic!("a collider") };
+        Part::Collider(Collider { shape: Shape::Box { center: [0.3, 0.1, 0.7], size: [1.0, 2.0, 3.0] }, ..own })
+    };
+    let block =
+        Node { rotation: [0.6, 0.0, 0.0, 0.8], ..node("Block", None, [0.1, 7.3, 4.9], vec![lopsided(), body(false)]) };
+    let (mut stage, mut level) = level(vec![block]);
+    level.go_with_the_level();
+    level.shrink_what_goes_with_the_level();
+    level.go_on_shrinking(&mut stage, 0.3);
+    let own = level.added.bodies[0].expect("a body");
+    let center = stage.scene.bodies[own].center_to_world;
+    stage.scene.place(own, &level.object_of(0).place());
+    assert_eq!(stage.scene.bodies[own].center_to_world, center);
+}

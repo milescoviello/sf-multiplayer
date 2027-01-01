@@ -682,6 +682,13 @@ impl Scene {
             met.splice(0..0, still.map(|own| (None, own.key)).collect::<Vec<_>>());
             gone.extend(not_there.into_iter().flat_map(|own| own.bodies).flatten());
         }
+        if !is_first_this_step {
+            self.met_in_flight.extend(met.drain(..).map(|(_, key)| MetInFlight {
+                key,
+                born: self.pairs[&key].born,
+                bodies: [key.0, key.1].map(|shape| self.shapes[shape].body),
+            }));
+        }
         self.regroup(&met, &gone, is_first_this_step);
     }
 

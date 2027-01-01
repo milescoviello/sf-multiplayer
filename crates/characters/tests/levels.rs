@@ -1,9 +1,9 @@
 use sf_characters::puppet::puppet;
-use sf_characters::{Brawl, MAP, Moment, Source, Thing};
+use sf_characters::{Brawl, MAP, Moment, News, Source, Thing};
 use sf_maps::{Body, Collider, Destructible, Explosion, Makes, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::Touched;
 use sf_physics::math::{Quat, Transform, vec3};
-use sf_stage::Stage;
+use sf_stage::{Happening, Stage};
 
 const MOMENT: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
 
@@ -136,4 +136,32 @@ fn what_goes_with_the_map_wakes_and_shrinks_from_the_newest_on() {
     let told = stage.scene.touches().iter().flat_map(touch).flatten();
     let told: Vec<_> = told.filter(|body| [older, newer].contains(body)).collect();
     assert_eq!(told, [older, newer], "who wakes first takes the number that was given back last");
+}
+
+#[test]
+fn a_spawner_and_what_it_makes_draw_before_the_next_spawner_and_what_starts_draws_last() {
+    let (mut stage, mut brawl) = (Stage::new(&PhysicsSettings::default()), Brawl::new(puppet()));
+    let parts = vec![Part::PlayRandomClip { clips: 1000, enabled: true }, Part::RandomValue { min: 0.0, max: 1.0 }];
+    let thing = Tree { name: "Thing".into(), nodes: vec![node(None, [0.0; 2], [1.0; 3], parts)] };
+    brawl.anatomy = brawl.anatomy.clone().with_makes(Makes { spawnables: vec![thing], ..Makes::default() });
+    let (spawnable, start_delay, rate, random, limit, sync_position) = (0, 0.0, 0.0, 0.0, 1, false);
+    let spawner = || vec![Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position }];
+    let nodes = vec![
+        node(None, [0.0; 2], [1.0; 3], vec![]),
+        node(Some(0), [5.0, 0.0], [1.0; 3], spawner()),
+        node(Some(0), [9.0, 0.0], [1.0; 3], spawner()),
+    ];
+    brawl.enter(&mut stage, &Tree { name: "Map".into(), nodes });
+    let mut random = stage.random.clone();
+    brawl.every_frame(&mut stage, MOMENT);
+
+    let values = [(); 2].map(|()| [random.between(0.0, 0.0), random.between(0.0, 1.0)][1]);
+    let clips = [(); 2].map(|()| random.range(0, 1000) as usize);
+    let made = brawl.levels.iter().filter(|(id, _)| **id != MAP);
+    let drawn: Vec<f32> = made.flat_map(|(_, level)| level.drawn_when_awake.values().copied()).collect();
+    let played = brawl.news.iter().filter_map(|news| match news {
+        News::Happened { what: Happening::PlayedOneShot { clip, .. }, .. } => Some(*clip),
+        _ => None,
+    });
+    assert_eq!((drawn, played.collect::<Vec<_>>()), (values.to_vec(), clips.to_vec()));
 }

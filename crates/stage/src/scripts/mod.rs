@@ -205,6 +205,7 @@ pub trait Script: Copied + Send {
 
 pub fn execution_order(part: &Part) -> i32 {
     match part {
+        Part::RandomValue { .. } => -300,
         Part::RayCast { .. } => 100,
         Part::SetPositionByRayCast { .. } => 200,
         Part::SetScaleByRayCast => 300,

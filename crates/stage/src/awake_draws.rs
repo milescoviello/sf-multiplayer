@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use sf_maps::{Node, Part, Tree, UnityRandom};
 
 use crate::level::Level;
+use crate::scripts::execution_order;
 use crate::{Stage, is_active, is_under};
 
 const DRAWS_OF_A_SNAKE: usize = 3;
@@ -20,21 +21,23 @@ struct Draw<T> {
 }
 
 /// The engine wakes every script of a map before it starts the first one, so their draws come in the order of the file.
-/// What is copied wakes from the last object to the first, and the scripts of one object from the first to the last.
+/// What is copied wakes from the last object to the first, and the scripts of one object from the first to the last. A
+/// script with an execution order of its own wakes in that order, before or after all others.
 fn in_the_order_of_waking<T>(
     nodes: &[Node],
     wakes: impl Fn(usize) -> bool,
     is_a_scene: bool,
     draws: impl Fn(&Part) -> Option<T>,
 ) -> Vec<Draw<T>> {
-    let mut parts: Vec<(i64, Draw<T>)> = Vec::new();
+    let mut parts: Vec<((i32, i64), Draw<T>)> = Vec::new();
     for (node, own) in nodes.iter().enumerate().filter(|(node, _)| wakes(*node)) {
         let mut first_of_the_object = None;
         for (place, part) in own.parts.iter().enumerate() {
             let Some(own_draw) = draws(part) else { continue };
             let file_order = own.file_orders.get(place).copied().unwrap_or_default();
             let first = *first_of_the_object.get_or_insert(file_order);
-            parts.push((if is_a_scene { file_order } else { -first }, Draw { node, place, drawn: own_draw }));
+            let turn = (execution_order(part), if is_a_scene { file_order } else { -first });
+            parts.push((turn, Draw { node, place, drawn: own_draw }));
         }
     }
     parts.sort_by_key(|(turn, _)| *turn);
@@ -147,5 +150,19 @@ mod tests {
         };
         assert_eq!(order(true), [(0, 1), (1, 0), (0, 0)]);
         assert_eq!(order(false), [(0, 0), (0, 1), (1, 0)]);
+    }
+
+    #[test]
+    fn a_random_value_wakes_before_all_others() {
+        let parts = vec![Part::RandomPitch { min: 0.0, max: 1.0 }, Part::RandomValue { min: 0.0, max: 1.0 }];
+        let file_orders = vec![10, 20];
+        let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+        let (name, parent, active, layer, position) = ("Barrel".into(), None, true, 0, [0.0; 3]);
+        let barrel = Node { name, parent, active, layer, position, rotation, scale, parts, file_orders };
+        for is_a_scene in [true, false] {
+            let draws =
+                in_the_order_of_waking(std::slice::from_ref(&barrel), |_| true, is_a_scene, draws_when_it_awakes);
+            assert_eq!(draws.into_iter().map(|draw| draw.place).collect::<Vec<_>>(), [1, 0]);
+        }
     }
 }

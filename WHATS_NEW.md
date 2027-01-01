@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: barrels, piles and explosions as in the game
+
+- Barrels that are thrown into a map wobble as fast as in the game. They had the speed of another barrel.
+- A pile of crates that is woken moves the way it does in the game, and things that land on a hanging platform push it in the
+  game's order.
+- A barrel explodes after everything else of that frame has moved, so weapons that float above it fly as far as in the game.
+
 ## 2027-01-01: shields, bars and the name of a boss's phase
 
 - In the client without Unity, shields, bars and the pictures in the menus are cut exactly where the game cuts them, and the

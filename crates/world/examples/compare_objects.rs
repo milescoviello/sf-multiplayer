@@ -418,7 +418,7 @@ fn draws_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Draws {
                     Part::RandomValue { min, max } => {
                         let sizes = first_sizes(recorded, object);
                         let stretch = draw_of_a_stretch(&row, [*min, *max], &nodes[node], &sizes);
-                        shares.entry(node).or_default().insert(0, stretch.unwrap_or(LONGEST));
+                        shares.entry(node).or_default().push(stretch.unwrap_or(LONGEST));
                     }
                     _ => {}
                 }

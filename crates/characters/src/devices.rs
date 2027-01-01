@@ -16,7 +16,7 @@ use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::glue::Glue;
 use crate::health_handler::{Damage, HealthHandler};
 use crate::kill_all_out_of_range;
-use crate::levels::News;
+use crate::levels::{News, Thing};
 use crate::shots::awake;
 use crate::snake::Mind;
 use crate::sticky_object::StickyObject;
@@ -175,10 +175,9 @@ impl Brawl {
         }
         self.tell_who_is_who(&mut level);
         awake(stage, awakes, |stage| level.awake(stage));
-        level.start(stage, Frame::of(self.frame_seconds.unwrap_or(stage.scene.settings.step_seconds)));
         let snake = parts(tree).find_map(|(_, part)| match part {
             Part::Snake(snake) => {
-                let mut random = level.snake_draws_from.take().unwrap_or_else(|| stage.random.clone());
+                let mut random = level.snake_draws_from.clone().unwrap_or_else(|| stage.random.clone());
                 Some(Mind::new(snake, tree, &level.added.bodies.clone(), (level.luck(), &mut random)))
             }
             _ => None,
@@ -199,11 +198,7 @@ impl Brawl {
             level,
         };
         self.devices.insert(id, device);
-        if self.is_in_a_step {
-            self.yet_to_begin.push(id);
-        } else {
-            self.begin(stage, id);
-        }
+        self.let_it_begin(stage, Thing::Device(id));
         Some(id)
     }
 
@@ -241,7 +236,13 @@ impl Brawl {
     }
 
     pub(crate) fn push_the_devices(&mut self, stage: &mut Stage) {
-        for id in self.devices.keys().copied().filter(|id| !self.yet_to_begin.contains(id)).collect::<Vec<_>>() {
+        for id in self
+            .devices
+            .keys()
+            .copied()
+            .filter(|id| !self.yet_to_begin.contains(&Thing::Device(*id)))
+            .collect::<Vec<_>>()
+        {
             let Some(mut device) = self.devices.remove(&id) else { continue };
             self.tell_who_is_who(&mut device.level);
             device.level.before_the_step(stage);
@@ -334,8 +335,38 @@ impl Brawl {
         self.note_what_the_devices_have();
     }
 
-    pub(crate) fn begin(&mut self, stage: &mut Stage, id: u64) {
-        let Some(nodes) = self.devices.get(&id).map(|device| device.level.tree.nodes.len()) else { return };
+    pub(crate) fn let_it_begin(&mut self, stage: &mut Stage, made: Thing) {
+        if self.is_in_a_step || self.is_updating {
+            self.yet_to_begin.push(made);
+        } else {
+            self.begin(stage, made);
+        }
+    }
+
+    /// Unity queues the start of what is new with the coroutines, so it comes after the `Update` of everything.
+    pub(crate) fn begin_what_was_made(&mut self, stage: &mut Stage) {
+        for made in std::mem::take(&mut self.yet_to_begin) {
+            self.begin(stage, made);
+        }
+    }
+
+    fn begin(&mut self, stage: &mut Stage, made: Thing) {
+        match made {
+            Thing::Device(id) => self.begin_a_device(stage, id),
+            Thing::Level(id) => {
+                let frame = Frame::of(self.frame_seconds.unwrap_or_default());
+                self.levels.get_mut(&id).into_iter().for_each(|level| level.begin(stage, frame));
+                self.hear_the_levels(stage);
+            }
+            Thing::Loose(_) => {}
+        }
+    }
+
+    fn begin_a_device(&mut self, stage: &mut Stage, id: u64) {
+        let frame = Frame::of(self.frame_seconds.unwrap_or(stage.scene.settings.step_seconds));
+        let Some(device) = self.devices.get_mut(&id) else { return };
+        device.level.start(stage, frame);
+        let nodes = device.level.tree.nodes.len();
         for node in 0..nodes {
             let Some(level) = self.devices.get(&id).map(|device| &device.level) else { return };
             let own = level.object_of(node);

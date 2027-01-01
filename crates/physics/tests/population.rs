@@ -337,8 +337,20 @@ fn a_pair_starts_with_the_older_body_whichever_shape_came_first() {
 }
 
 #[test]
+fn the_highest_number_is_counted_back_and_not_kept_as_a_free_one() {
+    let mut scene = Scene::new(Settings::default());
+    let [highest, _stays, lowest] = [(); 3].map(|()| scene.take_a_number());
+    scene.give_numbers_back([lowest, highest]);
+    run(&mut scene, 1);
+    assert_eq!([(); 2].map(|()| scene.take_a_number()), [lowest, lowest - 1]);
+}
+
+#[test]
 fn a_pair_starts_with_the_body_whose_number_is_higher_also_when_both_come_back() {
     let mut scene = Scene::new(Settings::default());
+    let [one, other, _stays_in_use] = [(); 3].map(|()| scene.take_a_number());
+    scene.give_numbers_back([one, other]);
+    run(&mut scene, 1);
     let starts_with_the_lower_crate = |scene: &mut Scene| {
         let [lower, upper] = [0.0, 0.99].map(|y| crate_at(scene, 0.0, y));
         run(scene, 1);
@@ -898,4 +910,24 @@ fn a_held_body_stays_on_its_locked_axes_when_it_is_led() {
     scene.lead_to(own, &at(0.25, 0.75));
     scene.step();
     assert_eq!(scene.bodies[own].pose().position, vec3(0.0, 0.75, 0.0));
+}
+
+#[test]
+fn a_touch_that_is_only_found_while_its_bodies_wake_pushes_from_the_next_step_on() {
+    let mut scene = floor();
+    let [hit, beside] = [0.0, 3.0].map(|x| crate_at(&mut scene, x, 0.5));
+    let turned = Quat { x: 0.0, y: 0.382_683_43, z: 0.0, w: 0.923_879_5 };
+    scene.place(beside, &Transform { position: vec3(1.0, 0.5, 1.0), rotation: turned });
+    while !scene.bodies[beside].sleep.asleep {
+        run(&mut scene, 1);
+    }
+    run(&mut scene, 1);
+    let shape = scene.shapes_of(hit)[0];
+    scene.resize_shape(shape, Form::Box { half: HALF * 1.32 });
+    crate_at(&mut scene, 0.0, 1.65);
+    let pushed = [(); 2].map(|()| {
+        run(&mut scene, 1);
+        scene.bodies[beside].velocity.x > 0.0
+    });
+    assert_eq!(pushed, [false, true]);
 }

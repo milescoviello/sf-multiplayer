@@ -68,7 +68,7 @@ impl Scene {
 
     pub fn put_the_numbers_off(&mut self, shapes: impl DoubleEndedIterator<Item = ShapeId>) {
         for number in shapes.rev().filter_map(|shape| self.fixed_numbers.remove(&shape)) {
-            self.numbers.give_back(number);
+            self.numbers.give_back_or_count_back(number);
         }
     }
 
@@ -372,7 +372,7 @@ impl Scene {
 
     pub(crate) fn free_what_left(&mut self) {
         for number in std::mem::take(&mut self.leaving_numbers) {
-            self.numbers.give_back(number);
+            self.numbers.give_back_or_count_back(number);
         }
         for body in std::mem::take(&mut self.leaving_bodies) {
             self.body_ids.give_back(body);

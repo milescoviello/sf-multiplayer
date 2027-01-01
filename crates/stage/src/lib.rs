@@ -431,6 +431,11 @@ impl Stage {
     ) {
         for (node, body) in added.bodies.iter().enumerate().filter_map(|(node, body)| Some((node, (*body)?))) {
             if is_under(&tree.nodes, node, top) {
+                if change == Change::Size && is_weighed_before_it_is_placed(&tree.nodes[node]) {
+                    let is_its_own = |collider: &Attached| collider.node == node;
+                    Builder::of(self, tree, root, Making::SwitchedOn, added.clone())
+                        .change_colliders(is_its_own, change);
+                }
                 let own = object(&tree.nodes, root, node);
                 let place = written(self.scene.bodies[body].pose(), node != top, own.place());
                 self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
@@ -447,7 +452,12 @@ impl Stage {
                 }
             }
         }
-        Builder::of(self, tree, root, Making::SwitchedOn, added.clone()).move_colliders(top, change);
+        let is_left = |collider: &Attached| {
+            let node = &tree.nodes[collider.node];
+            is_under(&tree.nodes, collider.node, top)
+                && !(change == Change::Size && is_weighed_before_it_is_placed(node))
+        };
+        Builder::of(self, tree, root, Making::SwitchedOn, added.clone()).change_colliders(is_left, change);
     }
 
     pub fn move_colliders(&mut self, tree: &Tree, root: Transform, added: &Added, under: usize) {
@@ -812,8 +822,12 @@ impl<'a> Builder<'a> {
     /// The engine is done with one collider before it turns to the next: the body weighs one that has grown beside others
     /// that have not.
     fn move_colliders(&mut self, under: usize, change: Change) {
-        let is_moved = |collider: &Attached| is_under(self.nodes, collider.node, under);
-        let mut moved: Vec<Attached> = self.added.colliders.iter().copied().filter(is_moved).collect();
+        let nodes = self.nodes;
+        self.change_colliders(|collider| is_under(nodes, collider.node, under), change);
+    }
+
+    fn change_colliders(&mut self, is_changed: impl Fn(&Attached) -> bool, change: Change) {
+        let mut moved: Vec<Attached> = self.added.colliders.iter().copied().filter(is_changed).collect();
         moved.sort_by_key(|collider| collider.node);
         for Attached { node, solid, .. } in moved {
             if let Some((shape, center, outline)) = solid {
@@ -886,6 +900,15 @@ fn hears_lasting_touches(part: &Part) -> bool {
 
 fn is_active(nodes: &[Node], node: usize) -> bool {
     nodes[node].active && nodes[node].parent.is_none_or(|parent| is_active(nodes, parent as usize))
+}
+
+/// Unity tells the parts of an object of a change in their order. Where a collider stands before the body, the body is
+/// weighed first and only then placed, which takes the rounding of the weighing away again.
+fn is_weighed_before_it_is_placed(node: &Node) -> bool {
+    let first = |is_one: fn(&Part) -> bool| node.parts.iter().position(is_one);
+    let [collider, body] =
+        [first(|part| matches!(part, Part::Collider(_))), first(|part| matches!(part, Part::Body(_)))];
+    collider.zip(body).is_some_and(|(collider, body)| collider < body)
 }
 
 fn is_under(nodes: &[Node], node: usize, top: usize) -> bool {

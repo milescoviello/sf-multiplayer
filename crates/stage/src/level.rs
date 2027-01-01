@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use sf_maps::{Call, CallAction, EffectId, Hazard, Node, Part, Tree, UnityRandom};
@@ -159,6 +159,7 @@ pub struct Level {
     orders: Vec<(i32, i64)>,
     turns: BTreeMap<Turn, usize>,
     shrinking: BTreeSet<usize>,
+    updates_left: VecDeque<usize>,
     wait_for_the_end_of_the_frame: Vec<usize>,
     pub(crate) is_loading_a_scene: bool,
     joined: usize,
@@ -196,14 +197,6 @@ impl std::fmt::Debug for Level {
 }
 
 impl Level {
-    pub fn new_at(stage: &mut Stage, tree: &Tree, place: &Transform, luck: Luck, frame: Frame) -> Self {
-        let mut level = Self::build(stage, &placed(tree, place), luck);
-        level.start(stage, frame);
-        level.update(stage, Frame::of(0.0));
-        level.frame = frame;
-        level
-    }
-
     pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
         let mut level = Self::load(stage, tree, luck);
         level.update(stage, Frame::of(0.0));
@@ -261,6 +254,7 @@ impl Level {
             orders: vec![],
             turns: BTreeMap::new(),
             shrinking: BTreeSet::new(),
+            updates_left: VecDeque::new(),
             wait_for_the_end_of_the_frame: vec![],
             is_loading_a_scene: false,
             joined: 0,
@@ -284,6 +278,12 @@ impl Level {
         for root in self.roots() {
             self.start_the_scripts(stage, root, frame.seconds);
         }
+    }
+
+    pub fn begin(&mut self, stage: &mut Stage, frame: Frame) {
+        self.start(stage, frame);
+        self.update(stage, Frame::of(0.0));
+        self.frame = frame;
     }
 
     pub(crate) fn roots(&self) -> Vec<usize> {
@@ -565,15 +565,37 @@ impl Level {
         self.scripts.iter_mut().filter_map(|(_, script)| script.as_mut()).for_each(|own| own.begin_a_frame(seconds));
     }
 
+    /// All scripts share the engine's clock. What the script of another level starts before this one has its turn counts
+    /// with the time of the frame already.
+    pub fn move_the_clock_on(&mut self, seconds: f32) {
+        self.seconds_now = seconds;
+    }
+
     pub fn start_the_frame(&mut self, stage: &mut Stage, frame: Frame) {
+        self.begin_the_updates(stage, frame);
+        while self.go_on_with_the_updates(stage) {}
+    }
+
+    pub fn begin_the_updates(&mut self, stage: &mut Stage, frame: Frame) {
         let seconds = frame.seconds;
         (self.frame, self.seconds_now) = (frame, seconds);
         self.begin_a_frame(seconds);
         self.has_begun_the_frame = false;
         self.copies.values_mut().for_each(|copy| copy.start_the_frame(stage, frame));
-        for index in self.in_turn(|script| !self.shrinking.contains(script)) {
-            self.run_one(stage, index, seconds, &|script, moment| script.update(moment));
+        self.updates_left = self.in_turn(|script| !self.shrinking.contains(script)).into();
+    }
+
+    /// What a script makes awakes and draws its random numbers before the next script runs, so this stops after each one
+    /// that makes something and tells whether there may be more.
+    pub fn go_on_with_the_updates(&mut self, stage: &mut Stage) -> bool {
+        let is_made = |what: &Happening| matches!(what, Happening::Spawn { .. } | Happening::Make { .. });
+        while let Some(index) = self.updates_left.pop_front() {
+            self.run_one(stage, index, self.frame.seconds, &|script, moment| script.update(moment));
+            if self.happened.iter().any(is_made) {
+                return true;
+            }
         }
+        false
     }
 
     pub fn go_on_shrinking(&mut self, stage: &mut Stage, seconds: f32) {
