@@ -223,7 +223,7 @@ impl Arena {
         self.seconds_in_this_fight += seconds;
         self.seconds_until_the_next_decision -= seconds;
         let players = &self.game.controller_handler.players;
-        let hands = (0..self.players).map(|seat| Hands::of(&self.game, seat));
+        let hands = (0..self.players).map(|seat| Hands::of(&self.game, seat, seconds));
         let inputs = self.waiting.iter_mut().zip(choices.iter().zip(aims).zip(hands)).zip(players);
         let inputs = inputs.map(|((waiting, ((choice, aims), hands)), player)| {
             waiting.push_back(choice.input(aims, is_first_frame, hands));

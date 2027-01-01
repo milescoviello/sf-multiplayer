@@ -107,6 +107,12 @@ Read in the game's code and measured. Lengths are in units of the game.
   it is back after 0.8 s in half of all cases.
 - Whoever holds a gun can neither block nor punch. Up close it is thrown: that hits hard and knocks down.
 - **Every weapon has a health of 1:** the first punch or bullet that hits it knocks it out of the hand.
+- **A thrown weapon does 55 damage, no block stops it, and at high frame rates it is mostly harmless.** The throw gets its speed in
+  the next of 50 physics steps a second, and the first frame that finds it slower than 10 takes its damage away. Against somebody
+  who stands still 4 to 6 away, 45 % of throws hurt at 30 to 60 frames a second, 27 at 144 and 8 at 240 to 400. Let go in the frame
+  before a step (`a_step_comes_after_the_next_frame` in `actions.rs`) 40 % hurt at 400 too. It also flies along the aim of the frame
+  before, at 35. Fights that begin with a gun: 84 instead of 76 % won. All fights at 360: the instinct 81.2 instead of 79.1 %, a
+  trained bot 87.0 instead of 84.5 %. Whoever sees one come gets out of its way: 40.4 instead of 36.3 % with bare hands against a gun.
 - Shots to the head count double, to the neck one and a half times. Bullets leave along the barrel, which follows the aim late.
 - **A bullet begins at the tip of the barrel and never hits a wall from inside.** With the tip in a wall it flies through. Ice
   breaks. `View::lines_of_fire` knows both.
@@ -143,8 +149,7 @@ Read in the game's code and measured. Lengths are in units of the game.
 | Bare hands, the enemy has a gun | One block after the other in its sight, punch within 3 | 58 %, running at it 41 % |
 | A gun, the enemy within 8 | Throw it | 51.5 %, keeping it 39.5 % |
 
-Most guns, not all: kept in the hand the M16 wins 90 instead of 78 %, and AK, beam and pumpkin gun 77 to 81 instead of 74 to 77 when they
-are thrown only from within 4 (`is_thrown_within` in `weapons.rs`, 400 fights each).
+The M16 is the one that does more in the hand: 92 instead of 85 %. Since throws hurt at every frame rate no other gun does.
 
 With a gun and the enemy far away, keep away and fire each time the barrel points at it, and only then: 55 % of the shots hit
 instead of 26 %. With no weapon there yet, wait high up where the next one falls.
@@ -161,8 +166,14 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | Futures at the 240 frames a second of the game instead of 120, for 8 % more time | 77 : 42 |
 | In a game at 400, futures at 400 instead of 240, for 12 % more time | 67 : 47 |
 | Four ideas of its own for 8 decisions instead of eight for 12, in half the time | 80 : 66 |
+| Runs while it cannot punch or block, and no punch into one that came first | 136 : 60 |
 | The highest jump, punches and a block straight up with it | 145 : 93 |
+| Punches and shots as soon as they can begin | 130 : 109 |
+| Getting out of the way of dangers | 126 : 108 |
 | Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
+
+A better rule of the instinct is also a better plan and a better picture of the others. How much that is worth to the bot that thinks
+ahead shows only in a duel: coming for the helpless 116 : 120, running while helpless and waiting with the punch 136 : 60.
 
 ## Tried, and it brought nothing
 
@@ -172,6 +183,11 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Changing its mind in the middle of a decision: 44 to 54, and 50 to 50 or 44 to 55 when the other idea had to be clearly better. It
   broke off half of its blocks. Some credit for the plan it follows already: 363 to 323 in all, in
   fights with three sizes of it, and none of them clearly ahead.
+- Against a marksman who begins with a gun, 4,800 fights each of the instinct with bare hands: blocks only when a bullet or the barrel
+  comes at it 74.0 %, high jumps all the way 74.4, both 74.4, keeping away until a weapon falls 72.1, against 75.1 %.
+- Twelve decisions ahead instead of eight, with own futures that go on by the instinct: 66 to 90.
+- Throws at the neck or the head, where 55 counts one and a half times or double: 82.1 and 81.4 %, at the hip 84.1. From within 5, 10
+  or 13 instead of 8: 84, 83 and 82 %.
 - Own futures that go on by the instinct in every second try instead of by the network: 115 to 121.
 - More of the instinct in the first choices of a trained network (0.72 to 0.94 instead of 0.6): 83.9 to 84.5 %, like before.
 - A network of 512 x 512 instead of 256 x 256, widened so that it played the same at first: 50.0 to 49.5 % after 2.5 hours.
@@ -188,7 +204,8 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Fixed rules for the recoil, a shot downward over every pit and none that kicks into one: 73.7 to 74.2 % in 3,000 fights each.
 - Learning from thinking ahead once more, now with whole plans: after a quarter of an hour 46 to 53.5 % against the training
   without it, and falling.
-- Copying a person from 4,700 decisions: 15 % against the best bot.
+- Copying a person, now from 23,000 decisions instead of 4,700: 8 % against a trained bot, 21 % against the scripted one. The copy
+  learns when a person blocks, and nothing about where they go next that going on as before does not say as well.
 - Shooting at the weapon in the enemy's hand instead of the body: the same wins, as many weapons lost.
 - Aiming shots at the chest, the neck or the head instead of the hip: 70 to 71 % each.
 
@@ -209,8 +226,6 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Running at a gun between two of its shots: 76.6 to 76.9 %.
 - A barrel that has to point closer at the enemy before it fires (4 or 6 degrees instead of 9), or may point further off (13): 74.4 to
   74.9 % over 22 guns, against 75.2 %.
-- **Better rules do not make the bot that thinks ahead better at once.** With and without going all in it won 116 to 120: it sees such
-  a chance in its futures. They are worth it for the training, which begins from them, and as a picture of what others will do.
 - Punches around the angle a fresh block covers, or none until it is old: 72.8 to 73.8 %, against 74.0 %.
 
 ## Finding a new trick

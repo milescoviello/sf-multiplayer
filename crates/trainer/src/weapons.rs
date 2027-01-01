@@ -42,20 +42,12 @@ pub fn is_worth_a_swap(held: usize, lies: usize) -> bool {
     worth_of(lies) > worth_of(held) + CLEARLY
 }
 
-// Against somebody who charges in most guns are worth more thrown than what is left in them. These won more of 400 fights each when
-// they stayed in the hand: the M16 90 instead of 78 %, the others 77 to 81 instead of 74 to 77.
+// A gun that is thrown in time does 55 damage no block stops. Only an M16 does more in the hand, where it wins 92 instead of 85 % of
+// 600 fights. From within 5, 10 or 13 instead of 8 the others win 84, 83 and 82 instead of 84 %.
 pub fn is_thrown_within(weapon: usize) -> f32 {
     const USUALLY: f32 = 8.0;
-    const UP_CLOSE: f32 = 4.0;
-    const AK_47: usize = 1;
-    const BEAM: usize = 39;
-    const PUMPKIN_GUN: usize = 59;
     const M16: usize = 60;
-    match weapon {
-        M16 => 0.0,
-        AK_47 | BEAM | PUMPKIN_GUN => UP_CLOSE,
-        _ => USUALLY,
-    }
+    if weapon == M16 { 0.0 } else { USUALLY }
 }
 
 fn settings_of_the_held(game: &Game, seat: usize) -> Option<&Weapon> {

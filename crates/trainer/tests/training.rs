@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use sf_characters::Input;
 use sf_game::Device;
 use sf_game::invented::files;
-use sf_trainer::actions::{Choice, Trigger, Urge};
+use sf_trainer::actions::{Choice, THROWS_LIKE_A_BEGINNER, Trigger, Urge};
 use sf_trainer::aim::{
     BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, guard, living_enemies,
 };
@@ -274,6 +274,31 @@ fn somebody_who_goes_on_runs_and_blocks_as_before_and_shoots_but_neither_jumps_n
     assert_eq!(Choice::seen(&arena.game, 0, seconds).0[2..4], [1, 1]);
     assert_eq!(bare[..4], [1, 0, 0, 0]);
     assert_eq!(armed[..4], [2, 0, 0, 1]);
+}
+
+fn throws_that_can_hurt(frames_a_second: f32, throws: u8) -> usize {
+    let can_hurt = |decisions_before: &usize| {
+        let game = a_fight_with_a_gun_in_the_hand_of(0, 2).game;
+        let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), frames_a_second, 5);
+        for decision in 0..=*decisions_before {
+            let throws = Choice([0, 0, 0, 0, throws * u8::from(decision == *decisions_before), 0, 5, 0]);
+            arena.step(&[throws, Choice::default()], &[0, 1].map(|seat| aims(&arena.game, seat)));
+        }
+        assert!(fighter_in(&arena.game, 0).held.is_none(), "every throw is over within a decision");
+        arena.step(&[Choice::default(); 2], &no_aims(2));
+        arena.game.brawl.loose.values().any(|weapon| weapon.pick_up.is_flying())
+    };
+    (0..12).filter(can_hurt).count()
+}
+
+#[test]
+fn a_throw_can_hurt_at_every_frame_rate_when_it_waits_for_a_step_of_the_physics() {
+    for frames_a_second in [60.0, 144.0, 290.0, 400.0] {
+        let in_time = throws_that_can_hurt(frames_a_second, 1);
+        assert!(in_time >= 11, "{in_time} of 12 at {frames_a_second}, and an arm may be in the way of one");
+    }
+    let at_once = throws_that_can_hurt(337.0, THROWS_LIKE_A_BEGINNER);
+    assert!(at_once < 4, "{at_once} of 12 without waiting");
 }
 
 #[test]

@@ -23,11 +23,16 @@ pub fn direction_and_rest([across, up]: [f32; 2]) -> (usize, f32) {
 }
 
 const GUARDS: usize = BULLET + 1;
-pub const DIRECTIONS: usize = TARGETS + GUARDS;
+const THROWS: usize = TARGETS + GUARDS;
+pub const DIRECTIONS: usize = THROWS + BULLET;
 pub type Aims = [[f32; 2]; DIRECTIONS];
 
 pub fn guard(target: usize) -> usize {
     if target < GUARDS { TARGETS + target } else { target }
+}
+
+pub fn thrown_at(target: usize) -> usize {
+    if target < BULLET { THROWS + target } else { target }
 }
 
 pub fn guard_like_a_beginner(aims: &mut Aims) {
@@ -71,6 +76,15 @@ fn where_it_will_be(game: &Game, seat: usize, from: Vec3, enemy: usize) -> Vec3 
     at + velocity * seconds + vec3(0.0, fall, 0.0)
 }
 
+fn where_a_throw_meets(game: &Game, from: Vec3, enemy: usize) -> Vec3 {
+    const THROW_SPEED: f32 = 33.0;
+    const FALLS: f32 = 9.81;
+    let (at, velocity) = hip(game, enemy);
+    let seconds_to = |place: Vec3| (place - from).magnitude() / THROW_SPEED;
+    let seconds = seconds_to(at + velocity * seconds_to(at));
+    at + velocity * seconds + vec3(0.0, 0.5 * FALLS * seconds * seconds, 0.0)
+}
+
 fn nearest_bullet(game: &Game, seat: usize, from: Vec3) -> Option<(Vec3, Vec3)> {
     let own = game.controller_handler.players[seat].fighter;
     let volleys = game.brawl.volleys.iter().filter(|volley| volley.shooter != Some(own));
@@ -105,6 +119,8 @@ pub fn aims(game: &Game, seat: usize) -> Aims {
         aims[NEAREST_ENEMY] = toward(where_it_will_be(game, seat, from, *nearest));
         let other = enemies.get(1).unwrap_or(nearest);
         aims[OTHER_ENEMY] = toward(where_it_will_be(game, seat, from, *other));
+        aims[thrown_at(NEAREST_ENEMY)] = toward(where_a_throw_meets(game, from, *nearest));
+        aims[thrown_at(OTHER_ENEMY)] = toward(where_a_throw_meets(game, from, *other));
     }
     let bullet = nearest_bullet(game, seat, from);
     aims[BULLET] = bullet.map_or(aims[NEAREST_ENEMY], |(at, _)| toward(at));
