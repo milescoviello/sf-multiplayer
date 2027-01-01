@@ -47,9 +47,12 @@ pub fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<Runtime
         return Err(format!("{} objects in the recording, {} in the level", lines.len(), scene.drawables.len()).into());
     }
     for (line, drawable) in lines.iter().zip(&scene.drawables) {
-        let [name, _, mesh, texture, hash] = line[..] else {
+        let [name, _, mesh, texture, hash, ref place @ ..] = line[..] else {
             return Err("a line without its five parts".into());
         };
+        if let Some(place) = place.first() {
+            numbers.places_in_the_list.insert(drawable.node, place.parse()?);
+        }
         if name != scene.nodes[drawable.node].name {
             return Err(format!("{name} in the recording, {} in the level", scene.nodes[drawable.node].name).into());
         }
@@ -58,12 +61,14 @@ pub fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<Runtime
                 numbers.meshes.insert(*own, mesh.parse()?);
             }
             Look::Sprite(SpriteLook { sprite: Some(sprite), .. }) if texture != "-" => {
-                let Some(image) = art.sprites()[*sprite].image else { continue };
-                let size = [art.images()[image].width, art.images()[image].height];
-                numbers.textures.insert(image, texture.parse()?);
-                if sprite_properties_hash(texture.parse()?, size) != hash.parse::<u32>()? {
+                let (texture, hash) = (texture.parse()?, hash.parse::<u32>()?);
+                let others = scene.other_sprites.get(&drawable.node).into_iter().flatten().flatten();
+                let mut images = [sprite].into_iter().chain(others).filter_map(|own| art.sprites()[*own].image);
+                let size = |image: usize| [art.images()[image].width, art.images()[image].height];
+                let Some(shown) = images.find(|image| sprite_properties_hash(texture, size(*image)) == hash) else {
                     return Err(format!("the engine has another hash for {name}").into());
-                }
+                };
+                numbers.textures.insert(shown, texture);
             }
             _ => {}
         }

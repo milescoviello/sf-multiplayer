@@ -42,6 +42,7 @@ impl Drawn {
             places: fight.places_on(level, |node| self.place_of(node)),
             switched: fight.switched_on(level, |node| self.place_of(node)),
             looks: fight.looks_on(level, |node| self.place_of(node)),
+            stand_ins: fight.stand_ins_on(level, |node| self.place_of(node)),
             playing_particles: vec![],
             cues: vec![],
         }

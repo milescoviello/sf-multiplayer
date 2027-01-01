@@ -123,7 +123,7 @@ fn lowers_the_lid_without_its_flag() -> Part {
     let state = |height: f32, transitions: Vec<Transition>| {
         let axes = [0.0, height, 0.0].map(|at| vec![Stretch { from: f32::MIN, cubic: [0.0, 0.0, 0.0, at] }]);
         let track = Track { node: LID, moves: Moves::Position, axes };
-        AnimatorState { clip: Clip { seconds: 1.0, tracks: vec![track], switches: vec![] }, transitions }
+        AnimatorState { clip: Clip { seconds: 1.0, tracks: vec![track], ..Clip::default() }, transitions }
     };
     let goes_down = Transition { to: 1, needs_flag: Some(false), exit_time: None, seconds: 0.25 };
     Part::Animator(Animator { states: vec![state(5.0, vec![goes_down]), state(4.0, vec![])], starts_in: 0, flag: true })

@@ -65,8 +65,12 @@ impl Placed {
         placed
     }
 
+    pub fn background_of(&self, node: usize) -> Option<usize> {
+        std::iter::successors(Some(node), |node| self.steps[*node].parent).find(|node| self.steps[*node].is_background)
+    }
+
     pub fn is_background(&self, node: usize) -> bool {
-        std::iter::successors(Some(node), |node| self.steps[*node].parent).any(|node| self.steps[node].is_background)
+        self.background_of(node).is_some()
     }
 
     pub fn with_what_is_above(&self, nodes: impl IntoIterator<Item = usize>) -> Vec<usize> {
@@ -158,6 +162,14 @@ mod tests {
         assert_eq!(at(resting), [Vec3::X, vec3(1.0, 5.0, 0.0), vec3(1.0, 5.0, 1.0)]);
         let flying = whole.changed_with_locals(&locals, moved);
         assert_eq!(at(flying), [vec3(9.0, 0.0, 0.0), vec3(9.0, 5.0, 0.0), vec3(9.0, 5.0, 1.0)]);
+    }
+
+    #[test]
+    fn a_sprite_belongs_to_the_background_it_hangs_on() {
+        let step = |parent, is_background| Step { parent, local: Affine3A::IDENTITY, is_background, is_active: true };
+        let steps = vec![step(None, false), step(Some(0), true), step(Some(1), false), step(Some(0), true)];
+        let placed = Placed { steps, stored: Vec::new(), world: Vec::new(), shown: Vec::new() };
+        assert_eq!([0, 1, 2, 3].map(|node| placed.background_of(node)), [None, Some(1), Some(1), Some(3)]);
     }
 
     #[test]

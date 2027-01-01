@@ -20,8 +20,12 @@ impl StayInDimension {
         let scene = &mut stage.scene;
         let body = &mut scene.bodies[hip];
         let rotation = pose_rotation(body.pose().rotation);
-        body.set_pose(&Transform { position: fighter.holder.point(position), rotation });
+        let place = fighter.holder.point(position);
+        body.set_pose(&Transform { position: place, rotation });
         body.sleep.disturb();
+        if body.is_kinematic {
+            scene.lead(hip, place);
+        }
         scene.start_smoothing_over(hip);
         scene.body_was_placed(hip);
         if let Some(stored) = scene.stored_places.get_mut(&hip) {

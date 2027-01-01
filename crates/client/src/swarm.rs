@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::{Affine3A, Quat, Vec3};
 use sf_maps::draw::{Offspring, Particles, Scene, WindZone};
@@ -20,6 +20,7 @@ pub struct Swarm {
     places: Vec<Affine3A>,
     winds: Vec<(Vec3, WindZone)>,
     slid: Vec3,
+    stand_ins: HashSet<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,6 +85,7 @@ impl Swarm {
             links,
             places: particles.iter().map(|own| world[own.node]).collect(),
             slid: Vec3::ZERO,
+            stand_ins: HashSet::new(),
             winds,
         }
     }
@@ -91,6 +93,15 @@ impl Swarm {
     pub fn switch(&mut self, nodes: &[usize], shown: &[bool]) {
         for (emitter, node) in self.emitters.iter_mut().zip(nodes) {
             emitter.switch(shown[*node]);
+        }
+    }
+
+    /// The game copies what hangs on joints while a map slides, and the particles of the copy and of the one that comes
+    /// back begin anew.
+    pub fn let_a_stand_in_show(&mut self, emitter: usize, shows: bool) {
+        let has_changed = if shows { self.stand_ins.insert(emitter) } else { self.stand_ins.remove(&emitter) };
+        if has_changed {
+            self.emitters[emitter].switch(false);
         }
     }
 
@@ -137,5 +148,59 @@ impl Swarm {
         for own in children {
             self.emitters[own].step(seconds, wind);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Affine3A;
+    use sf_maps::draw::{Amount, Node, ParticleLook, ParticleShape, ParticleSystem, Particles, Scene};
+
+    use super::Swarm;
+    use crate::particles::tests::rain;
+
+    #[test]
+    fn the_sparks_of_a_stand_in_and_of_what_comes_back_begin_anew() {
+        let look = ParticleLook {
+            enabled: true,
+            shape: ParticleShape::Billboard,
+            material: None,
+            material_of_strips: None,
+            mesh: None,
+            largest_share_of_screen: 1.0,
+            stretch_by_speed: 0.0,
+            stretch: 0.0,
+            pivot: [0.0; 3],
+            layer: 0,
+            order: 0,
+        };
+        let node = Node {
+            name: String::new(),
+            parent: None,
+            active: true,
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            scripts: vec![],
+            layer: 0,
+            mass: None,
+        };
+        let system = ParticleSystem { per_second: Amount::Constant(120.0), ..rain() };
+        let own = Particles { node: 0, system, look };
+        let scene = Scene { nodes: vec![node], ..Scene::default() };
+        let mut swarm = Swarm::new(&scene, &[&own], &[Affine3A::IDENTITY], [0.0; 2], || 7);
+        let mut living_after = |shows: bool, frames: usize| {
+            for _ in 0..frames {
+                swarm.let_a_stand_in_show(0, shows);
+                swarm.switch(&[0], &[true]);
+                swarm.step(1.0 / 60.0, 0.0);
+            }
+            swarm.emitters[0].particles.len()
+        };
+        let first = living_after(false, 1);
+        assert!(living_after(false, 9) > first + 15);
+        assert_eq!(living_after(true, 1), first);
+        assert!(living_after(true, 9) > first + 15);
+        assert_eq!(living_after(false, 1), first);
     }
 }

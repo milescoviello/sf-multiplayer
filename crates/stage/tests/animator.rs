@@ -1,4 +1,4 @@
-use sf_maps::animation::{Animator, AnimatorState, Clip, Moves, Stretch, Switch, Track, Transition};
+use sf_maps::animation::{Animator, AnimatorState, Clip, Moves, SpriteSwap, Stretch, Switch, Track, Transition};
 use sf_maps::{Node, Part, PhysicsSettings, Tree};
 use sf_stage::{Frame, Level, Luck, Stage};
 
@@ -8,7 +8,7 @@ fn state(rises_by: f32, from: f32, transitions: Vec<Transition>) -> AnimatorStat
     let still = || vec![Stretch { from: f32::MIN, cubic: [0.0; 4] }];
     let height = vec![Stretch { from: 0.0, cubic: [0.0, 0.0, rises_by, from] }];
     let track = Track { node: 0, moves: Moves::Position, axes: [still(), height, still()] };
-    AnimatorState { clip: Clip { seconds: 1.0, tracks: vec![track], switches: vec![] }, transitions }
+    AnimatorState { clip: Clip { seconds: 1.0, tracks: vec![track], ..Clip::default() }, transitions }
 }
 
 fn node(name: &str, parent: Option<u32>, active: bool, parts: Vec<Part>) -> Node {
@@ -43,6 +43,22 @@ fn a_part_comes_on_during_a_strike_and_goes_off_again_with_the_state() {
         .collect();
     let strike = [(0.125, false), (0.25, false), (0.375, false), (0.5, true), (0.625, true), (0.75, true)];
     assert_eq!(seen, [&strike[..], &[(7.0, false), (7.0, false)]].concat());
+}
+
+#[test]
+fn a_moon_opens_its_mouth_while_its_clip_shows_the_other_picture() {
+    let key = |from: f32, sprite: f32| Stretch { from, cubic: [0.0, 0.0, 0.0, sprite] };
+    let mut talks = state(0.0, 0.0, vec![]);
+    talks.clip.swaps = vec![SpriteSwap { node: 1, sprite: vec![key(f32::MIN, 8.0), key(0.5, 9.0), key(0.75, 10.0)] }];
+    let moon = Part::Animator(Animator { states: vec![talks], starts_in: 0, flag: false });
+    let nodes = vec![node("Moon", None, true, vec![moon]), node("Mouth", Some(0), true, vec![])];
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let mut level = Level::new(&mut stage, &Tree { name: "Night".into(), nodes }, Luck::of(|_, [least, _]| least));
+    let shown = (0..8).map(|_| {
+        level.update(&mut stage, Frame::of(SECONDS));
+        level.looks[&1].sprite
+    });
+    assert_eq!(shown.flatten().collect::<Vec<_>>(), [8, 8, 8, 9, 9, 10, 10, 8]);
 }
 
 #[test]

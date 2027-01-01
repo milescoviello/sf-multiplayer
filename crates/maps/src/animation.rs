@@ -9,6 +9,8 @@ use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 pub(crate) const ANIMATOR: i32 = 95;
 const GAME_OBJECT: i32 = 1;
 const TRANSFORM: i32 = 4;
+const MONO_BEHAVIOUR: i32 = 114;
+const SPRITE_RENDERER: i32 = 212;
 const FLOATS_OF_A_PLACE: usize = 10;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -44,10 +46,17 @@ pub struct Switch {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SpriteSwap {
+    pub node: NodeId,
+    pub sprite: Vec<Stretch>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Clip {
     pub seconds: f32,
     pub tracks: Vec<Track>,
     pub switches: Vec<Switch>,
+    pub swaps: Vec<SpriteSwap>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -73,8 +82,10 @@ pub struct Animator {
 
 impl Animator {
     pub fn nodes_mut(&mut self) -> impl Iterator<Item = &mut NodeId> {
-        self.states.iter_mut().flat_map(|AnimatorState { clip: Clip { tracks, switches, .. }, .. }| {
-            tracks.iter_mut().map(|track| &mut track.node).chain(switches.iter_mut().map(|switch| &mut switch.node))
+        self.states.iter_mut().flat_map(|AnimatorState { clip: Clip { tracks, switches, swaps, .. }, .. }| {
+            let tracks = tracks.iter_mut().map(|track| &mut track.node);
+            let switches = switches.iter_mut().map(|switch| &mut switch.node);
+            tracks.chain(switches).chain(swaps.iter_mut().map(|swap| &mut swap.node))
         })
     }
 
@@ -85,6 +96,10 @@ impl Animator {
     pub fn switched_nodes(&self) -> BTreeSet<NodeId> {
         self.states.iter().flat_map(|state| &state.clip.switches).map(|switch| switch.node).collect()
     }
+
+    pub fn nodes_with_other_sprites(&self) -> BTreeSet<NodeId> {
+        self.states.iter().flat_map(|state| &state.clip.swaps).map(|swap| swap.node).collect()
+    }
 }
 
 #[derive(Debug)]
@@ -94,11 +109,11 @@ struct Binding {
     class: i32,
 }
 
-#[derive(Debug)]
 struct RawClip {
     seconds: f32,
     curves: Vec<Vec<Stretch>>,
     bindings: Vec<Binding>,
+    sprites: Vec<Option<Pointer>>,
     events: Vec<AnimationEvent>,
 }
 
@@ -114,6 +129,10 @@ impl Binding {
 
     fn switches(&self) -> bool {
         (self.class, self.attribute) == (GAME_OBJECT, crc32("m_IsActive"))
+    }
+
+    fn swaps_a_sprite(&self) -> bool {
+        (self.class, self.attribute) == (SPRITE_RENDERER, 0)
     }
 
     fn curves(&self) -> usize {
@@ -324,7 +343,7 @@ fn list_below(hierarchy: &Hierarchy, node: usize, path: &str, found: &mut HashMa
 }
 
 impl RawClip {
-    fn read(at: &Pointer) -> Result<Self> {
+    fn read(files: &GameFiles, at: &Pointer) -> Result<Self> {
         const LISTS_OF_OLD_CURVES: usize = 7;
         let mut data = at.read()?;
         data.string()?;
@@ -370,7 +389,7 @@ impl RawClip {
             skip_flags(data, 2)?;
             Ok(Binding { path, attribute, class })
         })?;
-        data.list(Reader::pointer)?;
+        let sprites = data.list(Reader::pointer)?;
         let events = data.list(|data| {
             let (time, function) = (data.f32()?, data.string()?);
             data.string()?;
@@ -379,38 +398,54 @@ impl RawClip {
             Ok(AnimationEvent { time, function })
         })?;
         data.finish()?;
-        Ok(Self { seconds, curves, bindings, events })
+        let sprites = sprites.into_iter().map(|sprite| files.follow(at, sprite)).collect::<Result<_>>()?;
+        Ok(Self { seconds, curves, bindings, sprites, events })
     }
 
-    fn on(&self, hierarchy: &Hierarchy, animator: usize) -> Clip {
+    fn on(&self, hierarchy: &Hierarchy, animator: usize, first_sprite: usize) -> Result<Clip> {
         const SECONDS_WITHOUT_KEYS: f32 = 1.0;
         let mut below = HashMap::from([(crc32(""), animator)]);
         list_below(hierarchy, animator, "", &mut below);
         let mut curves = self.curves.iter().cloned();
-        let (mut tracks, mut switches) = (Vec::new(), Vec::new());
+        let (mut tracks, mut switches, mut swaps) = (Vec::new(), Vec::new(), Vec::new());
         for binding in &self.bindings {
             let mut own: Vec<_> = curves.by_ref().take(binding.curves()).collect();
             let Some(node) = below.get(&binding.path).map(|node| *node as NodeId) else { continue };
             if binding.switches() {
                 switches.extend(own.pop().map(|is_on| Switch { node, is_on }));
+            } else if binding.swaps_a_sprite() {
+                let mut sprite = own.pop().unwrap_or_default();
+                for stretch in &mut sprite {
+                    stretch.cubic[3] += first_sprite as f32;
+                }
+                swaps.push(SpriteSwap { node, sprite });
             } else if let (Some(moves), Ok(axes)) = (binding.moves(), own.try_into()) {
                 tracks.push(Track { node, moves, axes });
+            // The clocks of bombs fill up by clips, and the client draws them as boards that fill by themselves.
+            } else if binding.class != MONO_BEHAVIOUR {
+                return fail(format!("a clip moves {} of a component of class {}", binding.attribute, binding.class));
             }
         }
-        Clip { seconds: if self.seconds == 0.0 { SECONDS_WITHOUT_KEYS } else { self.seconds }, tracks, switches }
+        let seconds = if self.seconds == 0.0 { SECONDS_WITHOUT_KEYS } else { self.seconds };
+        Ok(Clip { seconds, tracks, switches, swaps })
     }
 }
 
-pub fn animator(files: &GameFiles, hierarchy: &Hierarchy, at: &Pointer) -> Result<Vec<Part>> {
+pub struct Read {
+    pub parts: Vec<Part>,
+    pub sprites: Vec<Option<Pointer>>,
+}
+
+pub fn animator(files: &GameFiles, hierarchy: &Hierarchy, at: &Pointer) -> Result<Read> {
     let mut data = at.read()?;
     let owner = hierarchy.owner(files, at, data.pointer()?)?;
     data.script_bool()?;
     data.pointer()?;
-    let Some(controller) = files.follow(at, data.pointer()?)? else { return Ok(vec![]) };
+    let (mut parts, mut sprites) = (Vec::new(), Vec::new());
+    let Some(controller) = files.follow(at, data.pointer()?)? else { return Ok(Read { parts, sprites }) };
     let Controller { states, starts_in, flag, clips } = Controller::read(&controller)?;
     let clips = clips.into_iter().filter_map(|clip| files.follow(&controller, clip).transpose());
-    let mut clips = clips.map(|clip| RawClip::read(&clip?)).collect::<Result<Vec<_>>>()?;
-    let mut parts = Vec::new();
+    let mut clips = clips.map(|clip| RawClip::read(files, &clip?)).collect::<Result<Vec<_>>>()?;
     let events: Vec<AnimationEvent> = clips.iter_mut().flat_map(|clip| std::mem::take(&mut clip.events)).collect();
     if !events.is_empty() {
         parts.push(Part::AnimationEvents { events });
@@ -419,12 +454,14 @@ pub fn animator(files: &GameFiles, hierarchy: &Hierarchy, at: &Pointer) -> Resul
         let state = |RawState { clip, transitions }: RawState| {
             let Some(clip) = clips.get(clip) else { return fail("a state of an animator has no clip") };
             let transitions = transitions.into_iter().map(|transition| transition.own).collect();
-            Ok(AnimatorState { clip: clip.on(hierarchy, owner), transitions })
+            let first_sprite = sprites.len();
+            sprites.extend(clip.sprites.iter().cloned());
+            Ok(AnimatorState { clip: clip.on(hierarchy, owner, first_sprite)?, transitions })
         };
         let states = states.into_iter().map(state).collect::<Result<_>>()?;
         parts.push(Part::Animator(Animator { states, starts_in, flag }));
     }
-    Ok(parts)
+    Ok(Read { parts, sprites })
 }
 
 #[cfg(test)]

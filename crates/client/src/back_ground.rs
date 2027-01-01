@@ -57,6 +57,11 @@ impl BackGround {
     pub fn fade_out(&mut self) {
         self.leaving = true;
     }
+
+    /// The game fades the first background it finds, and some laser maps have three.
+    pub fn leave_with_the_map(backgrounds: &mut [Self]) {
+        backgrounds.iter_mut().take(1).for_each(Self::fade_out);
+    }
 }
 
 #[cfg(test)]
@@ -73,6 +78,18 @@ mod tests {
 
     fn text(parts: impl IntoIterator<Item = f32>) -> String {
         parts.into_iter().map(|part| format!("{:08x}", part.to_bits())).collect::<Vec<_>>().join(",")
+    }
+
+    #[test]
+    fn only_the_first_background_of_a_map_goes_with_it() {
+        let unit = vec3(1.0, 1.0, 1.0);
+        let mut backgrounds = vec![BackGround::start(unit, unit, vec![[0.2, 0.2, 0.2, 1.0]], 1.0); 3];
+        backgrounds.iter_mut().for_each(BackGround::come_at_once);
+        BackGround::leave_with_the_map(&mut backgrounds);
+        for own in &mut backgrounds {
+            own.late_update(false, 0.02);
+        }
+        assert_eq!(backgrounds.iter().map(|own| own.sprites[0][3] < 1.0).collect::<Vec<_>>(), [true, false, false]);
     }
 
     #[test]
