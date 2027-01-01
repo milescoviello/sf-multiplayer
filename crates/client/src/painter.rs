@@ -389,10 +389,10 @@ impl Painter {
         draws.extend(self.props.iter().flat_map(|own| own.draws(drawing, &loose.models)));
         draws.extend(self.figures.iter().flat_map(|own| own.draws(drawing, players)));
         if self.draws_particles {
-            let map = self.map.iter();
-            draws.extend(map.flat_map(|map| map.sparks.draws(drawing, map.swarm.emitters.iter().enumerate())));
+            let (map, eye) = (self.map.iter(), self.view.eye());
+            draws.extend(map.flat_map(|map| map.sparks.draws(drawing, map.swarm.emitters.iter().enumerate(), eye)));
             let shots = self.shot_sparks.iter();
-            draws.extend(shots.flat_map(|own| own.draws(drawing, loose.emitters.iter().copied())));
+            draws.extend(shots.flat_map(|own| own.draws(drawing, loose.emitters.iter().copied(), eye)));
         }
         let mut things: Vec<_> = draws.into_iter().map(|draw| (draw.data, Thing::Draw(draw))).collect();
         let canvases = loose.sheets.iter().filter(|canvas| !canvas.is_empty());

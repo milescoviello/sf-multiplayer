@@ -47,8 +47,21 @@ fn facing(turned: f32) -> Quat {
     camera * Quat::from_rotation_z(-turned)
 }
 
+fn moves(by: Vec3) -> bool {
+    const HARDLY: f32 = 1e-5;
+    by.length_squared() > HARDLY
+}
+
+/// The engine finds what lies across from where the camera stands, so a streak into the depth leans.
+fn streak(at: Vec3, tail: Vec3, width: f32, eye: Vec3) -> Affine3A {
+    let across = (at - eye).cross(tail).reject_from(TOWARDS_VIEWER);
+    let across = if moves(across) { across.normalize() * width } else { Vec3::ZERO };
+    let matrix3 = Mat3A::from_cols(tail.into(), across.into(), (-TOWARDS_VIEWER).into());
+    Affine3A { matrix3, translation: (at + tail / 2.0).into() }
+}
+
 impl Kind {
-    fn placed(&self, emitter: &Emitter, particle: &Particle) -> Affine3A {
+    fn placed(&self, emitter: &Emitter, particle: &Particle, eye: Vec3) -> Affine3A {
         let frame = emitter.placed();
         let at = frame.transform_point3(particle.position);
         let whole = emitter.size(particle) * emitter.scale();
@@ -60,11 +73,8 @@ impl Kind {
             }
             ParticleShape::Stretched => {
                 let motion = frame.transform_vector3(particle.moving);
-                let along = motion.reject_from(TOWARDS_VIEWER).normalize_or(Vec3::Y);
-                let reach = size.y * self.stretch + motion.length() * self.stretch_by_speed;
-                let across = along.cross(TOWARDS_VIEWER);
-                let matrix3 = Mat3A::from_cols((across * size.x).into(), (along * reach).into(), TOWARDS_VIEWER.into());
-                Affine3A { matrix3, translation: (at - along * reach / 2.0).into() }
+                let stretch = if moves(motion) { size.y * self.stretch / motion.length() } else { 0.0 };
+                streak(at, -motion * (stretch + self.stretch_by_speed), size.x, eye)
             }
             ParticleShape::Mesh => {
                 let size = if frame == Affine3A::IDENTITY { whole } else { emitter.size(particle) };
@@ -73,13 +83,13 @@ impl Kind {
         }
     }
 
-    fn instances(&self, emitter: &Emitter) -> Vec<Instance> {
+    fn instances(&self, emitter: &Emitter, eye: Vec3) -> Vec<Instance> {
         let Paint { emission, uv_scale_offset, metallic_cutoff, .. } = self.paint;
         emitter
             .particles
             .iter()
             .map(|particle| {
-                let rows = Mat4::from(self.placed(emitter, particle)).transpose();
+                let rows = Mat4::from(self.placed(emitter, particle, eye)).transpose();
                 let color = self.paint.tinted(emitter.color(particle));
                 let rows = [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()];
                 Instance { rows, color, emission, uv_scale_offset, metallic_cutoff, is_batched: 0 }
@@ -144,6 +154,7 @@ impl Sparks {
         &self,
         drawing: &mut Drawing<'_>,
         emitters: impl IntoIterator<Item = (usize, &'a Emitter)>,
+        eye: Vec3,
     ) -> Vec<Draw> {
         let emitters = emitters.into_iter().filter(|(_, emitter)| !emitter.particles.is_empty());
         let mut strips = Vec::new();
@@ -153,7 +164,7 @@ impl Sparks {
                 let own = emitter.strips(kind.shape);
                 own.filter_map(|own| strip.draw(drawing, &self.numbers, &own.outline, own.color)).collect::<Vec<_>>()
             }));
-            let instances = kind.instances(emitter);
+            let instances = kind.instances(emitter, eye);
             let places = || instances.iter().map(|own| Vec3::from(own.rows.map(|row| row[3])));
             let low = places().fold(Vec3::INFINITY, Vec3::min);
             let high = places().fold(Vec3::NEG_INFINITY, Vec3::max);
@@ -171,5 +182,40 @@ impl Sparks {
         let mut draws: Vec<Draw> = emitters.filter_map(of_an_emitter).collect();
         draws.extend(strips);
         draws
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::{Affine3A, Vec3, Vec3A};
+
+    use super::{SCREEN_RIGHT, facing, streak};
+
+    fn turns_its_front_to_the_camera(placed: Affine3A) -> bool {
+        placed.matrix3.determinant() > 0.0 && placed.matrix3.z_axis.x > 0.0
+    }
+
+    #[test]
+    fn a_streak_shows_its_front_and_its_picture_lies_along_its_way() {
+        let (at, eye) = (Vec3::new(0.0, 2.0, 1.0), Vec3::new(-10.0, 2.0, 1.0));
+        let billboard = Affine3A::from_rotation_translation(facing(0.0), at);
+        assert!(turns_its_front_to_the_camera(billboard));
+        for tail in [SCREEN_RIGHT, Vec3::Y, -SCREEN_RIGHT, Vec3::NEG_Y] {
+            let placed = streak(at, 3.0 * tail, 0.5, eye);
+            assert!(turns_its_front_to_the_camera(placed), "{tail}");
+            let corner = |x: f32, y: f32| placed.transform_point3(Vec3::new(x - 0.5, y - 0.5, 0.0));
+            assert!(corner(0.0, 0.5).abs_diff_eq(at, 1e-5) && corner(1.0, 0.5).abs_diff_eq(at + 3.0 * tail, 1e-5));
+        }
+        let to_the_right = streak(at, SCREEN_RIGHT, 0.5, eye);
+        assert!(to_the_right.matrix3.y_axis.abs_diff_eq(Vec3A::Y * 0.5, 1e-6));
+    }
+
+    #[test]
+    fn a_streak_into_the_depth_leans_and_one_that_stands_has_no_width() {
+        let (at, eye) = (Vec3::new(0.0, 5.0, 0.0), Vec3::new(-10.0, 0.0, 0.0));
+        let leans = streak(at, SCREEN_RIGHT + 0.2 * Vec3::X, 1.0, eye).matrix3.y_axis;
+        let wanted = Vec3A::new(0.0, 1.0, -0.1).normalize();
+        assert!(leans.abs_diff_eq(wanted, 1e-5), "{leans}");
+        assert_eq!(streak(at, Vec3::ZERO, 1.0, eye).matrix3.y_axis, Vec3A::ZERO);
     }
 }
