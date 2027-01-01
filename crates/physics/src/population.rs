@@ -302,6 +302,7 @@ impl Scene {
         if !std::mem::take(&mut self.are_shapes_here[shape]) {
             return;
         }
+        self.number_who_was_woken();
         for key in self.listed_with(shape).into_iter().rev() {
             self.end_an_early_one(|early| [key, (key.1, key.0)].contains(&early.key));
             self.end_a_pair(self.moving_first(key));

@@ -704,7 +704,7 @@ impl Scene {
         }
     }
 
-    fn number_who_was_woken(&mut self) {
+    pub(crate) fn number_who_was_woken(&mut self) {
         let bodies = self.bodies.iter_mut().enumerate();
         let mut woken: Vec<(u64, BodyId)> =
             bodies.filter_map(|(id, body)| Some((body.sleep.woken_since_the_last_step()?, id))).collect();

@@ -748,6 +748,33 @@ fn who_is_woken_first_gets_the_first_numbers() {
 }
 
 #[test]
+fn who_wakes_before_something_goes_takes_no_number_of_what_goes() {
+    let mut scene = Scene::new(Settings::default());
+    let [(_, first), (_, second), (block, restless)] = [0.0, 5.0, 10.0].map(|x| {
+        let block = box_of(&mut scene, None, at(x, -0.5), HALF);
+        (block, crate_at(&mut scene, x, 0.5))
+    });
+    while ![first, second].iter().all(|body| scene.bodies[*body].sleep.asleep) {
+        scene.bodies[restless].sleep.disturb();
+        scene.step();
+    }
+    scene.step();
+    let touched_after = |order: [Option<BodyId>; 3]| {
+        let mut scene = scene.clone();
+        for woken in order {
+            match woken {
+                Some(body) => scene.bodies[body].sleep.disturb(),
+                None => scene.remove_shape(block),
+            }
+        }
+        scene.step();
+        who_touches(&scene)
+    };
+    let [between, before] = [[Some(first), None, Some(second)], [None, Some(first), Some(second)]].map(touched_after);
+    assert!(between.len() == 2 && between != before, "{between:?} {before:?}");
+}
+
+#[test]
 fn what_is_filtered_last_takes_the_turn_of_what_ends_before() {
     let mut scene = Scene::new(Settings::default());
     let blocks = [0.0, 2.0, 4.0, 6.0].map(|x| box_of(&mut scene, None, at(x, -0.5), HALF));
