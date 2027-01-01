@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
@@ -80,6 +82,7 @@ pub struct Fighting {
 /// Every weapon that is taken starts one of its own, and all of them reach for the weapon that is held by then.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct GrabWeapon {
+    began: u64,
     pub(crate) waits_for_the_next_frame: bool,
 }
 
@@ -346,7 +349,8 @@ impl Fighting {
         }
         Self::set_weapon(fighter, anatomy, stage, weapon);
         if Self::grab_weapon(fighter, anatomy, stage, seconds) {
-            fighter.fighting.grabs.push(GrabWeapon { waits_for_the_next_frame: true });
+            let began = stage.next_in_the_order_of_updates();
+            fighter.fighting.grabs.push(GrabWeapon { began, waits_for_the_next_frame: true });
         }
     }
 
@@ -406,10 +410,18 @@ impl Fighting {
         false
     }
 
-    pub(crate) fn go_on_grabbing(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+    pub(crate) fn go_on_grabbing(
+        fighter: &mut Fighter,
+        anatomy: &Anatomy,
+        stage: &mut Stage,
+        seconds: f32,
+        began: &Range<u64>,
+    ) {
         let mut grabs = std::mem::take(&mut fighter.fighting.grabs);
         grabs.retain_mut(|grab| {
-            std::mem::take(&mut grab.waits_for_the_next_frame) || Self::grab_weapon(fighter, anatomy, stage, seconds)
+            !began.contains(&grab.began)
+                || std::mem::take(&mut grab.waits_for_the_next_frame)
+                || Self::grab_weapon(fighter, anatomy, stage, seconds)
         });
         fighter.fighting.grabs = grabs;
     }

@@ -317,12 +317,14 @@ impl Game {
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.update_the_fight(moment);
         self.move_the_players(seconds, false);
-        self.brawl.go_on_grabbing(&mut self.stage);
+        let sequence_began = self.when_the_map_sequence_began().unwrap_or(u64::MAX);
+        self.brawl.go_on_grabbing(&mut self.stage, 0..sequence_began);
         self.hear_the_events();
         if !are_presses_lost {
             self.let_players_join(&controls.pressed);
         }
         self.go_on_with_the_routines();
+        self.brawl.go_on_grabbing(&mut self.stage, sequence_began..u64::MAX);
         joining::go_on(self, seconds);
         self.move_the_players(seconds, true);
         self.update_the_stat_level(seconds);

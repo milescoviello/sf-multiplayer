@@ -95,6 +95,21 @@ fn a_body_comes_back_as_smoothed_as_it_was_when_it_went() {
     assert_eq!(smoothed_after(Scene::stop_smoothing), [false, false]);
 }
 
+#[test]
+fn a_map_that_leaves_keeps_its_turn_and_one_that_comes_goes_last() {
+    let tree = Tree { name: "Map".into(), nodes: beside_the_screen([]) };
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let mut turns_of = |is_on: bool| {
+        let mut level = Level::new(&mut stage, &tree, Luck::of(|_, [least, _]| least));
+        level.switch(&mut stage, 0, is_on);
+        let before = level.turn;
+        level.cues.push(Cue::SlideIn);
+        level.update(&mut stage, Frame::of(1.0 / 60.0));
+        level.turn > before
+    };
+    assert_eq!([true, false].map(&mut turns_of), [false, true]);
+}
+
 fn rope() -> Joint {
     let still = Drive { spring: 0.0, damper: 0.0, max_force: f32::MAX };
     Joint {

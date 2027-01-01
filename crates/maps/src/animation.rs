@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use serde::{Deserialize, Serialize};
 
 use crate::extract::hierarchy::Hierarchy;
-use crate::model::{NodeId, Part};
+use crate::model::{CallAction, NodeId, Part};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
 pub(crate) const ANIMATOR: i32 = 95;
@@ -16,7 +16,7 @@ const FLOATS_OF_A_PLACE: usize = 10;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AnimationEvent {
     pub time: f32,
-    pub function: String,
+    pub action: CallAction,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +57,7 @@ pub struct Clip {
     pub tracks: Vec<Track>,
     pub switches: Vec<Switch>,
     pub swaps: Vec<SpriteSwap>,
+    pub events: Vec<AnimationEvent>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -395,7 +396,10 @@ impl RawClip {
             data.string()?;
             data.pointer()?;
             skip_words(data, 3)?;
-            Ok(AnimationEvent { time, function })
+            match function.as_str() {
+                "Shake" => Ok(AnimationEvent { time, action: CallAction::Shake { which: None } }),
+                _ => fail(format!("an animation clip calls {function}")),
+            }
         })?;
         data.finish()?;
         let sprites = sprites.into_iter().map(|sprite| files.follow(at, sprite)).collect::<Result<_>>()?;
@@ -427,7 +431,7 @@ impl RawClip {
             }
         }
         let seconds = if self.seconds == 0.0 { SECONDS_WITHOUT_KEYS } else { self.seconds };
-        Ok(Clip { seconds, tracks, switches, swaps })
+        Ok(Clip { seconds, tracks, switches, swaps, events: self.events.clone() })
     }
 }
 
@@ -445,11 +449,7 @@ pub fn animator(files: &GameFiles, hierarchy: &Hierarchy, at: &Pointer) -> Resul
     let Some(controller) = files.follow(at, data.pointer()?)? else { return Ok(Read { parts, sprites }) };
     let Controller { states, starts_in, flag, clips } = Controller::read(&controller)?;
     let clips = clips.into_iter().filter_map(|clip| files.follow(&controller, clip).transpose());
-    let mut clips = clips.map(|clip| RawClip::read(files, &clip?)).collect::<Result<Vec<_>>>()?;
-    let events: Vec<AnimationEvent> = clips.iter_mut().flat_map(|clip| std::mem::take(&mut clip.events)).collect();
-    if !events.is_empty() {
-        parts.push(Part::AnimationEvents { events });
-    }
+    let clips = clips.map(|clip| RawClip::read(files, &clip?)).collect::<Result<Vec<_>>>()?;
     if let Some(owner) = owner {
         let state = |RawState { clip, transitions }: RawState| {
             let Some(clip) = clips.get(clip) else { return fail("a state of an animator has no clip") };

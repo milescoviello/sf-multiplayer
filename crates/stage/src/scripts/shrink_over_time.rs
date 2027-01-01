@@ -15,6 +15,13 @@ impl ShrinkOverTime {
         Self { seconds_to_shrink, local_scale: None, counter: 1.0 }
     }
 
+    /// The engine starts a script that is added in a coroutine before the frame ends, and what swells or shrinks by another
+    /// script gets its next size only after that.
+    #[must_use]
+    pub fn started_at(self, scale: Vec3) -> Self {
+        Self { local_scale: Some(scale), ..self }
+    }
+
     pub fn shrink(&mut self, scale: Vec3, seconds: f32) -> Vec3 {
         let local_scale = *self.local_scale.get_or_insert(scale);
         let share = f64::from(seconds) / f64::from(self.seconds_to_shrink);

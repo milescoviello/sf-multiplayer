@@ -212,9 +212,6 @@ pub enum Part {
     },
     DisableIfPlayed,
     CodeAnimation(CodeAnimation),
-    AnimationEvents {
-        events: Vec<crate::animation::AnimationEvent>,
-    },
     Animator(crate::animation::Animator),
     CountsDown {
         shows: [NodeId; 4],

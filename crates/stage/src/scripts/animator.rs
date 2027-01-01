@@ -1,4 +1,5 @@
-use sf_maps::animation::{Animator as Own, Clip, Moves, Stretch, Switch, Track, Transition};
+use sf_maps::animation::{AnimationEvent, Animator as Own, Clip, Moves, Stretch, Switch, Track, Transition};
+use sf_maps::{Call, NodeId};
 use sf_physics::blend::{blended, blended_rotation};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, from_animated_degrees, stored_rotation};
@@ -137,6 +138,16 @@ impl Animator {
         self.switch(moment);
     }
 
+    fn fire_animation_events(&self, moment: &mut Moment, before: Playing) {
+        if before.state != self.now.state {
+            return;
+        }
+        let node = moment.node as NodeId;
+        for event in passed(self.clip(self.now.state), before.rounds, self.now.rounds) {
+            moment.asked.push(Call { node, action: event.action });
+        }
+    }
+
     fn switch(&self, moment: &mut Moment) {
         let Clip { seconds, switches, swaps, .. } = self.clip(self.now.state);
         let at = self.now.rounds.fract() * seconds;
@@ -153,6 +164,11 @@ impl Animator {
     }
 }
 
+fn passed(clip: &Clip, before: f32, now: f32) -> impl Iterator<Item = &AnimationEvent> {
+    let [before, now] = [before, now].map(|rounds| rounds * clip.seconds);
+    clip.events.iter().filter(move |event| before < event.time && event.time <= now)
+}
+
 impl Script for Animator {
     fn on_enable(&mut self, _: &mut Moment) {
         (self.flag, self.fade) = (self.own.flag, None);
@@ -164,22 +180,39 @@ impl Script for Animator {
     }
 
     fn play_clips(&mut self, moment: &mut Moment) {
+        let before = self.now;
         self.step(moment.seconds);
         self.show(moment);
+        self.fire_animation_events(moment, before);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::animation::Stretch;
+    use sf_maps::CallAction;
+    use sf_maps::animation::{AnimationEvent, Clip, Stretch};
 
-    use super::{share_beyond, value};
+    use super::{passed, share_beyond, value};
 
     #[test]
     fn a_curve_counts_from_the_start_of_its_stretch() {
         let first = Stretch { from: f32::MIN, cubic: [0.0, 0.0, 0.0, 7.0] };
         let rising = Stretch { from: 1.0, cubic: [1.0, 2.0, 3.0, 4.0] };
         assert_eq!([0.5, 1.0, 3.0].map(|at| value(&[first, rising], at)), [7.0, 4.0, 26.0]);
+    }
+
+    #[test]
+    fn an_event_of_a_clip_comes_when_the_rounds_say_so_and_not_the_seconds() {
+        const FRAME: f32 = 1.0 / 60.0;
+        let event = AnimationEvent { time: 0.4, action: CallAction::PlayAnimation };
+        let clip = Clip { seconds: 0.983_333_4, events: vec![event], ..Clip::default() };
+        let mut rounds = 0.0;
+        let frames = (1..60).filter(|_| {
+            let before = rounds;
+            rounds += FRAME / clip.seconds;
+            passed(&clip, before, rounds).next().is_some()
+        });
+        assert_eq!(frames.collect::<Vec<_>>(), [25], "24 frames add up to more than 0.4 seconds, but not in rounds");
     }
 
     #[test]
