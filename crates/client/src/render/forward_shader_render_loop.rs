@@ -69,6 +69,7 @@ pub struct RuntimeNumbers {
     pub meshes: HashMap<usize, u32>,
     pub textures: HashMap<usize, u32>,
     pub places_in_the_list: HashMap<usize, i32>,
+    pub places_by_picture: HashMap<usize, HashMap<usize, i32>>,
 }
 
 impl RuntimeNumbers {
@@ -80,6 +81,7 @@ impl RuntimeNumbers {
             meshes: count(art.meshes().len()),
             textures: count(art.images().len()),
             places_in_the_list: HashMap::new(),
+            places_by_picture: HashMap::new(),
         }
     }
 

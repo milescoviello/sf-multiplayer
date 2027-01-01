@@ -214,6 +214,11 @@ impl Painter {
         }
     }
 
+    pub fn draw_in_the_order_of_picture(&mut self, picture: usize) {
+        let maps = self.map.iter_mut().chain(&mut self.next_map);
+        maps.for_each(|map| map.stage.draw_in_the_order_of_picture(picture));
+    }
+
     pub fn let_the_map_leave(&mut self) {
         self.map.iter_mut().for_each(|map| BackGround::leave_with_the_map(&mut map.backgrounds));
     }

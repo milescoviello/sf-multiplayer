@@ -222,6 +222,7 @@ namespace CharacterRecorder
             {
                 Scene map = SceneManager.GetSceneAt(i);
                 RuntimeNumbers.Write(_output + "-" + map.buildIndex + "-numbers.tsv", map);
+                RuntimeNumbers.WritePlaces(_output + "-" + map.buildIndex + "-places-" + _frames + ".tsv", map);
             }
         }
 

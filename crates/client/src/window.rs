@@ -45,7 +45,7 @@ use crate::painter::{Loose, Painter, Shown, Weaponry};
 use crate::particles::Obstacles;
 use crate::pause_manager::{ActiveDevice, PauseManager, Presses, Request};
 use crate::picture;
-use crate::pictures::{NOISE_SEED, recorded_numbers};
+use crate::pictures::NOISE_SEED;
 use crate::render::{Gpu, Player};
 use crate::replay::Replay;
 use crate::saved_choices::SavedChoices;
@@ -310,12 +310,19 @@ impl Open {
         self.window.request_redraw();
     }
 
-    fn save(&mut self, path: &Path, players: &[Player], loose: &Loose<'_>) -> Result<(), Box<dyn Error>> {
+    fn save(
+        &mut self,
+        folder: &Path,
+        number: usize,
+        players: &[Player],
+        loose: &Loose<'_>,
+    ) -> Result<(), Box<dyn Error>> {
+        self.painter.draw_in_the_order_of_picture(number);
         let size = [self.config.width, self.config.height];
         let target = self.painter.gpu.target(size, self.config.format);
         let recording = self.painter.paint(size, players, loose);
         self.painter.keep_in(&target, recording);
-        picture::save(path, size, &picture::pixels(&self.painter.gpu, &target)?)?;
+        picture::save(&folder.join(format!("{number}.png")), size, &picture::pixels(&self.painter.gpu, &target)?)?;
         Ok(())
     }
 
@@ -394,12 +401,7 @@ impl Viewer {
         }
         let scene = self.art.room_or_map(self.level)?;
         if let Some(album) = &self.album {
-            let name = album.recording.file_stem().unwrap_or_default().to_string_lossy();
-            let numbers = album.recording.with_file_name(format!("{name}-{}-numbers.tsv", self.level));
-            if numbers.exists() {
-                let numbers = std::fs::read_to_string(numbers)?;
-                open.painter.recorded_numbers = Some(recorded_numbers(&numbers, &self.art, &scene)?);
-            }
+            open.painter.recorded_numbers = album.numbers(self.level, &self.art, &scene)?;
         }
         if let Some((view, game)) = played(&mut self.online, &mut self.local_match) {
             view.enter(&scene, game);
@@ -545,8 +547,7 @@ impl Viewer {
         };
         self.frames_drawn += 1;
         if let Some(album) = self.album.as_ref().filter(|album| album.frames.contains(&self.frames_drawn)) {
-            let picture = album.folder.join(format!("{}.png", self.frames_drawn));
-            open.save(&picture, &view.players_shown(game), &loose())?;
+            open.save(&album.folder, self.frames_drawn, &view.players_shown(game), &loose())?;
         }
         open.paint(&view.players_shown(game), &loose());
         self.end_of_frame();
