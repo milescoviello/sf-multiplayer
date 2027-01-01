@@ -1,9 +1,6 @@
-use std::sync::Arc;
-
 use crate::actions::{HEADS, LOGITS, usual_shares, write_the_shares};
 use crate::network::{Activations, Network};
 use crate::rollout::Samples;
-use crate::school::Lessons;
 use crate::settings::LearningSettings;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,67 +142,7 @@ fn mean_and_spread(samples: &[&Samples]) -> (f32, f32) {
     (mean as f32, (square.sqrt() + 1e-8) as f32)
 }
 
-impl Worker {
-    fn copy(&mut self, network: &Network, lessons: &[(Arc<Lessons>, usize)], weight: f32) {
-        self.gradient.fill(0.0);
-        for (lessons, index) in lessons {
-            let samples = &lessons.samples;
-            let input = samples.input(*index);
-            network.forward(input, &mut self.at);
-            for (output, usual) in self.at.outputs.iter_mut().zip(usual_shares(samples.urges[*index])) {
-                *output += usual.max(f32::MIN_POSITIVE).ln();
-            }
-            self.errors.fill(0.0);
-            let mut start = 0;
-            for (head, size) in HEADS.into_iter().enumerate() {
-                let mut shares = [0.0; LOGITS];
-                write_the_shares(&self.at.outputs[start..start + size], &mut shares[..size]);
-                for (choice, better) in &lessons.ideas[*index] {
-                    for (place, share) in shares[..size].iter().enumerate() {
-                        let is_chosen = f32::from(u8::from(place == usize::from(choice.0[head])));
-                        self.errors[start + place] -= weight * better * (is_chosen - share);
-                    }
-                }
-                start += size;
-            }
-            network.add_the_gradient(input, &mut self.at, &self.errors, &mut self.gradient);
-        }
-    }
-}
-
 impl Learner {
-    pub fn copy(
-        &mut self,
-        lessons: &[(Arc<Lessons>, usize)],
-        weight: f32,
-        settings: &LearningSettings,
-        threads: usize,
-    ) {
-        if lessons.is_empty() {
-            return;
-        }
-        let shape = self.network.shape;
-        let network = &self.network;
-        let shares = lessons.chunks(lessons.len().div_ceil(threads));
-        let workers: Vec<Worker> = std::thread::scope(|scope| {
-            let copy = |share| {
-                scope.spawn(move || {
-                    let mut worker = Worker {
-                        at: Activations::of(shape),
-                        gradient: vec![0.0; shape.count_of_weights()],
-                        errors: vec![0.0; shape.outputs],
-                    };
-                    worker.copy(network, share, weight);
-                    worker
-                })
-            };
-            let running: Vec<_> = shares.map(copy).collect();
-            running.into_iter().map(|one| one.join().expect("the arithmetic never fails")).collect()
-        });
-        let gradient = add_up(&workers, lessons.len(), threads);
-        self.step(&gradient, settings);
-    }
-
     pub fn new(network: Network) -> Self {
         let zeros = vec![0.0; network.weights.len()];
         Self { steady: network.clone(), network, means: zeros.clone(), squares: zeros, steps: 0 }
@@ -305,10 +242,7 @@ mod tests {
     use super::{Learner, write_the_errors};
     use crate::actions::{Choice, LOGITS, Urge, draw, usual_shares};
     use crate::network::{Activations, Network, Shape};
-    use std::sync::Arc;
-
     use crate::rollout::Samples;
-    use crate::school::Lessons;
     use crate::settings::LearningSettings;
 
     fn loss(outputs: &[f32], choice: [u8; 8], (advantage, wanted): (f32, f32), settings: &LearningSettings) -> f64 {
@@ -343,33 +277,6 @@ mod tests {
             let measured = (more - less) / f64::from(2.0 * STEP);
             assert!((measured - f64::from(errors[place])).abs() < 5e-3, "{place}: {measured} and {}", errors[place]);
         }
-    }
-
-    #[test]
-    fn it_leans_toward_the_ideas_that_did_better_and_luck_cancels_out() {
-        let share_of_blocks_after = |lessons: &[[f32; 2]]| {
-            const HEAD: usize = 12;
-            let shape = Shape { inputs: 2, hidden: [16, 16], outputs: LOGITS + 1 };
-            let mut learner = Learner::new(Network::new(shape, &mut fastrand::Rng::with_seed(2)));
-            let settings = LearningSettings { rate: 3e-3, ..LearningSettings::default() };
-            let (rests, blocks) = (Choice::default(), Choice([0, 0, 0, 0, 0, 1, 0, 0]));
-            let mut own = Lessons::default();
-            for [of_blocks, of_rests] in lessons {
-                own.samples.push(&[1.0, 0.0], Urge::default(), rests, 0.0, 0.0);
-                own.ideas.push(vec![(blocks, *of_blocks), (rests, *of_rests)]);
-            }
-            let own = Arc::new(own);
-            let picked: Vec<_> = (0..lessons.len()).map(|index| (Arc::clone(&own), index)).collect();
-            (0..200).for_each(|_| learner.copy(&picked, 1.0, &settings, 2));
-            let mut at = Activations::of(shape);
-            learner.network.forward(own.samples.input(0), &mut at);
-            let usual = usual_shares(Urge::default());
-            let [no, yes] = [HEAD, HEAD + 1].map(|place| (at.outputs[place] + usual[place].ln()).exp());
-            yes / (no + yes)
-        };
-        let first = share_of_blocks_after(&[[0.0, 0.0]]);
-        assert!(share_of_blocks_after(&[[0.5, -0.5]]) > 0.9);
-        assert!((share_of_blocks_after(&[[0.5, -0.5], [-0.5, 0.5]]) - first).abs() < 1e-3);
     }
 
     #[test]

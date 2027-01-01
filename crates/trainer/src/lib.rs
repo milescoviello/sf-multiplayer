@@ -21,7 +21,6 @@ pub mod rivals;
 pub mod rollout;
 pub mod routes;
 pub mod rules;
-pub mod school;
 pub mod settings;
 pub mod sight;
 pub mod sparring;

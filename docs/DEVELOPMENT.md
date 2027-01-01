@@ -169,10 +169,6 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     strike back from behind the block, throw a weapon up close or when it is almost empty. Otherwise it goes on with what it
     did before. Learning moves it away from there wherever something else wins more. An early version of the same rules, followed strictly and never changed, is the fixed opponent
     `sparring`.
-  - **School:** `[school]` lets a few matches on every thread be played by bots that think ahead: they play a dozen choices on
-    for less than half a second and take the best. The training compares the choices the bot had come up with itself, all
-    tried under the same luck, and leans toward those that did better, and toward a given choice or a plan that beat them. It is off unless `desks_per_thread` is more than
-    0: it takes three quarters of the time and has not made a bot stronger than the same time without it.
   - **What is saved** is the mean of the network over the last `rounds_averaged` rounds. The network itself jumps around
     its strength: one bot won 47 % against a fixed opponent, the mean of the bots around it 58 %.
   - **Broken matches:** the physics of a match now and then ends in numbers that are none. Such a match is given up and

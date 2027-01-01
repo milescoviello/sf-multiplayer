@@ -18,7 +18,7 @@ use sf_trainer::foresight::Foresight;
 use sf_trainer::head::Fighter;
 use sf_trainer::instinct::{Drive, RIGHT};
 use sf_trainer::outcome::fighter_in;
-use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, SchoolSettings, Settings};
+use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, Settings};
 use sf_trainer::sight::FEATURES;
 use sf_trainer::starts::Starts;
 use sf_trainer::training::Training;
@@ -375,22 +375,6 @@ fn settings() -> Settings {
             share_of_rivals_with_a_gun: 1.0,
             keep_a_bot_every: 2,
             most_bots: 2,
-        },
-        school: SchoolSettings {
-            desks_per_thread: 1,
-            decisions_per_round: 2,
-            foresight: Foresight {
-                ideas: 2,
-                forced_ideas: 1,
-                plans: 1,
-                tries_of_each: 1,
-                decisions_ahead: 2,
-                decisions_held: 1,
-                threads: 1,
-                most_frames_a_second: 60.0,
-                until: None,
-            },
-            ..SchoolSettings::default()
         },
         ..Settings::default()
     }
