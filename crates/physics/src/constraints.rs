@@ -203,6 +203,7 @@ impl Maker<'_> {
             let places = Places::of([a.bodies, b.bodies, c.bodies, d.bodies], self.scene.bodies.len());
             return self.solver.add_four_contacts(FourConstraints::of([a, b, c, d]), places, touches);
         }
+        Constraint::solve_alike(&mut constraints);
         for (constraint, touch) in constraints.into_iter().zip(touches) {
             self.solver.add_contact(constraint, touch);
         }
