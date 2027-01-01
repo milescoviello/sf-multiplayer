@@ -74,6 +74,18 @@ parts = ["a shield as it grows", "a shield in white and in the color of the play
 "two shields" = ["frames/shield-212", "frames/shield-218", "frames/shield-230"]
 
 [[section.group]]
+name = "Frames of fighters who are hurt"
+parts = ["a body, its wings and its head turn red", "the color comes back", "the string of a bow"]
+[section.group.proofs]
+"a body, its wings and its head turn red" = "test:a_line_goes_through_its_joints_and_shows_a_wound_as_in_the_game"
+"the color comes back" = "test:a_wound_shows_as_long_as_in_the_game"
+"the string of a bow" = "crates/client/src/render/ribbons.rs#fn without_a_material"
+[section.group.compared_in]
+"a body, its wings and its head turn red" = ["frames/wounds-121", "frames/wounds-124", "frames/wounds-201", "frames/wounds-204"]
+"the color comes back" = ["frames/wounds-128", "frames/wounds-150"]
+"the string of a bow" = ["frames/wounds-230"]
+
+[[section.group]]
 name = "Frames between two maps"
 parts = ["the old map before it leaves", "the old map slides away", "players fly to the next map"]
 [section.group.proofs]

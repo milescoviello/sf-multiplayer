@@ -161,7 +161,7 @@ impl Editor {
         let twin = (!placed.is_empty() && dice.chance()).then(|| dice.of(placed));
         let name = self.stage.name(prefab);
         let id = self.levels.new_level_object(own, &name, twin, None, &mut self.stage);
-        let theme = self.levels.theme;
+        let theme = self.levels.current_map_settings.theme;
         let is_dragged = dice.chance();
         if is_dragged {
             self.levels.level_object_mut(id).init_ground(&self.resources, theme, &mut self.stage)?;
@@ -259,7 +259,7 @@ impl Editor {
         let (own, stage) = (&self.resources, &mut self.stage);
         let count = own.get_number_of_themes();
         let theme = dice.roll(count as u32) as usize;
-        let current = theme_in_use(Some(self.levels.theme), None).expect("the editor is open");
+        let current = theme_in_use(Some(self.levels.current_map_settings.theme), None).expect("the editor is open");
         let [of_this, of_current] = [theme, current].map(|theme| own.get_theme_material(theme).unwrap_or("nothing"));
         answers.say(format_args!("{count} {} {of_this} {of_current}", own.get_theme_name(theme)));
         let props = [theme, current].map(|theme| {
@@ -287,7 +287,7 @@ impl Editor {
 }
 
 pub fn tell_the_level(levels: &LevelManager, stage: &Stage, answers: &mut Answers) {
-    answers.say(format_args!("theme {}", levels.theme));
+    answers.say(format_args!("theme {}", levels.current_map_settings.theme));
     let placed = levels.placed_level_objects();
     for id in placed {
         let own = levels.level_object(*id);

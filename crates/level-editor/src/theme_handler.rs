@@ -24,7 +24,7 @@ impl ThemeHandler {
     }
 
     fn init_background(&mut self, levels: &LevelManager, resources: &ResourcesManager, scene: &mut impl Scene) {
-        let background = resources.get_background(levels.theme);
+        let background = resources.get_background(levels.current_map_settings.theme);
         if let Some(old) = self.background_object {
             scene.destroy(old);
         }

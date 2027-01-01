@@ -6,6 +6,7 @@ use sf_physics::math::Vec3;
 
 use crate::connected_client_data::ConnectedClientData;
 use crate::game::Game;
+use crate::init_weapon_pick_up_on_awake;
 use crate::matchmaking_handler::MatchmakingHandler;
 use crate::p2p_package_handler::P2PPackageHandler;
 use crate::steam::Steam;
@@ -82,11 +83,20 @@ impl Game {
 
     pub(crate) fn note_what_the_map_shares(&mut self) {
         let Some(map) = self.brawl.levels.get(&MAP).filter(|_| self.is_network_match()) else { return };
-        let nodes = map.tree.nodes.iter().enumerate();
-        let lying = nodes.filter(|(_, node)| node.parts.iter().any(Part::is_ground_weapon)).map(|(node, _)| {
-            let Vec3 { y, z, .. } = map.place_of(node).position;
-            (node, [y, z])
-        });
+        let nodes = &map.tree.nodes;
+        let mut awake = Vec::new();
+        for (node, own) in nodes.iter().enumerate().filter(|(node, _)| map.is_active(*node)) {
+            awake.extend(own.parts.iter().filter_map(|part| match part {
+                Part::WeaponPickup { .. } => Some(node),
+                Part::InitWeaponPickUpOnAwake => init_weapon_pick_up_on_awake::awake(nodes, node),
+                _ => None,
+            }));
+        }
+        let lying =
+            awake.into_iter().filter(|node| nodes[*node].parts.iter().any(Part::is_ground_weapon)).map(|node| {
+                let Vec3 { y, z, .. } = map.place_of(node).position;
+                (node, [y, z])
+            });
         self.multiplayer_manager.temp_pre_spawned_weapons = lying.collect();
     }
 }

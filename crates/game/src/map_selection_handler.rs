@@ -33,7 +33,12 @@ pub struct SavedMaps {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PresetMapCategoryUI {
     pub world_enum: MapWorldsEnum,
-    pub maps: Vec<String>,
+    pub maps: Vec<PresetSingleMapUI>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PresetSingleMapUI {
+    pub map_name: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -327,7 +332,8 @@ impl MapSelectionHandler {
         let saved = self.saveable_categories().get(category);
         let world = preset.world_enum.name();
         let as_map = |(place, level): (usize, &u32)| {
-            let map_name = preset.maps.get(place).cloned().unwrap_or_else(|| format!("{world}{}", place + 1));
+            let map_name =
+                preset.maps.get(place).map_or_else(|| format!("{world}{}", place + 1), |map| map.map_name.clone());
             let is_on = saved.and_then(|saved| saved.actives.get(place).copied()).unwrap_or(true);
             SingleMapUI::of_the_game(map_name, world, *level, is_on)
         };

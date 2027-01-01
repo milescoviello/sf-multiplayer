@@ -1,5 +1,5 @@
 mod aim;
-mod arms;
+pub(crate) mod arms;
 pub(crate) mod brawl;
 mod remote;
 pub(crate) mod rig;
@@ -100,7 +100,6 @@ pub enum Event {
     Bled { at: Vec3, toward: Vec3, speed: f32, drops: i32 },
     Reached { loose: BodyId, weapon: usize },
     UnitWasDamaged { damage: f32, killing_blow: bool, dmg_type: DamageType, particles_toward: Option<Vec3> },
-    TookDamage { damage: f32 },
     WonWithRicochet,
     Burned { force: Vec3 },
     FellOut { normal: Vec3, at: Vec3 },

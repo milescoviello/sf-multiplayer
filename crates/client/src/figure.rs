@@ -6,10 +6,12 @@ use sf_maps::evaluate;
 use crate::fight::Limbs;
 use crate::line::Line;
 use crate::place::Placed;
+use crate::set_line_positions::{LineRenderer, SetLinePositions};
 
 struct Limb {
     layer: (i16, i16),
     through: Vec<usize>,
+    dmg_mat: Option<usize>,
     width: f32,
     width_along: Curve,
     corner_vertices: i32,
@@ -54,6 +56,7 @@ impl Figure {
         let limbs = lines.iter().map(|(_, look)| Limb {
             layer: (look.layer, look.order),
             through: look.through.iter().filter_map(|node| place_of(*node)).collect(),
+            dmg_mat: look.hurt_material,
             width: look.width,
             width_along: look.width_along.clone(),
             corner_vertices: look.corner_vertices,
@@ -86,16 +89,20 @@ impl Figure {
         })
     }
 
-    pub fn lines(&self, pose: &[Affine3A]) -> impl Iterator<Item = ((i16, i16), Outline)> {
-        self.limbs.iter().map(|limb| {
-            let points: Vec<Vec2> = limb
-                .through
-                .iter()
-                .map(|node| Vec2::new(pose[*node].translation.z, pose[*node].translation.y))
-                .collect();
-            let Limb { corner_vertices, cap_vertices, .. } = *limb;
+    pub fn lines(
+        &self,
+        pose: &[Affine3A],
+        material: usize,
+        shows_damage: bool,
+    ) -> impl Iterator<Item = (Option<usize>, (i16, i16), Outline)> {
+        self.limbs.iter().map(move |limb| {
+            let Limb { corner_vertices, cap_vertices, dmg_mat, .. } = *limb;
+            let own = SetLinePositions { transforms: &limb.through, dmg_mat };
+            let LineRenderer { positions, shared_material } =
+                own.update(Some(material), shows_damage, |node| pose[node].translation.into());
+            let points: Vec<Vec2> = positions.iter().map(|at| Vec2::new(at.z, at.y)).collect();
             let line = Line { points: &points, corner_vertices, cap_vertices };
-            (limb.layer, line.outline(|way| limb.width * evaluate(&limb.width_along, way) / 2.0))
+            (shared_material, limb.layer, line.outline(|way| limb.width * evaluate(&limb.width_along, way) / 2.0))
         })
     }
 

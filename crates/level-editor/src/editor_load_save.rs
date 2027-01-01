@@ -117,7 +117,7 @@ impl EditorLoadSave {
             objects: levels.get_saveable_level_objects(engine.scene),
             weapons: levels.get_saveable_level_weapon_objects(),
             spawn_points: levels.spawn_points(engine.scene),
-            theme: levels.theme as i32,
+            theme: levels.current_map_settings.theme as i32,
             map_size: editor.map_size.map_size,
             version: None,
         };

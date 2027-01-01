@@ -78,7 +78,7 @@ impl CheckForGroundCollision {
         const STEEPEST_WALL_DEGREES: f32 = 95.0;
         const NO_GROUND: [u8; 2] = [26, 27];
         let Collision { limb, hazard, normal, point, .. } = *collision;
-        if brawl.fighters[index].controller.has_control {
+        if !stage.side.is_online() || brawl.fighters[index].controller.has_control {
             match hazard {
                 Some(Hazard::Lava) => HealthHandler::deal_lava_damage(brawl, stage, index, normal),
                 Some(deadly) => Self::touch_what_kills(brawl, stage, index, deadly, collision),

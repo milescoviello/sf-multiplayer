@@ -6,7 +6,7 @@ use crate::extract::components::RECT_TRANSFORM;
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::extract::start_scene::{self, STATISTICS_SCENE, axes, reference, state_animation};
 use crate::managed::{Record, Value, lists_of_a_new};
-use crate::model::{Animated, CodeAnimation, StateAnimation};
+use crate::model::{AnimationType, CodeAnimation, StateAnimation};
 use crate::unity::{Pointer, Reader, Result, fail};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -176,7 +176,7 @@ pub fn code_animation(settings: &Record) -> Result<CodeAnimation> {
 pub fn code_animation_with_end(settings: &Record) -> Result<(CodeAnimation, Vec<Value>)> {
     let end = calls(settings, "EndEvent")?.to_vec();
     let own = CodeAnimation {
-        animates: if settings.integer("animationType")? == 0 { Animated::Scale } else { Animated::Position },
+        animates: if settings.integer("animationType")? == 0 { AnimationType::Scale } else { AnimationType::Position },
         looping: settings.flag("looping")?,
         play_on_awake: settings.flag("playOnAwake")?,
         disables_object: settings.flag("disableObjectAfterAnimation")?,

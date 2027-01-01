@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use sf_characters::{Brawl, MAP, Moment, News, Thing};
-use sf_maps::{Animated, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
+use sf_maps::{AnimationType, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
 use sf_physics::Settings;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::stored_rotation;
@@ -466,7 +466,7 @@ fn draw_of_a_stretch(row: &[f32], range: [f32; 2], own: &Node, sizes: &[f32]) ->
     const STEP_SECONDS: f32 = 0.01666;
     const FRAME_SECONDS: f32 = 1.0 / 60.0;
     let motion = own.parts.iter().find_map(|part| match part {
-        Part::CodeAnimation(motion) if motion.animates == Animated::Scale => Some(motion),
+        Part::CodeAnimation(motion) if motion.animates == AnimationType::Scale => Some(motion),
         _ => None,
     })?;
     let away = |share: &f32| {

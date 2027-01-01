@@ -31,6 +31,7 @@ static partial class Fighters
             Engine.Instead(typeof(DestructiblePiece), new Action<DestructiblePiece, Vector3, float, bool>(Collide).Method),
         };
         answers.Row("ProjectileCollision", 1500, _ => Hit());
+        answers.Row("SpawnObject", 200, _ => LeaveSomething());
         foreach (Action one in undo) one();
         Objects.Sends = sends;
         Texts.BodyOf = own => null;
@@ -42,6 +43,41 @@ static partial class Fighters
     static void WonWithRicochet(NetworkPlayer own) => hasWon = true;
 
     static void ForceAdded(NetworkSyncableObject own, byte index, Vector3 force, ForceMode mode) => told.Say("adds a force", index, In(force), mode);
+
+    static void LeaveSomething()
+    {
+        Levels.Start();
+        BringTheFighters(Dice.Chance());
+        for (int i = 0; i < All.Length; i++) All[i].GetComponent<Controller>().playerID = i;
+        GameObject leaves = Objects.New("leaves");
+        int count = 1 + Dice.Roll(3);
+        for (int i = 0; i < count; i++)
+        {
+            var flies = Objects.In<RayCastForward>(leaves, "bullet");
+            flies.mask = Dice.Of(-1, 255);
+            flies.dontChangeMask = Dice.Chance(3);
+        }
+        GameObject shot = Objects.New("shot");
+        var own = (SpawnObject)Objects.Part(shot, typeof(SpawnObject));
+        own.obj = leaves;
+        own.canOnlyBeCalledOnce = Dice.Chance();
+        own.identityRotation = Dice.Chance();
+        own.mirrorLayers = Dice.Chance();
+        ((DamagerHolder)Objects.Part(shot, typeof(DamagerHolder))).damager = All[Dice.Roll(2)].GetComponent<Controller>();
+        Objects.Send(own, "Start");
+        var all = new List<GameObject>();
+        Action<GameObject> cloned = Objects.Cloned;
+        Objects.Cloned = all.Add;
+        for (int i = 0; i < 3; i++)
+        {
+            Objects.Stand(shot, Spread(), Dice.Roll(360), Vector3.one);
+            own.GO();
+            foreach (GameObject one in all) told.Say("makes", In(one.transform.position), Told(one.transform.rotation), one.GetComponentsInChildren<RayCastForward>().Select(flies => (int)flies.mask).ToArray());
+            told.Say(all.Count);
+            all.Clear();
+        }
+        Objects.Cloned = cloned;
+    }
 
     static ProjectileCollision Bullet()
     {

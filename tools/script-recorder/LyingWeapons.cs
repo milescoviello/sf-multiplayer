@@ -12,7 +12,7 @@ static partial class Fighters
     static readonly HashSet<DestructiblePiece> Dented = new HashSet<DestructiblePiece>();
     static WeaponPickUp lying;
     static BoxCollider bar, ground;
-    static bool isAboveTheGround;
+    static bool isAboveTheGround, registers;
     static Collider met;
     static Vector3 metAt;
 
@@ -41,6 +41,7 @@ static partial class Fighters
             Engine.Instead(typeof(DestructiblePiece), new Action<DestructiblePiece, Vector3, float, bool>(Collide).Method),
         };
         answers.Row("WeaponPickUp", 300, _ => Lie());
+        answers.Row("InitWeaponPickUpOnAwake", 200, _ => Register());
         answers.Row("BodyPart.OnCollisionEnter", 1500, _ => Take());
         Texts.BodyOf = own => own.GetComponent<Rigidbody>();
         Drawing.Finds = path => path == "GunPart" ? Objects.New(path) : null;
@@ -94,7 +95,30 @@ static partial class Fighters
         public static void SendAddedForce(NetworkPlayer own, byte index, Vector3 force, ForceMode mode) => told.Say("tells of a push", Index(own), index, In(force), mode);
     }
 
-    static void AddPreSpawnedWeapon(MultiplayerManager own, Vector2 at, WeaponPickUp weapon) => told.Say("lies at", at.x, at.y);
+    static void AddPreSpawnedWeapon(MultiplayerManager own, Vector2 at, WeaponPickUp weapon)
+    {
+        if (registers) told.Say("registers", weapon.name);
+        else told.Say("lies at", at.x, at.y);
+    }
+
+    static void Register()
+    {
+        Levels.Start();
+        Answers.Set(typeof(MatchmakingHandler), "mIsNetworkMatch", true);
+        Objects.New<MultiplayerManager>("network");
+        var all = new List<GameObject> { Objects.New("0") };
+        for (int i = 0, count = 1 + Dice.Roll(4); i < count; i++)
+        {
+            int parent = Dice.Roll(all.Count);
+            GameObject own = Objects.In(all[parent == all.Count - 1 ? parent : 0], all.Count.ToString());
+            own.SetActive(Dice.Chance());
+            if (Dice.Chance()) ((WeaponPickUp)Objects.Part(own, typeof(WeaponPickUp))).flyUpAfter = Dice.Of(5f, float.PositiveInfinity);
+            all.Add(own);
+        }
+        registers = true;
+        told.Try("it", () => Answers.Call(Objects.Part(all[0], typeof(InitWeaponPickUpOnAwake)), "Awake"));
+        registers = false;
+    }
 
     static void RequestWeaponPickUp(MultiplayerManager own, ushort index, byte player) => told.Say("asks for", index);
 

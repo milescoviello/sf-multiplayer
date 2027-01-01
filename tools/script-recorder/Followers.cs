@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using InControl;
 using LevelEditor;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 
 /// Small scripts that switch something with a weapon, a ray or a computer player, the functions the game adds to its types,
@@ -10,6 +13,9 @@ using UnityEngine.EventSystems;
 static class Followers
 {
     static Answers told;
+    static bool isAnyKeyDown;
+
+    delegate byte Flag();
 
     public static void Record(Answers answers)
     {
@@ -17,6 +23,8 @@ static class Followers
         answers.Row("EnableScriptIfActive", 30, _ => FollowAWeapon());
         answers.Row("EnableIfAttacking", 30, _ => FollowAnAttack());
         answers.Row("EnableParticlesByRaycast", 50, _ => FollowARay());
+        Engine.On("Input::get_anyKey", new Flag(() => (byte)(isAnyKeyDown ? 1 : 0)));
+        answers.Row("AnyInputEvent", 60, _ => HearAnyInput());
         answers.Row("DirectoryExtensions.Merge", 20, _ => Merge());
         answers.Row("ObjectExtensions.SetRectWidth", 100, _ => Widen());
         answers.Row("ObjectExtensions.FetchComponent", 10, _ => Fetch());
@@ -26,6 +34,34 @@ static class Followers
     }
 
     static T On<T>(GameObject on) where T : Component => (T)Objects.Part(on, typeof(T));
+
+    static void HearAnyInput()
+    {
+        Levels.Start();
+        InputDevice[] pads = Dice.Some(0, 3, at =>
+        {
+            var pad = new InputDevice("pad" + at);
+            pad.AddControl(InputControlType.Action1, "A");
+            return pad;
+        });
+        InputManager.Devices = pads.ToList().AsReadOnly();
+        var own = Objects.New<AnyInputEvent>("own");
+        own.anyInputEvent = new UnityEvent();
+        own.anyInputEvent.AddListener(() => told.Say("invoked"));
+        for (ulong tick = 1; tick <= 12; tick++)
+        {
+            foreach (InputDevice pad in pads)
+            {
+                pad.GetControl(InputControlType.Action1).UpdateWithState(Dice.Chance(6), tick, 1f / 64f);
+                pad.GetControl(InputControlType.Action1).Commit();
+            }
+            isAnyKeyDown = Dice.Chance(8);
+            if (own.enabled) Objects.Send(own, "Update");
+            told.Say(own.enabled);
+        }
+        isAnyKeyDown = false;
+        InputManager.Devices = new List<InputDevice>().AsReadOnly();
+    }
 
     static void FollowAWeapon()
     {

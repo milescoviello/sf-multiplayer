@@ -5,6 +5,7 @@ use sf_stage::{Luck, Side, Stage};
 use crate::body_part::BodyPart;
 use crate::fighter::Brawl;
 use crate::health_handler::{Damage, DamageType, HealthHandler};
+use crate::set_color_when_damaged::shows_damage;
 use crate::snake_ai::SnakeAI;
 
 #[derive(Clone, Debug)]
@@ -52,8 +53,7 @@ impl Mind {
     }
 
     pub fn is_hurting(&self) -> bool {
-        const SHOWS_FOR: f32 = 0.1;
-        self.health_handler.since_damage < SHOWS_FOR
+        shows_damage(self.health_handler.since_damage)
     }
 }
 

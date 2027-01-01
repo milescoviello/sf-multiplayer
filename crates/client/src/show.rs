@@ -11,6 +11,7 @@ use crate::announcer::Announcer;
 use crate::bombs::Bombs;
 use crate::boss_bars::BossBars;
 use crate::devices::{Devices, Lit, things};
+use crate::fade_sprite::FadeSprite;
 use crate::fight::{Fight, SawHit, drawn};
 use crate::figure::in_hand;
 use crate::flame_audio_handler::FlameAudioHandler;
@@ -157,14 +158,11 @@ impl Show {
     }
 
     fn fade_the_copies(&mut self, seconds: f32) {
-        const FADES_PER_SECOND: f32 = 2.0;
-        for FadingCopy { player, whole_for_frames } in &mut self.copies {
-            match whole_for_frames.checked_sub(1) {
-                Some(left) => *whole_for_frames = left,
-                None => player.opacity -= seconds * FADES_PER_SECOND,
-            }
-        }
-        self.copies.retain(|copy| copy.player.opacity >= 0.0);
+        self.copies.retain_mut(|FadingCopy { player, whole_for_frames }| {
+            let Some(left) = whole_for_frames.checked_sub(1) else { return player.fade_sprite.update(seconds) };
+            *whole_for_frames = left;
+            true
+        });
     }
 
     pub fn tell(&mut self, fight: &Fight, slot: u8, event: &Event) {
@@ -302,7 +300,7 @@ impl Show {
             color: self.color(slot),
             material: self.props.materials[usize::from(slot) % self.props.materials.len()],
             is_hurt: fight.is_hurt(slot),
-            opacity: 1.0,
+            fade_sprite: FadeSprite { alpha: 1.0 },
         })
     }
 }

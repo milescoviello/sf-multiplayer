@@ -39,9 +39,14 @@ fn change_a_bucket(
                 own.clear_memory();
             }
         }
-        _ => {
+        13 => {
             if dice.one_in(3) {
                 own.clear_event_bindings();
+            }
+        }
+        _ => {
+            if dice.one_in(3) {
+                *own = MemoryBucket::default();
             }
         }
     }
@@ -89,7 +94,7 @@ fn a_bucket_keeps_values_and_calls_who_waits_for_them() {
         for turn in 0..25 {
             let key = dice.of(&["a", "b", "c"]);
             let whole = dice.roll(9) as i32 - 4;
-            let what = dice.roll(14);
+            let what = dice.roll(15);
             told.say(format_args!("{what} {key} {whole}"));
             if change_a_bucket(&mut own, (what, key, whole, turn), dice, told).is_err() {
                 told.say("it fails");

@@ -4,7 +4,7 @@ use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::{MAIN_SCENE, TreeReader, components};
 use crate::draw::PARTICLE_SYSTEM;
 use crate::managed::{Record, Settings, Value, words_for_statistics};
-use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel};
+use crate::model::{AnimationType, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 use crate::weapon_tiers::WeaponTiers;
 
@@ -144,7 +144,7 @@ fn state(settings: &Record, number: &str) -> Result<StateCurve> {
 
 pub(crate) fn state_animation(settings: &Record) -> Result<StateAnimation> {
     Ok(StateAnimation {
-        animates: if settings.integer("animationType")? == 0 { Animated::Position } else { Animated::Scale },
+        animates: if settings.integer("animationType")? == 0 { AnimationType::Position } else { AnimationType::Scale },
         starts_in_first: settings.flag("state1")?,
         rect_scale: settings.flag("rectScale")?,
         scale_with_time_scale: settings.flag("scaleWithTimeScale")?,

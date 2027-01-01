@@ -7,8 +7,8 @@ use super::scripts::{self, EventCall};
 use crate::animation::{ANIMATOR, animator};
 use crate::draw::{AudioSource, PARTICLE_SYSTEM};
 use crate::model::{
-    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
-    Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, ShakeOnImpact, Snake, SnakeSpawn, SpawnObject,
+    AnimationType, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion,
+    Faces, Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, ShakeOnImpact, Snake, Spawn, SpawnObject,
     StateAnimation, Synced, Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
@@ -378,7 +378,7 @@ impl<'a> TreeReader<'a> {
                 let mut spawns = Vec::new();
                 for (object, rotation, position) in raw {
                     if let Some(spawnable) = self.spawnable(at, object)? {
-                        spawns.push(SnakeSpawn { spawnable, rotation, position });
+                        spawns.push(Spawn { spawnable, rotation, position });
                     }
                 }
                 Part::SnakeSpawner { spawns }
@@ -400,7 +400,7 @@ impl<'a> TreeReader<'a> {
     }
 
     fn code_animation(&mut self, hierarchy: &Hierarchy, at: &Pointer, data: &mut Reader) -> Result<Part> {
-        let animates = scripts::animated(data.i32()?, Animated::Scale, Animated::Position)?;
+        let animates = scripts::animated(data.i32()?, AnimationType::Scale, AnimationType::Position)?;
         let looping = data.script_bool()?;
         let play_on_awake = data.script_bool()?;
         let disables_object = data.script_bool()?;
@@ -597,7 +597,7 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
         "TreadMill" => Part::Treadmill,
         "LookAtVelocity" => Part::TurnsIntoItsMotion,
         "HelpUp" => Part::LiftsMoreWhenRising,
-        "InitWeaponPickUpOnAwake" => Part::RegistersWeaponOnAwake,
+        "InitWeaponPickUpOnAwake" => Part::InitWeaponPickUpOnAwake,
         "CodeStateAnimation" => state_animation(data)?,
         "Spin" => {
             let degrees_per_second = data.floats()?;
@@ -795,7 +795,7 @@ fn synced(data: &mut Reader) -> Result<Synced> {
 }
 
 fn state_animation(data: &mut Reader) -> Result<Part> {
-    let animates = scripts::animated(data.i32()?, Animated::Position, Animated::Scale)?;
+    let animates = scripts::animated(data.i32()?, AnimationType::Position, AnimationType::Scale)?;
     let starts_in_first = data.script_bool()?;
     let (rect_scale, scale_with_time_scale) = (data.script_bool()?, data.script_bool()?);
     let _is_animating = data.script_bool()?;

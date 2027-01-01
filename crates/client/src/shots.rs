@@ -6,7 +6,7 @@ use sf_characters::{Bullet, BulletState, Burst, BurstKind, Source, Volley};
 use sf_maps::draw::{
     Flight, Node, Pictures, Scene, Shot, ShotAnimation, ShotComponent, ShotEvent, ShotEventAction, ShotEvents,
 };
-use sf_maps::{Animated, Call};
+use sf_maps::{AnimationType, Call};
 use sf_physics::math::{self, Vec3 as PhysicsVec3, vec3 as physics_vec3};
 use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property};
 
@@ -71,8 +71,8 @@ impl AnimationTarget for ShotAnimationTarget<'_> {
 
     fn get(&self, which: Property) -> PhysicsVec3 {
         let animated = match which {
-            Property::LocalPosition | Property::AnchoredPosition => Animated::Position,
-            _ => Animated::Scale,
+            Property::LocalPosition | Property::AnchoredPosition => AnimationType::Position,
+            _ => AnimationType::Scale,
         };
         let value = property(&self.flying.locals[self.node], animated);
         physics_vec3(value.x, value.y, value.z)
@@ -80,8 +80,8 @@ impl AnimationTarget for ShotAnimationTarget<'_> {
 
     fn set(&mut self, which: Property, to: PhysicsVec3) {
         let animated = match which {
-            Property::LocalPosition | Property::AnchoredPosition => Animated::Position,
-            _ => Animated::Scale,
+            Property::LocalPosition | Property::AnchoredPosition => AnimationType::Position,
+            _ => AnimationType::Scale,
         };
         set_property(&mut self.flying.locals[self.node], animated, Vec3::new(to.x, to.y, to.z));
     }
@@ -100,28 +100,28 @@ impl AnimationTarget for ShotAnimationTarget<'_> {
     }
 }
 
-fn property(local: &Affine3A, animated: Animated) -> Vec3 {
+fn property(local: &Affine3A, animated: AnimationType) -> Vec3 {
     let (scale, _, position) = local.to_scale_rotation_translation();
     match animated {
-        Animated::Scale => scale,
-        Animated::Position => position,
+        AnimationType::Scale => scale,
+        AnimationType::Position => position,
     }
 }
 
-fn set_property(local: &mut Affine3A, animated: Animated, to: Vec3) {
+fn set_property(local: &mut Affine3A, animated: AnimationType, to: Vec3) {
     match animated {
-        Animated::Scale => {
+        AnimationType::Scale => {
             let (_, rotation, _) = local.to_scale_rotation_translation();
             local.matrix3 = Mat3A::from_quat(rotation) * Mat3A::from_diagonal(to);
         }
-        Animated::Position => local.translation = to.into(),
+        AnimationType::Position => local.translation = to.into(),
     }
 }
 
 fn reset_animation(kind: &Kind, local: &mut Affine3A, index: usize) {
     let Some(animation) = &kind.animations[index] else { return };
     let (scale, _, position) = kind.locals[index].to_scale_rotation_translation();
-    let base = if animation.own.animates == Animated::Scale { scale } else { position };
+    let base = if animation.own.animates == AnimationType::Scale { scale } else { position };
     set_property(local, animation.own.animates, base);
 }
 
@@ -406,7 +406,7 @@ impl Shots {
         })
     }
 
-    pub fn ribbons(&self) -> impl Iterator<Item = (usize, Outline)> {
+    pub fn ribbons(&self) -> impl Iterator<Item = (Option<usize>, Outline)> {
         self.each().flat_map(|(kind, flying)| {
             kind.sight.ribbons(&flying.seen, |node| !kind.is_gone(node, &flying.bullets, flying))
         })
@@ -582,7 +582,7 @@ mod tests {
         Drawable, Look, Node, Pictures, Scene, Shot, ShotAnimation, ShotComponent, ShotEvent, ShotEventAction,
         ShotEvents,
     };
-    use sf_maps::{Animated, Curve, Key, PhysicsSettings};
+    use sf_maps::{AnimationType, Curve, Key, PhysicsSettings};
     use sf_physics::math::{Quat as MathQuat, Transform, vec3};
     use sf_stage::Stage;
 
@@ -634,7 +634,7 @@ mod tests {
         };
         let key = |time| Key { time, value: 3.0 * time, slope_in: 3.0, slope_out: 3.0 };
         let grows = sf_maps::CodeAnimation {
-            animates: Animated::Position,
+            animates: AnimationType::Position,
             looping: true,
             play_on_awake: true,
             disables_object: false,

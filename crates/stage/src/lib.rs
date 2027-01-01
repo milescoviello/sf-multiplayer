@@ -1,7 +1,13 @@
 use std::sync::Arc;
 
+#[cfg(test)]
+#[path = "../../game/tests/scripts/answers.rs"]
+mod answers;
 mod arrival;
 mod awake_draws;
+#[cfg(test)]
+#[path = "../../game/tests/scripts/dice.rs"]
+mod dice;
 mod guest;
 mod level;
 mod moment;
@@ -17,8 +23,8 @@ pub use moment::Moment;
 pub use people::People;
 pub use picture_noise::PictureNoise;
 pub use scripts::{
-    AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, IceDestructionAudio, PhysicsAnimation,
-    PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble, ShrinkOverTime, Surroundings, Wobble,
+    AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, Hand, IceDestructionAudio, PhysicsAnimation,
+    PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble, ShrinkOverTime, Spin, Surroundings, Wobble,
     WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava, torque_into_the_velocity,
 };
 

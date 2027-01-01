@@ -319,6 +319,7 @@ impl Game {
         let files = self.files.clone();
         let Some(map) = next.find(&files.pack) else { return };
         self.manager.dont_spawn_items = map.no_weapon_drops;
+        self.hoard_handler.can_spawn_bots = map.can_spawn_bots();
         self.manager.extra_spawn_weapon_time = map.extra_weapon_delay;
         for (place, player) in self.controller_handler.players.clone().into_iter().enumerate() {
             let fighter = &self.brawl.fighters[player.fighter];

@@ -1,15 +1,21 @@
-use sf_physics::math::{Quat, Vec3, vec3};
+use sf_maps::UnityRandom;
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
-use sf_stage::{RigidWobble, Wobble, WobbleRotation, WobbleTrigger};
+use sf_stage::{Hand, RigidWobble, Spin, Wobble, WobbleRotation, WobbleTrigger};
 
+use crate::anatomy::Limb;
 use crate::answers::{Answers, compare, yes};
 use crate::block_animation::{BlockAnimation, Tint};
 use crate::dice::Dice;
 use crate::drag_handler::DragHandler;
-use crate::puppet::{puppet, two_players};
+use crate::fighter::Event;
+use crate::fighter::arms::kept_in_dimension;
+use crate::puppet::{GUN, puppet, two_players};
+use crate::shots::Bullet;
 use crate::{
-    AddCircularForce, AddForceWhenLookingDown, BowHandler, ForceRotation, Hip, KeepUpUsingDot, TorqueDirection,
+    AddCircularForce, AddForceWhenLookingDown, BowHandler, Clips, ForceRotation, Hip, KeepUpUsingDot, StepController,
+    TorqueDirection,
 };
 
 const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
@@ -266,6 +272,101 @@ fn who_stands_can_be_told_to_float_and_to_duck() {
             }
             own.set_new_left_stick_y_value(share(dice, 8.0));
             told.say(format_args!("{} {}", yes(own.use_gravity), words(&[own.left_stick_y_value])));
+        }
+    });
+}
+
+#[test]
+fn a_barrel_spins_while_its_weapon_shoots() {
+    compare("Fighter.Spin", |dice, told| {
+        begin(dice);
+        let is_held = !dice.one_in(4);
+        let across = dice.roll(900) as f32 - 450.0;
+        let up = dice.of(&[0.0, 50_000.0]);
+        let vector = [across, up, dice.of(&[0.0, 100_000.0])];
+        let mut own = Spin::of_a_weapon(vector, !dice.one_in(3));
+        let mut turn = Quat::IDENTITY;
+        for _ in 0..30 {
+            let seconds = seconds(dice);
+            let since_attack = dice.of(&[0.1, 0.2, 5.0]);
+            let hand = Hand { since_attack, weapon_is_active: dice.one_in(4) };
+            turn = own.turn(turn, seconds, is_held.then_some(hand));
+            told.say(turn_in_words(turn));
+        }
+    });
+}
+
+#[test]
+fn a_sight_stays_in_the_plane_of_the_fight() {
+    compare("Fighter.KeepLocalPosition", |dice, told| {
+        let (position, _) = begin(dice);
+        let degrees = [dice.roll(360) as f32, dice.roll(4) as f32 * 90.0, dice.roll(3) as f32 * 60.0];
+        let rotation = from_euler_degrees(degrees);
+        let parent = Object::world().holding(Local { position, rotation, scale: vec3(1.0, 1.0, 1.0) });
+        let (x, y) = (share(dice, 8.0), share(dice, 7.0));
+        let local = vec3(x, y, share(dice, 3.0));
+        for _ in 0..4 {
+            seconds(dice);
+            told.say(words(&kept_in_dimension(&parent, local).to_array()));
+        }
+    });
+}
+
+#[test]
+fn a_bullet_scatters_where_it_starts() {
+    compare("Fighter.RayCastForward.Start", |dice, told| {
+        let mut random = UnityRandom::new(dice.roll(1_000_000) as i32);
+        at(dice);
+        dice.roll(2880);
+        let (x, y) = (share(dice, 8.0), share(dice, 7.0));
+        let position = vec3(x, y, share(dice, 3.0));
+        let degrees = [dice.roll(360) as f32, dice.roll(4) as f32 * 90.0, dice.roll(3) as f32 * 60.0];
+        let root = Transform { position, rotation: stored_rotation(from_euler_degrees(degrees)) };
+        let shot = puppet().armory[GUN].shot.clone().expect("the gun shoots");
+        let mut flight = shot.flights[0].clone();
+        flight.own_and_parents.truncate(1);
+        let drawn = share(dice, 2.0);
+        flight.settings.forward.spread = dice.of(&[0.0, drawn]);
+        flight.settings.forward.ignore_rotation = dice.one_in(4);
+        let bullet = Bullet::new(0, &flight, &root, 0, &mut random);
+        let last = bullet.forward.last_position();
+        told.say(words(&[bullet.at.to_array(), last.to_array()].concat()));
+        told.say(turn_in_words(bullet.turn));
+    });
+}
+
+#[test]
+fn steps_are_heard_a_moment_after_they_are_made() {
+    compare("Fighter.StepController", |dice, told| {
+        let mut random = UnityRandom::new(dice.roll(1_000_000) as i32);
+        at(dice);
+        dice.roll(2880);
+        let (mut stage, mut brawl) = two_players(false);
+        let fighter = &mut brawl.fighters[0];
+        fighter.controller.has_control = !dice.one_in(4);
+        let has_control = fighter.controller.has_control;
+        let own = &mut fighter.step_controller;
+        own.steps = 3;
+        own.leg_angle = dice.of(&[70.0, 30.0]);
+        own.switch_time = dice.of(&[0.3, 0.1]);
+        for _ in 0..30 {
+            let seconds = (1 + dice.roll(6)) as f32 / 64.0;
+            for leg in [Limb::RightLeg, Limb::LeftLeg] {
+                let body = fighter.body(leg);
+                let rotation = across(dice.roll(4) as f32 * 45.0);
+                stage.scene.place(body, &Transform { rotation, ..stage.scene.bodies[body].pose() });
+            }
+            fighter.info.since_grounded = dice.of(&[0.0, 0.0, 0.1]);
+            fighter.info.pace_state = dice.of(&[1, 1, 0]);
+            fighter.input.movement[0] = share(dice, 8.0) - 0.5;
+            StepController::update(fighter, &stage.scene, seconds);
+            StepController::play_step_sound(fighter, &mut random);
+            for event in fighter.events.drain(..) {
+                let Event::PlayedOneShot(shot) = event else { continue };
+                assert!(has_control && shot.clips == Clips::Steps, "only steps are heard");
+                told.say(format_args!("plays fighter step{} {}", shot.chosen, words(&[shot.volume])));
+            }
+            told.say(yes(fighter.info.left_side_forward));
         }
     });
 }

@@ -133,9 +133,12 @@ static class Sounds
             if (Dice.Chance(6))
             {
                 AudioClip song = Dice.Chance() ? special[0] : null;
-                Objects.New<MapInfo>("map").mapMusic = song;
-                Answers.Call(Objects.FirstOf<MapInfo>(), "Start");
-                UnityEngine.Object.Destroy(Objects.FirstOf<MapInfo>().gameObject);
+                var map = Objects.New<MapInfo>("map");
+                map.mapMusic = song;
+                map.dontSpawnBots = Dice.Chance();
+                Answers.Call(map, "Start");
+                told.Say("bots may come", MapInfo.canSpawnBots);
+                UnityEngine.Object.Destroy(map.gameObject);
             }
             if (Dice.Chance(8))
             {

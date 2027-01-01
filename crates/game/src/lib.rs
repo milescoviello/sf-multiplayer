@@ -19,6 +19,7 @@ mod game;
 mod game_manager;
 mod hoard_handler;
 mod host_lever_handler;
+mod init_weapon_pick_up_on_awake;
 #[cfg(any(test, feature = "invented"))]
 pub mod invented;
 mod level_selection;
@@ -75,8 +76,8 @@ pub use hoard_handler::HoardHandler;
 pub use host_lever_handler::HostLeverHandler;
 pub use level_selection::LevelSelection;
 pub use map_selection_handler::{
-    Bumpers, MapCategoryUI, MapSelectionHandler, Navigation, PresetMapCategoryUI, SaveableCategory, SavedMaps, Toggle,
-    ToggleUI,
+    Bumpers, MapCategoryUI, MapSelectionHandler, Navigation, PresetMapCategoryUI, PresetSingleMapUI, SaveableCategory,
+    SavedMaps, Toggle, ToggleUI,
 };
 pub use map_selection_preview_ui::{MapSelectionPreviewUI, PreviewTexture};
 pub use map_worlds_enum::MapWorldsEnum;
@@ -90,7 +91,7 @@ pub use multiplayer_manager::{
 pub use network_player::NetworkPlayer;
 pub use network_player::body::{Body, ThrownByNetwork};
 pub use network_player::packages::{
-    NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackage, write_state,
+    NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackageStruct, write_state,
 };
 pub use network_socket_client_connection::{NetworkSocketClientConnection, SocketPlayerLoginInformation};
 pub use network_socket_server::NetworkSocketServer;

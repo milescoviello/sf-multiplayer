@@ -10,7 +10,7 @@ static class FighterScripts
     static readonly Dictionary<object, float[]> Drags = new Dictionary<object, float[]>();
     static Answers told;
     static Color lineColor;
-    static float seconds;
+    static float seconds, framesASecond = 60f;
 
     delegate float AskShare(IntPtr own);
     delegate void SetShare(IntPtr own, float value);
@@ -43,6 +43,18 @@ static class FighterScripts
         answers.Row("Fighter.AddForceWhenLookingDown", 100, _ => LookDown());
         answers.Row("Fighter.Hip", 50, _ => Matter());
         answers.Row("Fighter.Standing", 20, _ => StandUp());
+        answers.Row("Fighter.Spin", 100, _ => Turn());
+        answers.Row("Fighter.KeepLocalPosition", 50, _ => KeepInDimension());
+        Action<IntPtr, IntPtr, IntPtr> looks = Objects.LooksAlong;
+        Objects.LooksAlong = Objects.LookAlongAsTheEngineDoes;
+        answers.Row("Fighter.RayCastForward.Start", 200, _ => Scatter());
+        Objects.LooksAlong = looks;
+        Action<object[]> heard = Sounds.Told;
+        Sounds.Told = told.Say;
+        framesASecond = 64f;
+        answers.Row("Fighter.StepController", 100, _ => Walk());
+        framesASecond = 60f;
+        Sounds.Told = heard;
         Objects.TurnsAreReal = false;
         Objects.Spun = Objects.TellASpin;
         Moving.Pushed = pushed;
@@ -77,7 +89,7 @@ static class FighterScripts
             foreach (MonoBehaviour one in scripts) Objects.Send(one, message);
         for (int i = 0; i < count; i++)
         {
-            seconds = (1 + Dice.Roll(6)) / 60f;
+            seconds = (1 + Dice.Roll(6)) / framesASecond;
             Objects.BeginAFrame(seconds, seconds);
             frame();
         }
@@ -283,5 +295,86 @@ static class FighterScripts
             script.SetNewLeftStickYValue(Share(8f));
             told.Say(Answers.Get<bool>(script, "useGravity"), script.LeftStickYValue);
         }
+    }
+
+    static void TellATurn(Quaternion turned) => told.Say(turned.x, turned.y + 0f, turned.z + 0f, turned.w);
+
+    static void Turn()
+    {
+        GameObject fighter = Begin("fighter"), weapon = Objects.In(fighter, "weapon"), own = Objects.In(weapon, "spin");
+        Fighting fighting = Dice.Chance(4) ? null : (Fighting)Objects.Part(fighter, typeof(Fighting));
+        var gun = (Weapon)Objects.Part(weapon, typeof(Weapon));
+        var script = (Spin)Objects.Part(own, typeof(Spin));
+        script.spinVector = new Vector3(Dice.Roll(900) - 450, Dice.Of(0, 50000), Dice.Of(0, 100000));
+        script.whenShoot = !Dice.Chance(3);
+        Frames(30, () =>
+        {
+            float counter = Dice.Of(0.1f, 0.2f, 5f);
+            if (fighting != null) fighting.counter = counter;
+            gun.isActive = Dice.Chance(4);
+            Objects.Send(script, "Update");
+            TellATurn(own.transform.localRotation);
+        }, script);
+    }
+
+    static void KeepInDimension()
+    {
+        GameObject parent = Begin("weapon"), own = Objects.In(parent, "sight");
+        Objects.TurnTo(parent, Quaternion.Euler(Dice.Roll(360), Dice.Roll(4) * 90f, Dice.Roll(3) * 60f));
+        own.transform.localPosition = new Vector3(Share(8f), Share(7f), Share(3f));
+        var script = (KeepLocalPositionButStayInDimention)Objects.Part(own, typeof(KeepLocalPositionButStayInDimention));
+        bool parentsTurn = Objects.ParentsTurn;
+        Objects.ParentsTurn = true;
+        Frames(4, () =>
+        {
+            Objects.Send(script, "LateUpdate");
+            Vector3 at = own.transform.localPosition;
+            told.Say(at.x + 0f, at.y + 0f, at.z + 0f);
+        }, script);
+        Objects.ParentsTurn = parentsTurn;
+    }
+
+    static void Scatter()
+    {
+        GameObject own = Begin("bullet");
+        Objects.Part(own, typeof(ProjectileCollision));
+        own.transform.position = new Vector3(Share(8f), Share(7f), Share(3f));
+        own.transform.rotation = Quaternion.Euler(Dice.Roll(360), Dice.Roll(4) * 90f, Dice.Roll(3) * 60f);
+        var script = (RayCastForward)Objects.Part(own, typeof(RayCastForward));
+        script.spread = Dice.Of(0f, Share(2f));
+        script.ignoreRotation = Dice.Chance(4);
+        Objects.Send(script, "Start");
+        Vector3 at = own.transform.position, last = Answers.Get<Vector3>(script, "lastPosition");
+        told.Say(at.x, at.y, at.z, last.x, last.y, last.z);
+        TellATurn(own.transform.rotation);
+    }
+
+    static void Walk()
+    {
+        GameObject fighter = Begin("fighter"), right = Objects.In(fighter, "right leg"), left = Objects.In(fighter, "left leg");
+        Objects.Part(right, typeof(RightLeg));
+        Objects.Part(left, typeof(LeftLeg));
+        Objects.Part(fighter, typeof(AudioSource));
+        var info = (CharacterInformation)Objects.Part(fighter, typeof(CharacterInformation));
+        var controller = (Controller)Objects.Part(fighter, typeof(Controller));
+        CharacterActions actions = Dice.Chance(4) ? null : (CharacterActions)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(CharacterActions));
+        if (actions != null) actions.Movement = new InControl.TwoAxisInputControl();
+        Answers.Set(controller, "mPlayerActions", actions);
+        var script = (StepController)Objects.Part(fighter, typeof(StepController));
+        script.steps = Enumerable.Range(0, 3).Select(at => Objects.Bare<AudioClip>("step" + at)).ToArray();
+        script.legAngle = Dice.Of(70f, 30f);
+        script.switchTime = Dice.Of(0.3f, 0.1f);
+        Frames(30, () =>
+        {
+            Objects.TurnTo(right, Quaternion.Euler(Dice.Roll(4) * 45f, 0f, 0f));
+            Objects.TurnTo(left, Quaternion.Euler(Dice.Roll(4) * 45f, 0f, 0f));
+            info.sinceGrounded = Dice.Of(0f, 0f, 0.1f);
+            info.paceState = Dice.Of(1, 1, 0);
+            float along = Share(8f) - 0.5f;
+            if (actions != null) Answers.Set(actions.Movement, "<X>k__BackingField", along);
+            Objects.Send(script, "Update");
+            Objects.GoOnWithTheRoutines();
+            told.Say(info.leftSideForward);
+        }, script);
     }
 }

@@ -13,6 +13,7 @@ use crate::mixer::Tone;
 use crate::noises::Hum;
 use crate::particles::{Emitter, Obstacles};
 use crate::place::facing;
+use crate::set_line_positions::{LineRenderer, SetLinePositions};
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
 
@@ -403,17 +404,18 @@ impl Devices {
         self.each().flat_map(|(kind, shown)| kind.sight.emitters(&shown.seen, |node| kind.is_shown(node, shown)))
     }
 
-    pub fn ribbons(&self) -> impl Iterator<Item = (usize, Outline)> {
+    pub fn ribbons(&self) -> impl Iterator<Item = (Option<usize>, Outline)> {
         self.each().flat_map(|(kind, shown)| {
             let lines = kind.lines.iter().filter(|(node, _)| kind.is_shown(*node, shown));
-            let lines = lines.filter_map(|(_, look)| {
-                let hurt = look.hurt_material.filter(|_| shown.is_hurting);
-                let at = |node: &usize| shown.world[*node].translation;
-                let points: Vec<Vec2> = look.through.iter().map(|node| Vec2::new(at(node).z, at(node).y)).collect();
+            let lines = lines.map(|(_, look)| {
+                let at = |node: usize| shown.world[node].translation.into();
+                let LineRenderer { positions, shared_material } =
+                    SetLinePositions::from(look).update(look.material, shown.is_hurting, at);
+                let points: Vec<Vec2> = positions.iter().map(|at| Vec2::new(at.z, at.y)).collect();
                 let LineLook { corner_vertices, cap_vertices, .. } = *look;
                 let line = Line { points: &points, corner_vertices, cap_vertices };
                 let outline = line.outline(|way| look.width * evaluate(&look.width_along, way) / 2.0);
-                Some((hurt.or(look.material)?, outline))
+                (shared_material, outline)
             });
             kind.sight.ribbons(&shown.seen, |_| true).chain(lines)
         })

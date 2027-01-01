@@ -1,4 +1,4 @@
-use sf_maps::{Animated, Call, Curve, Key, StateAnimation, StateCurve};
+use sf_maps::{AnimationType, Call, Curve, Key, StateAnimation, StateCurve};
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::{AnimationTarget, CodeStateAnimation, Frame, Property};
 
@@ -26,7 +26,7 @@ impl AnimationTarget for Label {
     fn invoke(&mut self, _: &[Call]) {}
 }
 
-fn switch(animates: Animated, starts_in_first: bool) -> StateAnimation {
+fn switch(animates: AnimationType, starts_in_first: bool) -> StateAnimation {
     let line = |from: f32, to: f32| {
         let key = |time, value| Key { time, value, slope_in: to - from, slope_out: to - from };
         Curve { keys: vec![key(0.0, from), key(1.0, to)] }
@@ -46,14 +46,14 @@ fn switch(animates: Animated, starts_in_first: bool) -> StateAnimation {
 #[test]
 fn a_frame_that_starts_in_its_second_state_takes_the_multiplier_of_the_first() {
     let mut label = Label { size_delta: vec3(100.0, 40.0, 7.0), ..Label::default() };
-    let _ = CodeStateAnimation::start(&switch(Animated::Scale, false), &mut label);
+    let _ = CodeStateAnimation::start(&switch(AnimationType::Scale, false), &mut label);
     assert_eq!(label.size_delta, vec3(150.0, 120.0, 21.0));
 }
 
 #[test]
 fn an_anchored_position_moves_twice_in_the_frame_in_which_it_is_switched() {
     let mut label = Label { anchored_position: vec3(10.0, 20.0, 0.0), ..Label::default() };
-    let mut animation = CodeStateAnimation::start(&switch(Animated::Position, true), &mut label);
+    let mut animation = CodeStateAnimation::start(&switch(AnimationType::Position, true), &mut label);
     let frame = Frame::of(0.01);
     let mut seen = vec![];
     for at in 0..5 {

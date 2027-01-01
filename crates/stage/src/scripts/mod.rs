@@ -102,7 +102,7 @@ use snake_spawner::SnakeSpawner;
 use spawn_object::SpawnObject;
 use spawn_object_after_delay::SpawnObjectAfterDelay;
 use spawn_object_in_random_range::SpawnObjectInRandomRange;
-use spin::Spin;
+pub use spin::{Hand, Spin};
 use time_event::TimeEvent;
 use translate::Translate;
 use tread_mill::TreadMill;

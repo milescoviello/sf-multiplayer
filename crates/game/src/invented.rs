@@ -1,8 +1,9 @@
 use sf_characters::puppet::puppet;
 use sf_maps::animation::{Animator, AnimatorState, Clip, Moves, Stretch, Track, Transition};
 use sf_maps::{
-    Animated, Body, BoxOfTheRoom, Collider, Curve, GameMap, Key, Levels, MapPack, Node, NodeId, Part, PhysicsSettings,
-    Shape, StartScene, StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree, Weapon, WeaponTiers,
+    AnimationType, Body, BoxOfTheRoom, Collider, Curve, GameMap, Key, Levels, MapPack, Node, NodeId, Part,
+    PhysicsSettings, Shape, StartScene, StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree,
+    Weapon, WeaponTiers,
 };
 use sf_world::GameFiles;
 
@@ -25,7 +26,7 @@ fn line(from: f32, to: f32) -> Curve {
 fn slides(axes: [bool; 3], first: [f32; 2], second: [f32; 2], starts_in_first: bool) -> StateAnimation {
     let state = |[from, to]: [f32; 2]| StateCurve { curve: line(from, to), duration: 1.0, multiplier: 1.0 };
     StateAnimation {
-        animates: Animated::Position,
+        animates: AnimationType::Position,
         starts_in_first,
         rect_scale: false,
         scale_with_time_scale: true,

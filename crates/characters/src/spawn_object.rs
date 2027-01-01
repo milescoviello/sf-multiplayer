@@ -9,10 +9,10 @@ use crate::shots::Bullet;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct SpawnObject {
-    obj: usize,
-    can_only_be_called_once: bool,
-    identity_rotation: bool,
-    mirror_layers: bool,
+    pub(crate) obj: usize,
+    pub(crate) can_only_be_called_once: bool,
+    pub(crate) identity_rotation: bool,
+    pub(crate) mirror_layers: bool,
 }
 
 impl SpawnObject {

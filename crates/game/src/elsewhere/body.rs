@@ -8,7 +8,7 @@ use crate::multiplayer_manager::Shared;
 use crate::multiplayer_manager::arriving::on_weapon_there;
 use crate::network_player::NetworkPlayer;
 use crate::network_player::body::{Body, ThrownByNetwork};
-use crate::network_player::packages::{ATTACKING, ProjectilePackage};
+use crate::network_player::packages::{ATTACKING, ProjectilePackageStruct};
 
 const NO_WEAPON: u8 = 0;
 const BLOCKING: u8 = 2;
@@ -112,7 +112,7 @@ impl Body for Game {
         self.brawl.fighters[player].held.as_ref().map_or(NO_WEAPON, |held| held.weapon as u8 + 1)
     }
 
-    fn get_projectile_packages(&mut self, player: usize) -> Vec<ProjectilePackage> {
+    fn get_projectile_packages(&mut self, player: usize) -> Vec<ProjectilePackageStruct> {
         self.projectile_packages.entry(player).or_default().get()
     }
 
@@ -126,8 +126,8 @@ impl Body for Game {
         self.brawl.set_fight_state(&mut self.stage, player, stance);
     }
 
-    fn fire_packages(&mut self, player: usize, packages: &[ProjectilePackage], weapon_type: u8) {
-        let shot = |own: &ProjectilePackage| NetworkShot {
+    fn fire_packages(&mut self, player: usize, packages: &[ProjectilePackageStruct], weapon_type: u8) {
+        let shot = |own: &ProjectilePackageStruct| NetworkShot {
             from: own.shoot_position.to_vector3(),
             toward: own.shoot_vector.to_vector3(),
             sync_index: (own.sync_index != NO_SNAKE).then_some(own.sync_index),

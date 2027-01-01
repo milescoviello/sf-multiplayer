@@ -177,7 +177,7 @@ impl AnimationTarget for WeaponPart {
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::{Animated, Curve, Key, UnityRandom};
+    use sf_maps::{AnimationType, Curve, Key, UnityRandom};
     use sf_physics::math::vec3;
     use sf_stage::Frame;
 
@@ -187,7 +187,7 @@ mod tests {
     fn a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready() {
         let key = |time: f32, value: f32| Key { time, value, slope_in: 1.0, slope_out: 1.0 };
         let grows = sf_maps::CodeAnimation {
-            animates: Animated::Scale,
+            animates: AnimationType::Scale,
             looping: false,
             play_on_awake: false,
             disables_object: false,

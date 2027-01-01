@@ -2,7 +2,7 @@ BlackHole..ctor	inline	crates/characters/src/black_hole.rs::BlackHole::of	the va
 BlackHole.AddRunTimeWeapon	port	crates/characters/src/black_hole.rs::BlackHole::add_run_time_weapon		alike in matches/black-hole-weapons
 BlackHole.FixedUpdate	port	crates/characters/src/black_hole.rs::BlackHole::fixed_update	with pull_a_player, pull and Brawl::tear_a_piece_off; the client sets the particles and the sound	alike in matches/black-hole-weapons
 BlackHole.OnDisabled	inline	crates/characters/src/black_hole.rs::Brawl::on_match_ended	nothing calls it: the message of the engine is OnDisable	alike in matches/black-hole-weapons
-BlackHole.OnMatchEnded	port	crates/characters/src/black_hole.rs::Brawl::on_match_ended
+BlackHole.OnMatchEnded	port	crates/characters/src/black_hole.rs::BlackHole::on_match_ended		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BlackHole.Start	port	crates/characters/src/black_hole.rs::BlackHole::start	with Brawl::find_rigidbodies	alike in matches/black-hole-weapons
 DamagerHolder..ctor	inline	crates/characters/src/explosion.rs::Explosion::of_a_device	a mark: who made the object it is on	alike in blasts/*
 Explosion..ctor	inline	crates/characters/src/explosion.rs::Explosion::new	the values a script starts with	alike in blasts/*
@@ -33,9 +33,9 @@ TargetHolder..ctor	inline	crates/characters/src/sticky_object.rs::StickyObject::
 TargetHolder.Set	inline	crates/characters/src/sticky_object.rs::StickyObject::stick		alike in arms/*
 TargetHolder.Start	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	empty in the game	alike in arms/*
 TargetHolder.Update	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	empty in the game	alike in arms/*
-KillingFloor..ctor	inline	crates/characters/src/killing_floor.rs#all_of	the values a script starts with
-KillingFloor.Start	inline	crates/characters/src/killing_floor.rs#all_of	finds the other parts of the game
-KillingFloor.Update	port	crates/characters/src/killing_floor.rs::Brawl::pass_the_killing_floors	all of them are switched off in the game's maps, so none can be recorded
+KillingFloor..ctor	inline	crates/characters/src/killing_floor.rs#all_of	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+KillingFloor.Start	inline	crates/characters/src/killing_floor.rs#all_of	finds the other parts of the game	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+KillingFloor.Update	port	crates/characters/src/killing_floor.rs::Brawl::pass_the_killing_floors		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 ScreenshakeHandler..ctor	inline	crates/characters/src/shaking.rs::Brawl::follow_with_the_camera	the values a script starts with	alike in matches/lasers-camera
 ScreenshakeHandler.AddShake	port	crates/characters/src/shaking.rs#kick		alike in matches/lasers-camera
 ScreenshakeHandler.Awake	inline	crates/characters/src/shaking.rs::Brawl::follow_with_the_camera	a fight has one camera	alike in matches/lasers-camera

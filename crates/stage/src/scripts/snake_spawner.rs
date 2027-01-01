@@ -1,4 +1,4 @@
-use sf_maps::SnakeSpawn;
+use sf_maps::Spawn;
 use sf_physics::math::Transform;
 use sf_physics::script::turn_turn;
 use sf_physics::unity::{euler_degrees, from_euler_degrees, stored_rotation};
@@ -10,7 +10,7 @@ use crate::vector;
 pub struct SnakeSpawner;
 
 impl SnakeSpawner {
-    pub fn start(spawns: &[SnakeSpawn], moment: &mut Moment) {
+    pub fn start(spawns: &[Spawn], moment: &mut Moment) {
         let own = moment.object();
         let Transform { position, rotation } = own.place();
         let spawns = if moment.is_guest() { &[] } else { spawns };

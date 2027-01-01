@@ -3,6 +3,7 @@ use sf_maps::Result;
 use sf_maps::fail;
 use sf_maps::managed::Record;
 use sf_physics::Scene;
+use sf_physics::math::Vec3;
 
 use super::anatomy::Limb;
 use super::fighter::Fighter;
@@ -10,14 +11,29 @@ use super::fighter::rig::{RIGHT, accelerate, accelerate_spin, direction, turned}
 use super::{FromScript, records};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Push {
-    TorqueAroundItsRight,
-    ForceAlongTheVelocityOfTheHip,
+pub enum AnimationType {
+    Torque,
+    Force,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Direction {
+    CharacterRight,
+    CharacterForward,
+    CharacterUp,
+    SelfRight,
+    SelfForward,
+    SelfUp,
+    WorldRight,
+    WorldForward,
+    WorldUp,
+    MainBodyVelocity,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AnimationInfo {
-    pub push: Push,
+    pub animation_type: AnimationType,
+    pub direction: Direction,
     pub forward_force_multiplier: f32,
     pub back_force_multiplier: f32,
     pub is_left_side: bool,
@@ -28,22 +44,42 @@ pub struct JointAnimation {
     pub animations: Vec<AnimationInfo>,
 }
 
+impl AnimationType {
+    fn from_integer(value: i64) -> Result<Self> {
+        match value {
+            0 => Ok(Self::Torque),
+            1 => Ok(Self::Force),
+            other => fail(format!("a walk cycle of type {other}")),
+        }
+    }
+}
+
+impl Direction {
+    fn from_integer(value: i64) -> Result<Self> {
+        Ok(match value {
+            0 => Self::CharacterRight,
+            1 => Self::CharacterForward,
+            2 => Self::CharacterUp,
+            3 => Self::SelfRight,
+            4 => Self::SelfForward,
+            5 => Self::SelfUp,
+            6 => Self::WorldRight,
+            7 => Self::WorldForward,
+            8 => Self::WorldUp,
+            9 => Self::MainBodyVelocity,
+            other => return fail(format!("a walk cycle in direction {other}")),
+        })
+    }
+}
+
 impl FromScript for JointAnimation {
     const SCRIPT: &'static str = "JointAnimation";
 
     fn from_values(values: &Record) -> Result<Self> {
-        const TORQUE: i64 = 0;
-        const FORCE: i64 = 1;
-        const SELF_RIGHT: i64 = 3;
-        const MAIN_BODY_VELOCITY: i64 = 9;
         let animation = |record: &Record| {
-            let push = match (record.integer("type")?, record.integer("direction")?) {
-                (TORQUE, SELF_RIGHT) => Push::TorqueAroundItsRight,
-                (FORCE, MAIN_BODY_VELOCITY) => Push::ForceAlongTheVelocityOfTheHip,
-                (kind, direction) => return fail(format!("a walk cycle of type {kind} and direction {direction}")),
-            };
             Ok(AnimationInfo {
-                push,
+                animation_type: AnimationType::from_integer(record.integer("type")?)?,
+                direction: Direction::from_integer(record.integer("direction")?)?,
                 forward_force_multiplier: record.number("forwardForceMultiplier")?,
                 back_force_multiplier: record.number("backForceMultiplier")?,
                 is_left_side: record.flag("isLeftSide")?,
@@ -63,14 +99,15 @@ impl JointAnimation {
             let is_back = fighter.info.left_side_forward == animation.is_left_side;
             let multiplier =
                 -if is_back { animation.back_force_multiplier } else { animation.forward_force_multiplier };
-            match animation.push {
-                Push::TorqueAroundItsRight => {
-                    let axis = turned(scene, rig, RIGHT);
-                    accelerate_spin(scene, rig, axis * seconds * stick * multiplier);
-                }
-                Push::ForceAlongTheVelocityOfTheHip => {
-                    accelerate(scene, rig, direction(hip) * seconds * stick * multiplier);
-                }
+            let vector = match animation.direction {
+                Direction::SelfRight => turned(scene, rig, RIGHT),
+                Direction::MainBodyVelocity => direction(hip),
+                _ => Vec3::ZERO,
+            };
+            let push = vector * seconds * stick * multiplier;
+            match animation.animation_type {
+                AnimationType::Torque => accelerate_spin(scene, rig, push),
+                AnimationType::Force => accelerate(scene, rig, push),
             }
         }
     }

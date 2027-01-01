@@ -1,6 +1,6 @@
 use sf_unused_scripts::constrain_selection::ConstrainSelectionToChildren;
 use sf_unused_scripts::extensions::{ByteFloat, RectTransform, fetch_component, merge};
-use sf_unused_scripts::switches::{EnableIfAttacking, EnableParticlesByRaycast, EnableScriptIfActive};
+use sf_unused_scripts::switches::{AnyInputEvent, EnableIfAttacking, EnableParticlesByRaycast, EnableScriptIfActive};
 use sf_unused_scripts::touches::{DestructibleObject, TeamHolder};
 
 use crate::answers::{compare, list, yes};
@@ -14,6 +14,29 @@ fn a_script_runs_while_its_weapon_does() {
         for _ in 0..10 {
             EnableScriptIfActive { script_enabled: &mut script_enabled }.update(dice.chance());
             told.say(yes(script_enabled));
+        }
+    });
+}
+
+#[test]
+fn any_button_or_key_counts_after_the_first_frames() {
+    compare("AnyInputEvent", |dice, told| {
+        dice.roll(1_000_000);
+        let mut held = dice.some(0, 3, |_, _| false);
+        let (mut own, mut enabled) = (AnyInputEvent::default(), true);
+        for _ in 0..12 {
+            let mut were_pressed = Vec::new();
+            for is_held in &mut held {
+                let is_down = dice.one_in(6);
+                let was_held = std::mem::replace(is_held, is_down);
+                were_pressed.push(is_down && !was_held);
+            }
+            let any_key = dice.one_in(8);
+            if enabled && own.update(were_pressed, any_key) {
+                told.say("invoked");
+                enabled = false;
+            }
+            told.say(yes(enabled));
         }
     });
 }

@@ -56,7 +56,7 @@ SingleMapUI..ctor	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_gam
 SingleMapUI..ctor#2	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_workshop		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI..ctor#3	port	crates/game/src/single_map_ui.rs::SingleMapUI::on_this_computer	the day of the file comes with the level	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI.AddToggle	port	crates/game/src/single_map_ui.rs::SingleMapUI::add_toggle		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
-SingleMapUI.GetImageData	port	crates/game/src/single_map_ui.rs::SingleMapUI::get_image_data
+SingleMapUI.GetImageData	port	crates/game/src/single_map_ui.rs::SingleMapUI::get_image_data	each cell shows it	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
 SingleMapUI.get_MapToggle	inline	crates/game/src/single_map_ui.rs::SingleMapUI::add_toggle	the field map_toggle	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI.set_MapToggle	inline	crates/game/src/single_map_ui.rs::SingleMapUI::add_toggle	the field map_toggle	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.get_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler

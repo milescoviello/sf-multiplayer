@@ -720,6 +720,7 @@ pub fn custom_map_with_source(files: &GameFiles, level: &CustomLevel, name: &str
         world: "Custom".to_owned(),
         spawn_points,
         no_weapon_drops: false,
+        dont_spawn_bots: false,
         extra_weapon_delay: 0.0,
         map_size: level.map_size_unless_missing(),
         tree,

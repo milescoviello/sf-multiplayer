@@ -10,7 +10,7 @@ use sf_game::network_player::sending::{
 use sf_game::network_player::{
     fixed_update, flush_channels, lerp_local_dummy, set_active, start, take_local_control, update,
 };
-use sf_game::{Body, ByteVector2, NetworkPlayer, ProjectilePackage, ShortVector2, ThrownByNetwork};
+use sf_game::{Body, ByteVector2, NetworkPlayer, ProjectilePackageStruct, ShortVector2, ThrownByNetwork};
 use sf_physics::math::Vec3;
 
 use crate::manager::{Match, vector};
@@ -35,7 +35,7 @@ pub struct Figure {
     left_stick: f32,
     just_attacked: bool,
     weapon: u8,
-    shots: Vec<ProjectilePackage>,
+    shots: Vec<ProjectilePackageStruct>,
 }
 
 impl Default for Figure {
@@ -78,9 +78,9 @@ fn damage_type(name: &str) -> DamageType {
     all.into_iter().find(|own| format!("{own:?}") == name).expect("a kind of damage")
 }
 
-fn shot(text: &str) -> ProjectilePackage {
+fn shot(text: &str) -> ProjectilePackageStruct {
     let [place, toward, index] = text.split(':').collect::<Vec<_>>()[..] else { panic!("no shot {text}") };
-    ProjectilePackage {
+    ProjectilePackageStruct {
         shoot_position: ShortVector2::of(vector(place)),
         shoot_vector: ByteVector2::of(vector(toward)),
         sync_index: number(index),
@@ -364,7 +364,7 @@ impl Body for Match {
         self.figure(player).weapon
     }
 
-    fn get_projectile_packages(&mut self, player: usize) -> Vec<ProjectilePackage> {
+    fn get_projectile_packages(&mut self, player: usize) -> Vec<ProjectilePackageStruct> {
         std::mem::take(&mut self.figures.entry(player).or_default().shots)
     }
 
@@ -372,9 +372,9 @@ impl Body for Match {
         self.tells_of(player, "SetFightState", format!(" {state}"));
     }
 
-    fn fire_packages(&mut self, player: usize, packages: &[ProjectilePackage], weapon_type: u8) {
-        let shot = |own: &ProjectilePackage| {
-            let ProjectilePackage { shoot_position: at, shoot_vector: toward, sync_index } = own;
+    fn fire_packages(&mut self, player: usize, packages: &[ProjectilePackageStruct], weapon_type: u8) {
+        let shot = |own: &ProjectilePackageStruct| {
+            let ProjectilePackageStruct { shoot_position: at, shoot_vector: toward, sync_index } = own;
             format!("{},{}:{},{}:{sync_index}", at.x, at.y, toward.x, toward.y)
         };
         let shots = packages.iter().map(shot).collect::<Vec<_>>().join(" ");

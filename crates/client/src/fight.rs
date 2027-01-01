@@ -11,6 +11,7 @@ use sf_physics::unity::{Local, Object};
 use sf_stage::{Look, Stage};
 
 use crate::devices::{LevelNow, Lit, Made, Saw};
+use crate::follow_rotation;
 use crate::gestures::Gesture;
 use crate::place::{facing, matrix_of};
 use crate::weapons::{Model, Thing};
@@ -204,8 +205,7 @@ impl<'a> Fight<'a> {
         let spun = armament.spin.map(|(node, _)| (below(armament.parts[node]), scaled(held.place_of(node))));
         let weapon =
             Object::world().holding_at(&self.stage.scene.place_of_the_object(held.body()), vec3(1.0, 1.0, 1.0));
-        let toward = Transform { rotation: fighter.aim.rotation(), ..Transform::IDENTITY };
-        let rotation = weapon.local(&toward, vec3(1.0, 1.0, 1.0)).rotation;
+        let rotation = follow_rotation::update(&weapon, fighter.aim.rotation());
         let nodes = &self.brawl.anatomy.tree.nodes;
         let own = |part: usize| {
             let stored = local(&nodes[part]);
@@ -244,6 +244,7 @@ impl<'a> Fight<'a> {
             switched_off: shown(false).collect(),
             flashes: held.shots_fired,
             glows: held.is_active,
+            is_hurting: fighter.set_color_when_damaged.is_red,
             ..Made::new(id, Thing::InHand(held.weapon as u8), self.place_of(held.body()))
         })
     }
@@ -276,6 +277,7 @@ impl<'a> Fight<'a> {
         let id = WINGS | u64::from(slot) << 32 | ability as u64;
         Some(Made {
             on_the_root: feathers.chain(mask).collect(),
+            is_hurting: self.is_hurt(slot),
             ..Made::new(id, Thing::Wings(ability as u8), Affine3A::from_translation(torso))
         })
     }

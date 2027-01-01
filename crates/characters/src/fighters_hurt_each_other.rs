@@ -4,10 +4,11 @@ use sf_stage::{Level, Luck, Stage};
 
 use crate::anatomy::Limb;
 use crate::answers::{Answers, compare, list, yes};
+use crate::black_hole::BlackHole;
 use crate::block_handler::BlockHandler;
 use crate::body_part::{BodyPart, Wound};
 use crate::dice::Dice;
-use crate::fighter::{Brawl, Event};
+use crate::fighter::{Brawl, Event, Fighter};
 use crate::fighting::Fighting;
 use crate::health_handler::{Damage, DamageType, HealthHandler, HealthOptions};
 use crate::memory_bucket::BlockData;
@@ -25,7 +26,7 @@ pub(crate) fn words(value: Vec3) -> String {
     [value.x, value.y, value.z].map(bits).join(",")
 }
 
-fn way(dice: &mut Dice) -> Vec3 {
+pub(crate) fn way(dice: &mut Dice) -> Vec3 {
     let y = (dice.roll(9) as f32 - 4.0) / 4.0;
     vec3(0.0, y, (dice.roll(9) as f32 - 4.0) / 4.0)
 }
@@ -56,7 +57,7 @@ pub(crate) struct Round {
     removed: [usize; 2],
 }
 
-fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, round: &mut Round, told: &mut Answers) {
+fn tell_the_event(index: usize, event: &Event, round: &mut Round, told: &mut Answers) {
     match event {
         Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } => {
             let blood = particles_toward.map_or_else(|| "no blood".into(), words);
@@ -79,7 +80,6 @@ fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, round: &mut Ro
                 told.say(format_args!("tells of a push {fighter} {limb} {} {kind:?}", words(*force)));
             }
         }
-        Event::TookDamage { damage } => brawl.fighters[index].controller.on_take_damage(*damage, 0.0),
         Event::Burned { force } => {
             if round.is_online {
                 told.say(format_args!("tells of a push {index} {} VelocityChange", words(*force)));
@@ -96,7 +96,7 @@ fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, round: &mut Ro
 
 pub(crate) fn tell_what_happened(brawl: &mut Brawl, index: usize, round: &mut Round, told: &mut Answers) {
     for event in std::mem::take(&mut brawl.fighters[index].events) {
-        tell_the_event(brawl, index, &event, round, told);
+        tell_the_event(index, &event, round, told);
     }
 }
 
@@ -168,6 +168,24 @@ fn crush(brawl: &mut Brawl, stage: &mut Stage, (index, limb): (usize, Limb), dam
     stage.scene.place(head, &place_of_the_head);
 }
 
+fn pass_a_killing_floor(brawl: &mut Brawl, stage: &mut Stage, round: &mut Round, dice: &mut Dice, told: &mut Answers) {
+    let at = |position| Transform { position, rotation: Quat::IDENTITY };
+    for own in &brawl.fighters {
+        stage.scene.place(own.body(Limb::Torso), &at(way(dice)));
+    }
+    brawl.levels.get_mut(&MAP).expect("a map").write(stage, 0, at(way(dice)));
+    brawl.killing_floors = vec![0];
+    brawl.pass_the_killing_floors(stage);
+    let dies = |own: &Fighter| own.events.iter().any(|event| matches!(event, Event::Died));
+    let the_list_changes = brawl.fighters.iter().any(dies);
+    for index in 0..2 {
+        tell_what_happened(brawl, index, round, told);
+    }
+    if the_list_changes {
+        told.say("it fails");
+    }
+}
+
 fn hurt(
     brawl: &mut Brawl,
     stage: &mut Stage,
@@ -234,6 +252,11 @@ fn hurt(
             told.ask("KineticEnergy", Some(bits(BodyPart::kinetic_energy(mass, velocity))));
         }
         18 => BlockHandler::do_block(brawl, &mut stage.random, index),
+        21 => pass_a_killing_floor(brawl, stage, round, dice, told),
+        22 => {
+            let alive: Vec<usize> = (0..2).filter(|index| !brawl.fighters[*index].info.is_dead).collect();
+            BlackHole::on_match_ended(brawl, &alive);
+        }
         _ => crush(brawl, stage, (index, limb), damager, dice),
     }
     tell_what_happened(brawl, index, round, told);
@@ -306,7 +329,7 @@ fn fight(dice: &mut Dice, told: &mut Answers) {
     let level = Level::new(&mut stage, &heavy_piece([0.0; 3]), Luck::of(|_, [least, _]| least));
     brawl.levels.insert(MAP, level);
     for _ in 0..25 {
-        let (index, what) = (dice.roll(2) as usize, dice.roll(21));
+        let (index, what) = (dice.roll(2) as usize, dice.roll(23));
         told.say(format_args!("{what} {index}"));
         hurt(&mut brawl, &mut stage, (index, what, &mut round), dice, told);
         tell(&mut brawl, index, &round, told);

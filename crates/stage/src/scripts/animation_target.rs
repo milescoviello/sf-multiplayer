@@ -1,4 +1,4 @@
-use sf_maps::{Animated, Call};
+use sf_maps::{AnimationType, Call};
 use sf_physics::math::Vec3;
 
 use crate::moment::Moment;
@@ -57,10 +57,10 @@ pub fn set_axes(target: &mut impl AnimationTarget, property: Property, uses: [bo
     target.set(property, Vec3 { x: axis(0, now.x), y: axis(1, now.y), z: axis(2, now.z) });
 }
 
-pub fn animated_by(value: f32, base: Vec3, animation_type: Animated) -> impl Fn(usize) -> f32 {
+pub fn animated_by(value: f32, base: Vec3, animation_type: AnimationType) -> impl Fn(usize) -> f32 {
     let base = base.to_array();
     move |axis| match animation_type {
-        Animated::Position => value + base[axis],
-        Animated::Scale => value * base[axis],
+        AnimationType::Position => value + base[axis],
+        AnimationType::Scale => value * base[axis],
     }
 }

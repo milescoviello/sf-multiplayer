@@ -67,6 +67,7 @@ static class Program
             Library.Record(answers);
             MapScripts.Record(answers);
             FighterScripts.Record(answers);
+            Breakables.Record(answers);
             TextExamples.Record(answers);
             ControllerExamples.Record(answers);
             Leftovers.Record(answers);
@@ -85,6 +86,7 @@ static class Program
             Rest.Record(answers);
             Fractures.Record(answers);
             Dust.Record(answers);
+            Looks.Record(answers);
         }
         Environment.Exit(0);
         return 0;

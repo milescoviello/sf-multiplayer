@@ -15,6 +15,7 @@ use crate::projectile_collision::ProjectileCollision;
 use crate::puppet::{GUN, cube, heavy_piece};
 use crate::ray_cast_forward::RaycastHit;
 use crate::shots::{Bullet, BulletState, BurstKind, Flight, Holder, Volley};
+use crate::spawn_object::SpawnObject;
 use crate::steam_stats_and_achievements::STAT_SNIPERKILLS_KEY;
 use crate::weapons_that_lie::{bring_the_fighters, rush, tell_of_the_blow, thrust};
 use crate::{Brawl, Event, Limb, MAP};
@@ -209,6 +210,49 @@ impl Range {
             }
         }
     }
+}
+
+fn told_of(volley: &Volley) -> String {
+    let Quat { x, y, z, w } = volley.root.rotation;
+    let turn = list([x, y, z, w].map(|part| f64::from(part).mul_add(4096.0, 0.5).floor()));
+    let masks = list(volley.bullets.iter().map(|bullet| bullet.forward.mask.cast_signed()));
+    format!("makes {} {turn} {masks}", words(volley.root.position))
+}
+
+#[test]
+fn what_a_shot_leaves_behind_spares_who_fired_it() {
+    compare("SpawnObject", |dice, told| {
+        let (mut stage, mut brawl, _) = bring_the_fighters(dice);
+        let mut leaves = brawl.anatomy.armory[GUN].shot.clone().expect("a shot");
+        leaves.flights = dice.some(1, 3, |dice, _| {
+            let mut flight = leaves.flights[0].clone();
+            flight.settings.forward.mask = dice.of(&[u32::MAX, 255]);
+            flight.settings.forward.dont_change_mask = dice.one_in(3);
+            flight
+        });
+        leaves.turns = (0..leaves.flights.len()).collect();
+        brawl.anatomy.bursts = Arc::new(vec![leaves]);
+        let own = SpawnObject {
+            obj: 0,
+            can_only_be_called_once: dice.chance(),
+            identity_rotation: dice.chance(),
+            mirror_layers: dice.chance(),
+        };
+        let damager = dice.roll(2) as usize;
+        brawl.fire(&mut stage, damager, GUN, Vec3::ZERO, vec3(0.0, 0.0, 1.0));
+        let mut volley = brawl.volleys.pop().expect("a volley");
+        for _ in 0..3 {
+            let bullet = &mut volley.bullets[0];
+            bullet.at = spread(dice);
+            bullet.turn = from_euler_degrees([dice.roll(360) as f32, 0.0, 0.0]);
+            own.go(&mut brawl, &mut stage, bullet, volley.shooter);
+            let made = std::mem::take(&mut brawl.volleys);
+            for volley in &made {
+                told.say(told_of(volley));
+            }
+            told.say(made.len());
+        }
+    });
 }
 
 #[test]

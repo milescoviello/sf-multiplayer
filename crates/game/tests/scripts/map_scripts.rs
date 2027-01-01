@@ -1,6 +1,6 @@
 use sf_maps::{
-    Animated, AreaSpawner, Body, Call, CallAction, Collider, ConstantForce, DelayedSpawn, LavaFlow, Node, Part,
-    PathMover, Shape, SnakeSpawn, SpawnObject, StateAnimation, StateCurve, Surface, Tree,
+    AnimationType, AreaSpawner, Body, Call, CallAction, Collider, ConstantForce, DelayedSpawn, LavaFlow, Node, Part,
+    PathMover, Shape, Spawn, SpawnObject, StateAnimation, StateCurve, Surface, Tree,
 };
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
@@ -385,7 +385,7 @@ fn snake_spawner() {
         let spawns = dice.some(0, 3, |dice, _| {
             let spawnable = dice.roll(3) as u16;
             let rotation = [dice.roll(360) as f32, dice.of(&[0.0, 180.0]), 0.0];
-            SnakeSpawn { spawnable, rotation, position: at(dice).to_array() }
+            Spawn { spawnable, rotation, position: at(dice).to_array() }
         });
         Part::SnakeSpawner { spawns }.into()
     });
@@ -449,7 +449,7 @@ fn ghost_platform() {
         let start_on = dice.chance();
         let ghost = Part::GhostPlatform { on_seconds, off_seconds, start_after, start_on, send_rate: 5.0 };
         let animation = StateAnimation {
-            animates: Animated::Scale,
+            animates: AnimationType::Scale,
             starts_in_first: true,
             rect_scale: false,
             scale_with_time_scale: true,

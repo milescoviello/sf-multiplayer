@@ -43,6 +43,10 @@ impl RenderObjectData {
         }
     }
 
+    pub fn without_a_material(queue: u32, middle: Vec3) -> Self {
+        Self { queue, shader: 0, ..Self::of_a_canvas(middle) }
+    }
+
     pub fn in_the_order_of_drawing(&self, other: &Self) -> Ordering {
         let is_see_through = |own: &Self| own.queue > LAST_OPAQUE_QUEUE;
         let compare = if is_see_through(self) { back_to_front } else { front_to_back };
@@ -72,9 +76,12 @@ impl RuntimeNumbers {
 
     pub fn data(&self, (material, queue): (usize, u32), layer: (i16, i16), middle: Vec3) -> RenderObjectData {
         let (shader, number) = self.material(material);
-        let (node, material_index, mesh) = (usize::MAX, 0, 0);
-        let distance = -depth(middle);
-        RenderObjectData { node, material_index, layer, queue, distance, shader, material: number << 20, mesh }
+        RenderObjectData {
+            layer,
+            shader,
+            material: number << 20,
+            ..RenderObjectData::without_a_material(queue, middle)
+        }
     }
 
     pub fn mesh(&self, index: usize) -> u32 {

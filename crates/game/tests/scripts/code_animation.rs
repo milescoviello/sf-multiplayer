@@ -1,4 +1,4 @@
-use sf_maps::{Animated, Call, StateAnimation, StateCurve, UnityRandom};
+use sf_maps::{AnimationType, Call, StateAnimation, StateCurve, UnityRandom};
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::{AnimationTarget, CodeAnimation, CodeStateAnimation, Frame, Property};
 
@@ -89,7 +89,7 @@ impl Moving {
     fn new(name: &'static str, is_awake: bool, dice: &mut Dice) -> Self {
         let hosts = dice.chance();
         let is_online = dice.one_in(3);
-        let animates = dice.of(&[Animated::Scale, Animated::Position]);
+        let animates = dice.of(&[AnimationType::Scale, AnimationType::Position]);
         let (looping, play_on_awake) = (dice.one_in(4), dice.chance());
         let (disables_object, in_real_time) = (dice.one_in(4), dice.chance());
         let axes = [(); 3].map(|()| dice.chance());
@@ -197,7 +197,7 @@ fn an_animation_plays_as_in_the_game() {
 fn a_state_animation_switches_as_in_the_game() {
     compare("CodeStateAnimation", |dice, answers| {
         let (_, _, mut place) = place(dice);
-        let animates = dice.of(&[Animated::Scale, Animated::Position]);
+        let animates = dice.of(&[AnimationType::Scale, AnimationType::Position]);
         let (starts_in_first, rect_scale, scale_with_time_scale) = (dice.chance(), dice.chance(), dice.chance());
         let axes = [(); 3].map(|()| dice.chance());
         let state = |dice: &mut Dice, last: f32| StateCurve {

@@ -10,9 +10,14 @@ use crate::resources_manager::ResourcesManager;
 use crate::scene::{Kind, Level, Marked, Scene, Thing, in_words};
 use crate::workshop_data::WorkshopData;
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MapSettings {
+    pub theme: usize,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct LevelManager {
-    pub theme: usize,
+    pub current_map_settings: MapSettings,
     level_objects: Vec<LevelObject>,
     weapon_objects: Vec<WeaponObject>,
     placed_level_objects: Vec<LevelObjectId>,
@@ -245,7 +250,7 @@ impl LevelManager {
     }
 
     pub fn set_new_map_theme(&mut self, theme: usize, scene: &mut impl Scene) {
-        self.theme = theme;
+        self.current_map_settings.theme = theme;
         scene.info(format!("New Theme Is Set! {theme}"));
     }
 
@@ -254,7 +259,7 @@ impl LevelManager {
         resources: &ResourcesManager,
         scene: &mut impl Scene,
     ) -> Result<(), EditorError> {
-        let theme = self.theme;
+        let theme = self.current_map_settings.theme;
         for id in self.placed_level_objects.clone() {
             let own = self.level_object_mut(id);
             if own.has_vegetation() {
@@ -301,7 +306,7 @@ impl LevelManager {
         scene.set_local_scale(thing, scale);
         let name = scene.name(of);
         let id = self.new_level_object(thing, &name, mirror, Some(saved.props_seed), scene);
-        let theme = self.theme;
+        let theme = self.current_map_settings.theme;
         let own = self.level_object_mut(id);
         if own.has_vegetation() {
             own.add_vegetation_props(saved.props_seed, resources, theme, scene)?;

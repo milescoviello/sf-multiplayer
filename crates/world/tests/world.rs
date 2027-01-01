@@ -3,9 +3,9 @@ use std::sync::Arc;
 use sf_characters::puppet::{GUN, puppet};
 use sf_characters::{Report, Stance};
 use sf_maps::{
-    Accepts, Animated, Body, Call, CallAction, Collider, Curve, DelayedSpawn, Destructible, EffectId, Explosion,
-    GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene, StatWords, StateAnimation,
-    StateCurve, Surface, Synced, Travel, Tree, UnityRandom,
+    AcceptedCollisions, AnimationType, Body, Call, CallAction, Collider, Curve, DelayedSpawn, Destructible, EffectId,
+    Explosion, GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene, StatWords,
+    StateAnimation, StateCurve, Surface, Synced, Travel, Tree, UnityRandom,
 };
 use sf_protocol::{MsgType, channel};
 use sf_world::{GameFiles, ObjectState, PlayerUpdate, Shot, World};
@@ -88,7 +88,7 @@ fn blast() -> Tree {
     alone("Blast", vec![Part::Explosion(explosion), Part::RemoveAfter { seconds: 1.0 }])
 }
 
-fn stands_still(animates: Animated) -> StateAnimation {
+fn stands_still(animates: AnimationType) -> StateAnimation {
     let curve = || StateCurve { curve: Curve { keys: vec![] }, duration: 1.0, multiplier: 1.0 };
     StateAnimation {
         animates,
@@ -105,7 +105,7 @@ fn stands_still(animates: Animated) -> StateAnimation {
 fn start_scene() -> StartScene {
     let wall = |name: &str, z: f32| Node { parent: None, ..node(name, [0.0, z], [4.0, 9.0, 1.0], vec![solid()]) };
     let travel = Travel {
-        map: stands_still(Animated::Position),
+        map: stands_still(AnimationType::Position),
         starts_at: [0.0; 3],
         players: Curve { keys: vec![] },
         players_seconds: 1.0,
@@ -133,11 +133,11 @@ fn start_scene() -> StartScene {
 fn world() -> World {
     let platform =
         Part::GhostPlatform { on_seconds: 9.0, off_seconds: 9.0, start_after: 1.0, start_on: true, send_rate: 1.0 };
-    let blink = Part::StateAnimation(stands_still(Animated::Scale));
+    let blink = Part::StateAnimation(stands_still(AnimationType::Scale));
     let trips = Part::CollisionEvent {
         calls: vec![Call { node: 5, action: CallAction::RockFall }],
         ignore_seconds: 0.0,
-        accepts: Accepts::Player,
+        accepts: AcceptedCollisions::Player,
     };
     let rains =
         Part::ObjectSpawner { spawnable: 0, start_delay: 0.0, rate: 0.5, random: 0.0, limit: 1, sync_position: false };

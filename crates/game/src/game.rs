@@ -407,10 +407,6 @@ impl Game {
             self.tell_the_others(*player, event);
             match event {
                 Event::Died => self.kill_player(*player),
-                Event::TookDamage { damage } => {
-                    let now = self.brawl.time_since_level_load;
-                    self.brawl.fighters[*player].controller.on_take_damage(*damage, now);
-                }
                 Event::FellOut { .. } => self.count_a_fall_out(),
                 _ => {}
             }

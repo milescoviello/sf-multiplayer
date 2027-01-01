@@ -1,5 +1,5 @@
 use sf_maps::sound::{Song, SoundId};
-use sf_maps::{Curve, Key, UnityRandom};
+use sf_maps::{Curve, GameMap, Key, UnityRandom};
 use sf_physics::math::vec3;
 use sf_stage::{IceDestructionAudio, PlayRandomClip};
 
@@ -85,8 +85,11 @@ fn the_music_plays_as_in_the_game() {
                 tell_all(answers, &mut own);
             }
             if dice.one_in(6) {
-                map_info::start(&mut own, dice.chance().then_some(&special[0]));
+                let song = dice.chance().then_some(&special[0]);
+                let map = GameMap { dont_spawn_bots: dice.chance(), ..GameMap::default() };
+                map_info::start(&mut own, song);
                 tell_all(answers, &mut own);
+                answers.say(format_args!("bots may come {}", yes(map.can_spawn_bots())));
             }
             if dice.one_in(8) {
                 let sends_an_ability = dice.chance();

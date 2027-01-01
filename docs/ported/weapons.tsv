@@ -1,7 +1,7 @@
 EnableObjectIfActive.Start	inline	crates/characters/src/zones.rs::Brawl::aim_the_zones	the weapon is the one in the hand	alike in arms/w35
 EnableObjectIfActive.Update	inline	crates/characters/src/zones.rs::Brawl::aim_the_zones	a zone is on while its weapon is active	alike in arms/w35
 AddForceByTrigger.OnTriggerStay	inline	crates/characters/src/zones.rs::Brawl::feel	Effect::Blows	alike in arms/w35
-InitWeaponPickUpOnAwake.Awake	inline	crates/game/src/multiplayer_manager.rs::Game::note_what_the_map_shares	weapons that are switched off are listed as well	
+InitWeaponPickUpOnAwake.Awake	port	crates/game/src/init_weapon_pick_up_on_awake.rs#awake	Game::note_what_the_map_shares lists the weapon	recorded in crates/game/tests/scripts/answers.tsv#InitWeaponPickUpOnAwake
 EnableParticleIfActive.Start	inline	crates/client/src/enable_particle_if_active.rs::EnableParticleIfActive::update	the weapon is the one in the hand	recorded in crates/game/tests/scripts/answers.tsv#EnableParticleIfActive
 EnableParticleIfActive.Update	port	crates/client/src/enable_particle_if_active.rs::EnableParticleIfActive::update		recorded in crates/game/tests/scripts/answers.tsv#EnableParticleIfActive
 EnableParticleIfActive.OnDisable	inline	crates/client/src/enable_particle_if_active.rs::EnableParticleIfActive::update	a weapon that is put away is not active	recorded in crates/game/tests/scripts/answers.tsv#EnableParticleIfActive
