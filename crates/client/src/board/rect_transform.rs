@@ -1,10 +1,11 @@
 use glam::{Vec2, Vec3};
+use sf_maps::draw::Frame;
 use sf_physics::math;
 
 use super::{Board, Laid};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct RectTransform {
+pub struct RectTransform {
     anchored_position: [f32; 2],
     size_delta: [f32; 2],
     pivot: [f32; 2],
@@ -14,7 +15,36 @@ fn each(make: impl Fn(usize) -> f32) -> [f32; 2] {
     [make(0), make(1)]
 }
 
+fn are_close(a: f32, b: f32) -> bool {
+    const LAST_DIGITS: u32 = 10;
+    let have_one_sign = a.is_sign_negative() == b.is_sign_negative();
+    let are_zero = a.abs().to_bits() == 0 && b.abs().to_bits() == 0;
+    are_zero || have_one_sign && a.to_bits().abs_diff(b.to_bits()) <= LAST_DIGITS
+}
+
 impl RectTransform {
+    pub fn without_a_parent(Frame { position, size, pivot, .. }: Frame) -> Self {
+        Self { anchored_position: position, size_delta: size, pivot }
+    }
+
+    fn local_position(&self) -> [f32; 2] {
+        each(|axis| {
+            let before = self.size_delta[axis] * self.pivot[axis];
+            before + (self.anchored_position[axis] - before)
+        })
+    }
+
+    /// The engine works out the anchors from a place and the place from the anchors again, so it ends a little beside.
+    pub fn set_local_position(&mut self, to: [f32; 2]) -> [f32; 2] {
+        let from = self.local_position();
+        let anchored = each(|axis| (to[axis] + self.anchored_position[axis]) - from[axis]);
+        if (0..2).all(|axis| are_close(anchored[axis], self.anchored_position[axis])) {
+            return to;
+        }
+        self.anchored_position = anchored;
+        self.local_position()
+    }
+
     fn rest_of_the_pivot(&self) -> [f32; 2] {
         self.pivot.map(|share| 1.0 - share)
     }

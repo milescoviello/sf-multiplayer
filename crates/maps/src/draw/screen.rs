@@ -416,7 +416,7 @@ impl Art {
             code_animation,
             state_animation,
             is_mask: ["Mask", "RectMask2D"].into_iter().any(|name| script(name).is_some()),
-            stays_at_origin: script("OrigoMeBro").is_some(),
+            stays_at_origin: script("OrigoMeBro").map(Component::is_enabled).transpose()?.unwrap_or(false),
             has_its_own_matrix: script("TextMeshPro").is_some()
                 || raw.components.iter().any(|part| part.class == CANVAS),
             selects_itself: script("SelectMe").is_some(),

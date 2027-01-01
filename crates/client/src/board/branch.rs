@@ -6,7 +6,7 @@ const AS_LARGE: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 /// The engine multiplies from the element up to the root, and its inverse is a product of inverses. A general inverse or
 /// another order ends in other last bits, and letters then stand a hair beside.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Branch {
     own_and_parents: Vec<Local>,
 }
@@ -31,10 +31,24 @@ fn through([x, y, z]: [Vec3; 3], of: Vec3) -> Vec3 {
     (x * of.x + y * of.y) + z * of.z
 }
 
+impl FromIterator<Local> for Branch {
+    fn from_iter<T: IntoIterator<Item = Local>>(own_and_parents: T) -> Self {
+        Self { own_and_parents: own_and_parents.into_iter().collect() }
+    }
+}
+
 impl Branch {
     #[must_use]
     pub fn holding(&self, own: Local) -> Self {
         Self { own_and_parents: std::iter::once(own).chain(self.own_and_parents.iter().copied()).collect() }
+    }
+
+    pub fn local_position(&self) -> Vec3 {
+        self.own_and_parents[0].position
+    }
+
+    pub fn set_local_position(&mut self, to: Vec3) {
+        self.own_and_parents[0].position = to;
     }
 
     pub fn inverse_point(&self, at: Vec3) -> Vec3 {
@@ -43,7 +57,7 @@ impl Branch {
 
     pub fn put_at(&mut self, at: Vec3) {
         let parents = object(&self.own_and_parents[1..]);
-        self.own_and_parents[0].position = parents.inverse_point(at);
+        self.set_local_position(parents.inverse_point(at));
     }
 
     pub fn turn_to(&mut self, rotation: Quat) {
