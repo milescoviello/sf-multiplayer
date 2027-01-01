@@ -10,6 +10,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The client without Unity also draws these maps faster while they are played: Lava7 with 1.6 times as many pictures a
   second.
 
+## 2027-01-01: bots know who can hit
+
+- Whoever's punch is blocked can neither punch nor block for a second and a half. Bots now come for them at once, and run when it
+  happens to them. They used to walk off to a weapon or stand there.
+- They no longer punch right after somebody else did, which only throws them back.
+
 ## 2027-01-01: bots get out of the way
 
 - Bots see where a sweeping laser or a pusher will be and step back, go on or jump before it gets there. They ran into them.
