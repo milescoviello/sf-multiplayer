@@ -84,6 +84,17 @@ pub struct Paint {
     pub metallic_cutoff: [f32; 2],
 }
 
+impl Paint {
+    /// The shaders for particles know no `_Color`, though many of their materials still keep one.
+    pub fn tinted(&self, own: [f32; 4]) -> [f32; 4] {
+        match self.shading {
+            Shading::Sprite => std::array::from_fn(|part| self.color[part] * own[part]),
+            shading if shading.uses_particle_colour() => own,
+            _ => self.color,
+        }
+    }
+}
+
 const WHITE: [f32; 4] = [1.0; 4];
 
 impl Shapes {
@@ -353,7 +364,24 @@ impl ImageGroups {
 
 #[cfg(test)]
 mod tint_tests {
-    use super::in_eight_bits;
+    use super::{Paint, Shading, in_eight_bits};
+
+    #[test]
+    fn a_particle_has_its_own_color_whatever_its_material_keeps() {
+        let yellow = |shading| Paint {
+            shading,
+            queue: 3000,
+            image: None,
+            color: [1.0, 0.9, 0.2, 1.0],
+            emission: [0.5; 4],
+            uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
+            metallic_cutoff: [0.0; 2],
+        };
+        let wind = [1.0, 0.5, 1.0, 1.0];
+        assert_eq!(yellow(Shading::ParticleBlended).tinted(wind), wind);
+        assert_eq!(yellow(Shading::Sprite).tinted(wind), [1.0, 0.45, 0.2, 1.0]);
+        assert_eq!(yellow(Shading::Unlit).tinted(wind), [1.0, 0.9, 0.2, 1.0]);
+    }
 
     #[test]
     fn a_sprite_has_its_tint_in_whole_steps_as_in_the_game() {

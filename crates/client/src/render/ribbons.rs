@@ -19,13 +19,13 @@ pub struct Ribbons {
 }
 
 pub fn flat(outline: &Outline) -> Vec<Vertex> {
-    let corner = |corner: &Vec2| Vertex {
+    let corner = |(corner, place): (&Vec2, &Vec2)| Vertex {
         position: [0.0, corner.y, corner.x],
         normal: [-1.0, 0.0, 0.0],
         color: [255; 4],
-        uv: [0.0; 2],
+        uv: place.to_array(),
     };
-    outline.corners.iter().map(corner).collect()
+    outline.corners.iter().zip(&outline.places_in_the_texture).map(corner).collect()
 }
 
 impl Ribbon {
@@ -56,14 +56,13 @@ impl Ribbon {
         drawing: &mut Drawing<'_>,
         numbers: &RuntimeNumbers,
         outline: &Outline,
-        tinted: [f32; 4],
+        own_color: [f32; 4],
     ) -> Option<Draw> {
         if outline.triangles.is_empty() {
             return None;
         }
-        let Paint { shading, queue, color, emission, uv_scale_offset, metallic_cutoff, .. } = self.paint;
-        let color =
-            if shading.uses_particle_colour() { std::array::from_fn(|part| color[part] * tinted[part]) } else { color };
+        let Paint { shading, queue, emission, uv_scale_offset, metallic_cutoff, .. } = self.paint;
+        let color = self.paint.tinted(own_color);
         let rows = Mat4::IDENTITY.transpose().to_cols_array_2d();
         let rows = [rows[0], rows[1], rows[2]];
         let place = Instance { rows, color, emission, uv_scale_offset, metallic_cutoff, is_batched: 0 };

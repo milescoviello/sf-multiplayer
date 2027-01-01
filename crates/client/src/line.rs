@@ -21,6 +21,10 @@ struct Shape {
     whole: f32,
 }
 
+fn across([first, second]: [Vec2; 2]) -> [(Vec2, f32); 2] {
+    [(first, 1.0), (second, 0.0)]
+}
+
 fn crossing(first: Vec2, second: Vec2) -> Vec2 {
     const STEEPEST: f32 = 100_000.0;
     const PARALLEL_WITHIN: f32 = 1e-5;
@@ -70,7 +74,7 @@ impl Shape {
         }
     }
 
-    fn corner(&self, index: usize, half: f32, vertices: i32, strip: &mut Vec<Vec2>) {
+    fn corner(&self, index: usize, half: f32, vertices: i32, strip: &mut Vec<(Vec2, f32)>) {
         let [from, to] = [self.sides[index], self.sides[index + 1]].map(|side| side.y.atan2(side.x));
         let turn = match to - from {
             turn if turn < -PI => turn + TAU,
@@ -82,16 +86,17 @@ impl Shape {
         for step in 0..=vertices {
             let side = Vec2::from_angle(turn / vertices as f32 * step as f32).rotate(self.sides[index]);
             let pair = [inside, inside + side * 2.0 * half * bends_to];
-            strip.extend(if bends_to < 0.0 { [pair[1], pair[0]] } else { pair });
+            strip.extend(across(if bends_to < 0.0 { [pair[1], pair[0]] } else { pair }));
         }
     }
 
-    fn cap(&self, index: usize, half: f32, vertices: i32, strip: &mut Vec<Vec2>) {
+    fn cap(&self, index: usize, half: f32, vertices: i32, strip: &mut Vec<(Vec2, f32)>) {
         let (center, is_the_end) = (self.points[index], index > 0);
         let steps = vertices + 1;
         let turn = if is_the_end { PI } else { -PI } / steps as f32;
         for step in 0..=steps {
             let rim = center + Vec2::from_angle(turn * step as f32).rotate(self.sides[index]) * half;
+            let (center, rim) = ((center, 0.5), (rim, step as f32 / steps as f32));
             strip.extend(if is_the_end { [center, rim] } else { [rim, center] });
         }
     }
@@ -105,8 +110,10 @@ impl Line<'_> {
         let shape = Shape::of(self.points);
         let end = shape.points.len() - 1;
         let mut strip = Vec::new();
+        let mut shares = Vec::new();
         let mut gone = 0.0;
         for (index, point) in shape.points.iter().enumerate() {
+            shares.resize(strip.len(), (gone / shape.whole).clamp(0.0, 1.0));
             gone += shape.distances[index];
             let half = half_width((gone / shape.whole).clamp(0.0, 1.0));
             if (1..end).contains(&index) {
@@ -114,7 +121,7 @@ impl Line<'_> {
                     shape.corner(index, half, self.corner_vertices, &mut strip);
                 } else {
                     let miter = shape.miter(index, half) * half;
-                    strip.extend([*point + miter, *point - miter]);
+                    strip.extend(across([*point + miter, *point - miter]));
                 }
                 continue;
             }
@@ -122,18 +129,21 @@ impl Line<'_> {
                 shape.cap(index, half, self.cap_vertices, &mut strip);
             }
             let side = shape.sides[(index + 1).min(end)] * half;
-            strip.extend([*point - side, *point + side]);
+            strip.extend(across([*point - side, *point + side]));
             if index == end && self.cap_vertices > 0 {
                 shape.cap(index, half, self.cap_vertices, &mut strip);
             }
         }
-        let corners: Vec<Vec2> = strip.into_iter().map(|corner| Vec2::new(-corner.x, corner.y)).collect();
+        shares.resize(strip.len(), (gone / shape.whole).clamp(0.0, 1.0));
+        let corners: Vec<Vec2> = strip.iter().map(|(corner, _)| Vec2::new(-corner.x, corner.y)).collect();
+        let places_in_the_texture =
+            shares.iter().zip(&strip).map(|(share, (_, side))| Vec2::new(*share, *side)).collect();
         let facing_one_way =
             |last: u32| if last.is_multiple_of(2) { [last - 1, last - 2, last] } else { [last - 2, last - 1, last] };
         let triangles = (2..corners.len() as u32).map(facing_one_way).collect();
         let low = self.points.iter().copied().fold(Vec2::INFINITY, Vec2::min);
         let high = self.points.iter().copied().fold(Vec2::NEG_INFINITY, Vec2::max);
-        Outline { corners, triangles, middle: (low + high) / 2.0 }
+        Outline { corners, places_in_the_texture, triangles, middle: (low + high) / 2.0 }
     }
 }
 
@@ -167,6 +177,20 @@ mod tests {
         assert!((reach(&flat, Vec2::X) - 4.0).abs() < 1e-5 && (reach(&flat, Vec2::Y) - 1.0).abs() < 1e-5);
         let round = Line { points: &points, corner_vertices: 0, cap_vertices: 9 }.outline(|way| 0.5 + way / 2.0);
         assert!((reach(&round, Vec2::NEG_X) - 0.5).abs() < 1e-2 && (reach(&round, Vec2::X) - 5.0).abs() < 1e-2);
+    }
+
+    #[test]
+    fn a_picture_runs_along_the_whole_line_and_from_one_side_to_the_other() {
+        let points = [Vec2::ZERO, Vec2::X, Vec2::X * 4.0];
+        let places = |cap_vertices| {
+            let line = Line { points: &points, corner_vertices: 0, cap_vertices }.outline(|_| 0.5);
+            assert_eq!(line.corners.len(), line.places_in_the_texture.len());
+            line.places_in_the_texture.iter().map(|at| [at.x, at.y]).collect::<Vec<_>>()
+        };
+        let flat = [[0.0, 1.0], [0.0, 0.0], [0.25, 1.0], [0.25, 0.0], [1.0, 1.0], [1.0, 0.0]];
+        assert_eq!(places(0), flat);
+        let round_start = [[0.0, 0.0], [0.0, 0.5], [0.0, 0.5], [0.0, 0.5], [0.0, 1.0], [0.0, 0.5]];
+        assert_eq!(places(1)[..6], round_start);
     }
 
     #[test]

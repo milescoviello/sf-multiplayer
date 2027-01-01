@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: the fan blows
+
+- In the client without Unity the wind of the fan is seen: white streaks, as in the game.
+
 ## 2027-01-01: bots that stop before a laser
 
 - A bot no longer runs into a laser that stands between it and its enemy.

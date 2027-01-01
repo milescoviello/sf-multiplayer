@@ -3,7 +3,7 @@ use sf_maps::draw::{Art, ParticleLook, ParticleShape};
 
 use super::pieces::{Paint, Part, paint};
 use super::ribbons::Ribbon;
-use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use super::surfaces::{Instance, Surface, Surfaces, Vertex};
 use super::uploads::Uploaded;
 use super::{Draw, Drawing, Gpu, RuntimeNumbers};
 use crate::particles::{Emitter, Particle};
@@ -75,15 +75,12 @@ impl Kind {
 
     fn instances(&self, emitter: &Emitter) -> Vec<Instance> {
         let Paint { emission, uv_scale_offset, metallic_cutoff, .. } = self.paint;
-        let coloured = self.paint.shading.uses_particle_colour();
-        let tint = if self.paint.shading == Shading::Sprite { self.paint.color } else { [1.0; 4] };
-        let tinted = |color: [f32; 4]| std::array::from_fn(|part| color[part] * tint[part]);
         emitter
             .particles
             .iter()
             .map(|particle| {
                 let rows = Mat4::from(self.placed(emitter, particle)).transpose();
-                let color = if coloured { tinted(emitter.color(particle)) } else { self.paint.color };
+                let color = self.paint.tinted(emitter.color(particle));
                 let rows = [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()];
                 Instance { rows, color, emission, uv_scale_offset, metallic_cutoff, is_batched: 0 }
             })
