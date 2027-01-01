@@ -3,11 +3,12 @@ use std::collections::HashMap;
 use glam::{Mat4, Vec2, Vec3};
 use sf_maps::draw::Art;
 
+use super::pieces::rows;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use super::{Drawing, Gpu};
 use crate::board::{Ink, Sheet};
 
-const PICTURES: Surface = Surface { shading: Shading::Sprite, mirrored: false };
+const PICTURES: Surface = Surface { shading: Shading::Picture, mirrored: false };
 const LETTERS: Surface = Surface { shading: Shading::Letters, mirrored: false };
 
 pub struct Sheets {
@@ -34,11 +35,12 @@ impl Sheets {
             uv: uv.to_array(),
         };
         let vertices: Vec<Vertex> =
-            quads.flat_map(|quad| [0, 1, 2, 0, 2, 3].map(|index| corner(&quad[index]))).collect();
+            quads.flat_map(|quad| [3, 0, 1, 1, 2, 3].map(|index| corner(&quad[index]))).collect();
         if vertices.is_empty() {
             return;
         }
-        let instances: Vec<Instance> = sheets.iter().map(instance).collect();
+        let pixels = pixels_per_unit(clip_from_world, size);
+        let instances: Vec<Instance> = sheets.iter().map(|sheet| instance(sheet, pixels)).collect();
         let (vertices, instances) = (drawing.upload(&vertices), drawing.upload(&instances));
         let pass = &mut drawing.pass;
         pass.set_vertex_buffer(0, vertices.slice());
@@ -82,26 +84,54 @@ fn surface(sheet: &Sheet) -> Surface {
     }
 }
 
-fn instance(sheet: &Sheet) -> Instance {
-    let sharpness = match sheet.ink {
-        Ink::Image => [0.0; 2],
-        Ink::Letters { spread, weight } => [spread, weight],
+fn pixels_per_unit(clip_from_world: Mat4, [width, height]: [u32; 2]) -> Vec2 {
+    let [across, up] = [0, 1].map(|row| clip_from_world.row(row).truncate().length());
+    Vec2::new(across * width as f32, up * height as f32)
+}
+
+fn scale_and_bias_without_perspective(sharpness: f32, edge: f32, pixels_per_unit: Vec2) -> [f32; 2] {
+    let pixel = pixels_per_unit.recip();
+    let scale = sharpness / pixel.length() * 1.5;
+    [scale, edge.mul_add(scale, -0.5)]
+}
+
+fn instance(sheet: &Sheet, pixels_per_unit: Vec2) -> Instance {
+    let [red, green, blue, alpha] = sheet.color;
+    let (scale_and_bias, color) = match sheet.ink {
+        Ink::Image => ([0.0; 2], sheet.color),
+        Ink::Letters { sharpness, edge } => {
+            let scale_and_bias = scale_and_bias_without_perspective(sharpness, edge, pixels_per_unit);
+            (scale_and_bias, [red * alpha, green * alpha, blue * alpha, alpha])
+        }
     };
     Instance {
-        rows: [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]],
-        color: sheet.color,
+        rows: rows(sheet.place),
+        color,
         emission: [0.0; 4],
         uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
-        metallic_cutoff: sharpness,
+        metallic_cutoff: scale_and_bias,
         is_batched: 0,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use glam::{Mat4, Vec3};
+    use glam::{Mat4, Vec2, Vec3};
 
-    use super::left_by_the_masks;
+    use super::{left_by_the_masks, pixels_per_unit, scale_and_bias_without_perspective};
+
+    #[test]
+    fn letters_are_as_sharp_as_they_are_large_on_the_screen() {
+        let view = Mat4::from_scale(Vec3::new(1.0 / 16.0, 1.0 / 9.0, 1.0));
+        let pixels = pixels_per_unit(view, [1920, 1080]);
+        assert_eq!(pixels, Vec2::new(120.0, 120.0));
+        let [scale, bias] = scale_and_bias_without_perspective(0.05, 0.4, pixels);
+        assert!(
+            (scale - 0.05 * 120.0 / 2.0_f32.sqrt() * 1.5).abs() < 1e-5,
+            "a picture twice as large is twice as sharp"
+        );
+        assert!((bias - (0.4 * scale - 0.5)).abs() < 1e-5, "half of a letter's edge lies on each side of its outline");
+    }
 
     #[test]
     fn a_mask_leaves_the_pixels_whose_middle_is_inside() {

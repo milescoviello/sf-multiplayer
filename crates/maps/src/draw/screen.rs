@@ -2,7 +2,7 @@ use super::dont_be_rude::DontBeRude;
 use super::selectable::{Button, Trigger};
 use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
-use crate::extract::components::RECT_TRANSFORM;
+use crate::extract::components::{CANVAS, RECT_TRANSFORM};
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::extract::start_scene::{self, STATISTICS_SCENE, axes, reference, state_animation};
 use crate::managed::{Record, Value, lists_of_a_new};
@@ -82,6 +82,7 @@ pub struct Element {
     pub state_animation: Option<StateAnimation>,
     pub is_mask: bool,
     pub stays_at_origin: bool,
+    pub has_its_own_matrix: bool,
     pub selects_itself: bool,
     pub button: Option<Button>,
     pub triggers: Option<Vec<Trigger>>,
@@ -412,6 +413,8 @@ impl Art {
             state_animation,
             is_mask: ["Mask", "RectMask2D"].into_iter().any(|name| script(name).is_some()),
             stays_at_origin: script("OrigoMeBro").is_some(),
+            has_its_own_matrix: script("TextMeshPro").is_some()
+                || raw.components.iter().any(|part| part.class == CANVAS),
             selects_itself: script("SelectMe").is_some(),
             button: None,
             triggers: None,
@@ -645,6 +648,7 @@ mod tests {
             state_animation: None,
             is_mask: false,
             stays_at_origin: false,
+            has_its_own_matrix: false,
             selects_itself: false,
             button: None,
             triggers: None,

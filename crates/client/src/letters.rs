@@ -1,6 +1,7 @@
 use glam::Vec2;
 use sf_maps::draw::{Along, Font, Glyph, Label, Upward};
 
+const ADDED_TO_THE_WIDTH: f64 = 0.0001;
 const ROUNDING: f32 = 0.0001;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -14,6 +15,11 @@ struct Letter {
     glyph: Option<Glyph>,
     from: f32,
     to: f32,
+}
+
+/// The game's scripts calculate with doubles and round only what they store.
+fn stored(value: f64) -> f32 {
+    value as f32
 }
 
 #[derive(Debug, Default)]
@@ -35,17 +41,24 @@ struct Writing<'a> {
 }
 
 impl Writing<'_> {
-    fn advance(&self, glyph: &Glyph) -> f32 {
-        glyph.advance * if self.label.is_bold { self.font.bold_advance } else { 1.0 } * self.scale * glyph.scale
+    fn scale_of(&self, glyph: &Glyph) -> f64 {
+        f64::from(stored(f64::from(self.scale) * f64::from(glyph.scale)))
+    }
+
+    fn behind(&self, from: f32, glyph: &Glyph) -> f32 {
+        let wider = if self.label.is_bold { self.font.bold_advance } else { 1.0 };
+        stored(f64::from(from) + f64::from(glyph.advance) * f64::from(wider) * self.scale_of(glyph))
     }
 
     fn put(&self, line: &mut Line, before: Option<char>, letter: char) -> bool {
         let Some(glyph) = self.font.glyphs.get(&letter) else { return true };
         let kerning = before.and_then(|before| self.font.kerning.get(&(before, letter)));
-        let from = line.letters.last().map_or(0.0, |last| last.to) + kerning.unwrap_or(&0.0) * self.scale * glyph.scale;
+        let scale = self.scale_of(glyph);
+        let before = f64::from(line.letters.last().map_or(0.0, |last| last.to));
+        let from = stored(before + f64::from(*kerning.unwrap_or(&0.0)) * scale);
         let is_seen = !letter.is_whitespace();
-        let fits = !is_seen || from + glyph.advance * self.scale * glyph.scale <= self.width + ROUNDING;
-        let glyph = Letter { glyph: is_seen.then_some(*glyph), from, to: from + self.advance(glyph) };
+        let fits = !is_seen || f64::from(from) + f64::from(glyph.advance) * scale <= f64::from(self.width);
+        let glyph = Letter { glyph: is_seen.then_some(*glyph), from, to: self.behind(from, glyph) };
         line.letters.push(glyph);
         fits
     }
@@ -97,28 +110,65 @@ impl Writing<'_> {
         (self.font.ascender - self.font.descender) * self.scale + self.step() * lines.saturating_sub(1) as f32
     }
 
-    fn corners(&self, letter: &Letter, glyph: &Glyph, start: Vec2) -> [Corner; 4] {
+    fn corners(&self, letter: &Letter, glyph: &Glyph, above: f32, start: Vec2) -> [Corner; 4] {
         let Font { image_size, spread, bold_padding, normal_padding, italic_slant, baseline, .. } = *self.font;
-        let scale = self.scale * glyph.scale;
         let wider = if self.label.is_bold { bold_padding } else { normal_padding };
         let padding = if self.label.has_extra_padding { self.font.extra_padding } else { self.font.padding };
-        let padding = padding.min(spread - wider);
-        let [size, offset, place] =
-            [Vec2::from(glyph.size), Vec2::from(glyph.offset), Vec2::from(glyph.from_the_top_left)];
-        let left = letter.from + (offset.x - padding - wider) * scale;
-        let right = left + (size.x + 2.0 * (padding + wider)) * scale;
-        let top = (baseline + offset.y + padding) * scale;
-        let bottom = top - (size.y + 2.0 * padding) * scale;
-        let slant = |height: f32| if self.label.is_italic { italic_slant * (height - baseline * scale) } else { 0.0 };
-        let (low, high) = (place - padding - wider, place + size + padding + wider);
-        let uv = |x: f32, from_the_top: f32| Vec2::new(x, image_size[1] - from_the_top) / Vec2::from(image_size);
-        let corner = |x: f32, y: f32, u: f32, v: f32| Corner { at: start + Vec2::new(x + slant(y), y), uv: uv(u, v) };
+        let [padding, wider] = [padding.min(spread - wider), wider].map(f64::from);
+        let [size, offset, place] = [glyph.size, glyph.offset, glyph.from_the_top_left].map(|own| own.map(f64::from));
+        let scale = self.scale_of(glyph);
+        let left = stored(f64::from(letter.from) + (offset[0] - padding - wider) * scale);
+        let right = stored(f64::from(left) + (size[0] + padding * 2.0 + wider * 2.0) * scale);
+        let top = stored((f64::from(baseline) + offset[1] + padding) * scale - f64::from(above));
+        let bottom = stored(f64::from(top) - (size[1] + padding * 2.0) * scale);
+        let slant = if self.label.is_italic { f64::from(italic_slant) } else { 0.0 };
+        let leans = stored(slant * ((offset[1] + padding + wider) * scale));
+        let leans_back = stored(slant * ((offset[1] - size[1] - padding - wider) * scale));
+        let [width, height] = image_size.map(f64::from);
+        let uv_left = stored((place[0] - padding - wider) / width);
+        let uv_right = stored((place[0] + padding + wider + size[0]) / width);
+        let uv_top = stored(1.0 - (place[1] - padding - wider) / height);
+        let uv_bottom = stored(1.0 - (place[1] + padding + wider + size[1]) / height);
+        let corner = |x: f32, y: f32, uv: [f32; 2]| Corner { at: Vec2::new(x, y) + start, uv: uv.into() };
         [
-            corner(left, top, low.x, low.y),
-            corner(right, top, high.x, low.y),
-            corner(right, bottom, high.x, high.y),
-            corner(left, bottom, low.x, high.y),
+            corner(left + leans, top, [uv_left, uv_top]),
+            corner(right + leans, top, [uv_right, uv_top]),
+            corner(right + leans_back, bottom, [uv_right, uv_bottom]),
+            corner(left + leans_back, bottom, [uv_left, uv_bottom]),
         ]
+    }
+
+    fn rises_to_and_falls_to(&self) -> [f32; 2] {
+        [self.font.ascender, self.font.descender].map(|own| stored(f64::from(own) * f64::from(self.scale)))
+    }
+
+    fn lines_further_down(&self, lines: usize) -> Vec<f32> {
+        let [ascender, descender] = self.rises_to_and_falls_to().map(f64::from);
+        let Font { line_height, ascender: highest, descender: lowest, .. } = *self.font;
+        let gap = f64::from(stored(f64::from(line_height) - (f64::from(highest) - f64::from(lowest))));
+        let step = stored(-descender + ascender + (gap + f64::from(self.label.line_spacing)) * f64::from(self.scale));
+        std::iter::successors(Some(0.0), |above| Some(above + step)).take(lines).collect()
+    }
+
+    fn start_of_the_text(&self, [low, high]: [Vec2; 2], last_line: f32) -> Vec2 {
+        let [left, top, _, bottom] = self.label.margins.map(f64::from);
+        let [ascender, descender] = self.rises_to_and_falls_to();
+        let (highest, lowest) = (f64::from(ascender), f64::from(descender - last_line));
+        let y = match self.label.upward {
+            Upward::Top => high.y + stored(-highest - top),
+            Upward::Middle => f32::midpoint(low.y, high.y) + stored(-(highest + top + lowest - bottom) / 2.0),
+            Upward::Bottom => low.y + stored(-lowest + bottom),
+        };
+        Vec2::new(low.x + stored(left), y)
+    }
+
+    fn start_of_a_line(&self, line: &Line) -> f32 {
+        let [width, length] = [self.width, line.length()].map(f64::from);
+        match self.label.along {
+            Along::Left => 0.0,
+            Along::Center => stored(width / 2.0 - length / 2.0),
+            Along::Right => stored(width - length),
+        }
     }
 }
 
@@ -129,8 +179,10 @@ fn in_the_margins(label: &Label, [low, high]: [Vec2; 2]) -> [Vec2; 2] {
 
 impl<'a> Writing<'a> {
     fn new(font: &'a Font, label: &'a Label, size: f32, [low, high]: [Vec2; 2]) -> Self {
-        let scale = size * label.units_per_point / font.point_size * font.scale;
-        Self { font, label, scale, width: (high.x - low.x).max(0.0) }
+        let [size, unit, point_size] = [size, label.units_per_point, font.point_size].map(f64::from);
+        let scale = stored(size / point_size * f64::from(font.scale) * unit);
+        let width = stored(f64::from((high.x - low.x).max(0.0)) + ADDED_TO_THE_WIDTH);
+        Self { font, label, scale, width }
     }
 }
 
@@ -144,7 +196,12 @@ pub fn place_of_a_letter(font: &Font, label: &Label, rect: [Vec2; 2], letter: us
     [Vec2::new(along, middle - half), Vec2::new(along, middle + half)]
 }
 
-pub fn lay(font: &Font, label: &Label, rect: [Vec2; 2]) -> Vec<[Corner; 4]> {
+pub struct Text {
+    pub scale: f32,
+    pub letters: Vec<[Corner; 4]>,
+}
+
+pub fn lay(font: &Font, label: &Label, rect: [Vec2; 2]) -> Text {
     let [low, high] = in_the_margins(label, rect);
     let writing = |size: f32| Writing::new(font, label, size, [low, high]);
     let fits = |size: f32| {
@@ -155,25 +212,15 @@ pub fn lay(font: &Font, label: &Label, rect: [Vec2; 2]) -> Vec<[Corner; 4]> {
     let size = label.fits_between.map_or(label.size, |[least, most]| largest(least, most, fits));
     let writing = writing(size);
     let (lines, _) = writing.lines(&label.text);
-    let (highest, height) = (font.ascender * writing.scale, writing.height(lines.len()));
-    let first = match label.upward {
-        Upward::Top => high.y - highest,
-        Upward::Middle => (low.y + high.y + height) / 2.0 - highest,
-        Upward::Bottom => low.y + height - highest,
-    };
-    let mut corners = Vec::new();
-    for (number, line) in lines.iter().enumerate() {
-        let left_over = high.x - low.x - line.length();
-        let along = match label.along {
-            Along::Left => 0.0,
-            Along::Center => left_over / 2.0,
-            Along::Right => left_over,
-        };
-        let start = Vec2::new(low.x + along, first - writing.step() * number as f32);
+    let down = writing.lines_further_down(lines.len());
+    let start = writing.start_of_the_text(rect, *down.last().unwrap_or(&0.0));
+    let mut letters = Vec::new();
+    for (line, above) in lines.iter().zip(down) {
+        let start = Vec2::new(start.x + writing.start_of_a_line(line), start.y);
         let seen = line.letters.iter().filter_map(|letter| Some((letter, letter.glyph?)));
-        corners.extend(seen.map(|(letter, glyph)| writing.corners(letter, &glyph, start)));
+        letters.extend(seen.map(|(letter, glyph)| writing.corners(letter, &glyph, above, start)));
     }
-    corners
+    Text { scale: writing.scale, letters }
 }
 
 fn largest(least: f32, most: f32, fits: impl Fn(f32) -> bool) -> f32 {
@@ -246,7 +293,7 @@ mod tests {
 
     #[test]
     fn letters_stand_side_by_side_closer_where_the_font_says_so() {
-        let laid = lay(&font(), &label("AB A"), ROOM);
+        let laid = lay(&font(), &label("AB A"), ROOM).letters;
         assert_eq!(top_left(&laid), [Vec2::new(-48.0, 48.0), Vec2::new(-32.0, 48.0), Vec2::new(-2.0, 48.0)]);
         assert_eq!((laid[0][2].at, laid[0][2].uv), (Vec2::new(-32.0, 28.0), Vec2::new(0.5, 0.4)));
     }
@@ -255,18 +302,18 @@ mod tests {
     fn text_goes_on_in_the_next_line_and_sits_in_the_middle() {
         let mut label = label("AAAA AA");
         (label.along, label.upward) = (Along::Center, Upward::Middle);
-        let starts = top_left(&lay(&font(), &label, ROOM));
-        assert_eq!(starts[0], Vec2::new(-38.0, 24.0));
-        assert_eq!(starts[4], Vec2::new(-18.0, -4.0));
+        let starts = top_left(&lay(&font(), &label, ROOM).letters);
+        assert_eq!(starts[0], Vec2::new(-37.999_95, 24.0), "the library makes a line wider by 0.0001");
+        assert_eq!(starts[4], Vec2::new(-17.999_95, -4.0));
         (label.along, label.upward) = (Along::Right, Upward::Bottom);
-        assert_eq!(top_left(&lay(&font(), &label, ROOM))[5], Vec2::new(32.0, -28.0));
+        assert_eq!(top_left(&lay(&font(), &label, ROOM).letters)[5], Vec2::new(32.0001, -28.0));
     }
 
     #[test]
     fn a_line_break_at_the_end_starts_no_line() {
         let starts = |text: &str| {
             let label = Label { upward: Upward::Middle, ..label(text) };
-            top_left(&lay(&font(), &label, ROOM))
+            top_left(&lay(&font(), &label, ROOM).letters)
         };
         assert_eq!(starts("AB\n"), starts("AB"));
         assert_ne!(starts("AB\n\n"), starts("AB"));
@@ -276,11 +323,11 @@ mod tests {
     fn text_shrinks_to_fit_or_is_cut() {
         let mut label = label("AAAAAAAAAA");
         label.wraps = false;
-        assert_eq!(lay(&font(), &label, ROOM).len(), 10);
+        assert_eq!(lay(&font(), &label, ROOM).letters.len(), 10);
         label.is_cut = true;
-        assert_eq!(lay(&font(), &label, ROOM).len(), 5);
+        assert_eq!(lay(&font(), &label, ROOM).letters.len(), 5);
         label.fits_between = Some([4.0, 40.0]);
-        let laid = lay(&font(), &label, ROOM);
+        let laid = lay(&font(), &label, ROOM).letters;
         assert_eq!((laid.len(), laid[9][1].at.x), (10, 49.0));
     }
 

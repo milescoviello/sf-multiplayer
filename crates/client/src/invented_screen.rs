@@ -16,6 +16,7 @@ pub fn element(parent: Option<usize>, name: &str) -> Element {
         state_animation: None,
         is_mask: false,
         stays_at_origin: false,
+        has_its_own_matrix: false,
         selects_itself: false,
         button: None,
         triggers: None,

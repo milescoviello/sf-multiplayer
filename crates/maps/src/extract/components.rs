@@ -12,6 +12,7 @@ pub const CAPSULE_COLLIDER: i32 = 136;
 pub const CHARACTER_JOINT: i32 = 144;
 pub const CONFIGURABLE_JOINT: i32 = 153;
 pub const RECT_TRANSFORM: i32 = 224;
+pub const CANVAS: i32 = 223;
 
 #[derive(Clone)]
 pub struct GameObject {
