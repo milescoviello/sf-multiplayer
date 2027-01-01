@@ -83,6 +83,7 @@ pub enum Routine {
     RemoveMap { map: u64, until: f64 },
     PrepareMapForTravel { until: f64 },
     HideMapInfo { until: f64 },
+    ShowTheErrorText { until: f64 },
     InitSyncedObjects { until: f64 },
     StartCountdownAfterSeconds { timer: f32 },
     CountDown { until: f64 },
@@ -157,6 +158,7 @@ impl Game {
                 Routine::RemoveMap { map, until } => self.remove_map(map, until),
                 Routine::PrepareMapForTravel { until } => self.let_the_map_go(until),
                 Routine::HideMapInfo { until } => self.hide_the_map_info(until),
+                Routine::ShowTheErrorText { until } => self.show_the_error_text(until),
                 Routine::InitSyncedObjects { until } => self.let_the_players_go(until),
                 Routine::StartCountdownAfterSeconds { timer } => self.start_countdown_after_seconds(timer),
                 Routine::CountDown { until } => self.count_down(until),
@@ -189,7 +191,9 @@ impl Game {
 
     /// The game would load both maps when a host changes the map twice in a row, and each player could see another one.
     pub(crate) fn stop_the_travel_underway(&mut self) {
-        self.manager.routines.retain(|routine| matches!(routine, Routine::RemoveMap { .. }));
+        self.manager
+            .routines
+            .retain(|routine| matches!(routine, Routine::RemoveMap { .. } | Routine::ShowTheErrorText { .. }));
         self.manager.moving.clear();
         self.manager.maps.asked_for = None;
         self.manager.is_loading = false;
@@ -406,6 +410,15 @@ impl Game {
             self.manager.routines.push(Routine::InitSyncedObjects { until: self.realtime + SYNCED_AFTER });
         } else {
             self.manager.routines.push(Routine::HideMapInfo { until: self.realtime + SHOWS_THE_MAP_INFO_FOR });
+        }
+    }
+
+    /// The text of the loading screen takes one random number when it is on for the first time.
+    fn show_the_error_text(&mut self, until: f64) {
+        if self.is_waiting(until) {
+            self.manager.routines.push(Routine::ShowTheErrorText { until });
+        } else if !std::mem::replace(&mut self.manager.error_text_is_awake, true) {
+            self.stage.random.between(0.0, 1.0);
         }
     }
 
