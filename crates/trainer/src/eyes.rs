@@ -11,6 +11,7 @@ use crate::view::View;
 pub struct Eyes {
     memory: Memory,
     view: Option<View>,
+    seen_at: f64,
     pub routes: Routes,
 }
 
@@ -28,7 +29,11 @@ impl Eyes {
     }
 
     fn open(&mut self, game: &mut Game) {
-        let view = View::of(game);
+        let mut view = View::of(game);
+        if let Some(before) = &self.view {
+            view.follow(before, (game.brawl.clock - self.seen_at) as f32);
+        }
+        self.seen_at = game.brawl.clock;
         self.routes.update(game, &view);
         self.view = Some(view);
     }

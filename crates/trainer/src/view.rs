@@ -39,6 +39,7 @@ pub struct Solid {
     pub place: Transform,
     pub velocity: Vec3,
     pub is_on: bool,
+    pub was_at: Option<(Transform, f32)>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -156,6 +157,17 @@ impl Solid {
 
     pub fn reach(&self) -> f32 {
         reach_of(&self.form)
+    }
+
+    // A laser that sweeps is no body with a speed: what it does shows only in where it was before.
+    pub fn velocity_at(&self, point: Vec3) -> Vec3 {
+        let Some((before, seconds)) = &self.was_at else { return self.velocity };
+        (point - before.point(self.place.inverse().point(point))) * (1.0 / seconds)
+    }
+
+    pub fn moves(&self) -> bool {
+        const STANDS_BELOW: f32 = 2.0;
+        self.was_at.is_some() || self.velocity.magnitude() > STANDS_BELOW
     }
 
     pub fn nearest_to(&self, from: Vec3) -> Vec3 {
@@ -277,15 +289,34 @@ impl View {
             Some(body) => {
                 let moved = &scene.bodies[body];
                 Some(Solid {
+                    was_at: None,
                     form: shape.form.clone(),
                     place: moved.pose().child(&shape.place),
                     velocity: moved.velocity,
                     is_on: true,
                 })
             }
-            None => Some(Solid { form: shape.form.clone(), place: shape.place, velocity: Vec3::ZERO, is_on: true }),
+            None => Some(Solid {
+                form: shape.form.clone(),
+                place: shape.place,
+                velocity: Vec3::ZERO,
+                is_on: true,
+                was_at: None,
+            }),
         });
         solids.collect()
+    }
+
+    pub fn follow(&mut self, before: &Self, seconds: f32) {
+        const A_MOMENT_AGO: std::ops::Range<f32> = 0.005..0.2;
+        if !A_MOMENT_AGO.contains(&seconds) || before.dangers.len() != self.dangers.len() {
+            return;
+        }
+        for (now, before) in self.dangers.iter_mut().zip(&before.dangers) {
+            if now.velocity == Vec3::ZERO && now.place != before.place {
+                now.was_at = Some((before.place, seconds));
+            }
+        }
     }
 
     pub fn dangers_near(&self, from: Vec3) -> Vec<(Vec3, &Solid)> {
@@ -338,13 +369,14 @@ fn dangers(game: &Game) -> Vec<Solid> {
             Some(body) => (scene.bodies[body].pose().child(&shape.place), scene.bodies[body].velocity),
             None => (shape.place, Vec3::ZERO),
         };
-        Some(Solid { form: shape.form.clone(), place, velocity, is_on: true })
+        Some(Solid { form: shape.form.clone(), place, velocity, is_on: true, was_at: None })
     });
     let burnt = game.brawl.scorches.iter().map(|scorch| Solid {
         form: Form::Sphere { radius: 0.0 },
         place: Transform { position: scorch.at, rotation: Quat::IDENTITY },
         velocity: Vec3::ZERO,
         is_on: true,
+        was_at: None,
     });
     let zones = game.brawl.levels.values().filter(|level| level.has_triggers()).flat_map(zones_that_hurt);
     of_the_map.chain(burnt).chain(zones).collect()
@@ -364,6 +396,12 @@ fn zones_that_hurt(level: &Level) -> impl Iterator<Item = Solid> {
         })?;
         let (object, outline) = (level.object_of(node), Outline::Box { size });
         let place = unity::place_in_world(&object, center, outline);
-        Some(Solid { form: unity::form(&object, outline), place, velocity: Vec3::ZERO, is_on: level.is_active(node) })
+        Some(Solid {
+            form: unity::form(&object, outline),
+            place,
+            velocity: Vec3::ZERO,
+            is_on: level.is_active(node),
+            was_at: None,
+        })
     })
 }
