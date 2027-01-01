@@ -37,6 +37,10 @@ impl Branch {
         Self { own_and_parents: std::iter::once(own).chain(self.own_and_parents.iter().copied()).collect() }
     }
 
+    pub fn inverse_point(&self, at: Vec3) -> Vec3 {
+        object(&self.own_and_parents).inverse_point(at)
+    }
+
     pub fn put_at(&mut self, at: Vec3) {
         let parents = object(&self.own_and_parents[1..]);
         self.own_and_parents[0].position = parents.inverse_point(at);

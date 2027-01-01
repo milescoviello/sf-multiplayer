@@ -4,12 +4,16 @@ kind = "look"
 
 [[section.group]]
 name = "Screens"
-parts = ["win text", "countdown", "options", "map name and author", "win counter"]
-open = ["main menu", "lobby list", "score", "level editor maps", "workshop maps", "custom map authors", "online win history"]
+parts = ["win text", "countdown", "options", "main menu", "map name and author", "win counter"]
+open = [
+  "picture of the map under the cursor", "lobby list", "score", "level editor maps", "workshop maps", "custom map authors",
+  "online win history",
+]
 [section.group.proofs]
 "win text" = "crates/client/src/announcer.rs#fn praise"
 "countdown" = "crates/client/src/announcer.rs#fn digits_of"
 "options" = "crates/client/src/options.rs#pub struct Options"
+"main menu" = "crates/client/src/selection_pages.rs#pub fn answer"
 "map name and author" = "crates/client/src/announcer.rs#fn assign_new_map"
 "win counter" = "crates/client/src/win_counter_ui.rs#fn toggle_win_counter_visibility"
 

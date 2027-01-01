@@ -73,3 +73,4 @@ MapSelectionHandler.get_Active	inline	crates/game/src/map_selection_handler.rs::
 MapSelectionHandler.OnPreview	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
 MapSelectionHandler.OnPreview#2	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
 MapSelectionHandler.ApplyNewPreviewTexture	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+ObjectExtensions.SetRectWidth	port	crates/client/src/board/rect_transform.rs::RectTransform::set_rect_width		recorded in crates/game/tests/scripts/answers.tsv#ObjectExtensions.SetRectWidth

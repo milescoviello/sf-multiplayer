@@ -300,7 +300,6 @@ AnyInputEvent.Start	inline	crates/stage/src/scripts/any_input_event.rs::AnyInput
 AnyInputEvent.Update	port	crates/stage/src/scripts/any_input_event.rs::AnyInputEvent::is_invoked		recorded in crates/game/tests/scripts/answers.tsv#AnyInputEvent
 DirectoryExtensions.Merge	port	crates/unused-scripts/src/extensions.rs#merge		recorded in crates/game/tests/scripts/answers.tsv#DirectoryExtensions.Merge
 ObjectExtensions.FetchComponent	port	crates/unused-scripts/src/extensions.rs#fetch_component		recorded in crates/game/tests/scripts/answers.tsv#ObjectExtensions.FetchComponent
-ObjectExtensions.SetRectWidth	port	crates/unused-scripts/src/extensions.rs::RectTransform::set_rect_width		recorded in crates/game/tests/scripts/answers.tsv#ObjectExtensions.SetRectWidth
 ByteFloat..ctor	port	crates/unused-scripts/src/extensions.rs::ByteFloat::new		recorded in crates/game/tests/scripts/answers.tsv#ByteFloat
 ByteFloat.get_Value	inline	crates/unused-scripts/src/extensions.rs::ByteFloat::new	a field	recorded in crates/game/tests/scripts/answers.tsv#ByteFloat
 ConstrainSelectionToChildren.Update	port	crates/unused-scripts/src/constrain_selection.rs::ConstrainSelectionToChildren::update		recorded in crates/game/tests/scripts/answers.tsv#ConstrainSelectionToChildren

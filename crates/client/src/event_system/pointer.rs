@@ -44,6 +44,13 @@ impl PointerEventData {
     pub fn pointer_press(&self) -> Option<usize> {
         self.pointer_press
     }
+
+    pub(super) fn forget(&mut self, destroyed: usize) {
+        for own in [&mut self.pointer_enter, &mut self.pointer_press, &mut self.pointer_drag, &mut self.raycast] {
+            *own = own.filter(|own| *own != destroyed);
+        }
+        self.hovered.retain(|own| *own != destroyed);
+    }
 }
 
 pub(super) fn process_mouse_event(scene: &mut impl Scene, mouse: &Mouse) {

@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use glam::Vec2;
 use sf_game::{OptionsHolder, Preferences, Resolution};
 use sf_incontrol::{Input, InputManager, KeyCode, Platform, Tick, TwoAxisInputControl};
-use sf_maps::draw::{Arrow, Keybindings, MenuScript, OptionButton, Panel, PauseMenu, Screen};
+use sf_maps::draw::{Arrow, Keybindings, MapPage, MenuScript, OptionButton, Panel, PauseMenu, Screen, SelectionPage};
 use sf_maps::{AnimationType, CodeAnimation, Curve, StateAnimation, StateCurve, UnityRandom};
 use sf_stage::Frame;
 
@@ -217,6 +217,8 @@ impl Builder {
             keybindings,
             weapon_selection,
             map_selection,
+            weapon_page: SelectionPage::default(),
+            map_page: MapPage::default(),
             hidden_on_unpause,
         };
         let board = Board::with(menu.screen.clone(), &[], HashMap::new());
@@ -363,7 +365,7 @@ impl Menu {
 
     fn answer_the_requests(&mut self, answers: &mut Answers) {
         const RESOLUTION: Resolution = Resolution { width: 800, height: 600, refresh_rate: 60 };
-        for request in self.own.take_requests() {
+        while let Some(request) = self.own.next_request() {
             match request {
                 Request::Restart => answers.say("restarts"),
                 Request::Quit => answers.say("quits"),
@@ -441,7 +443,7 @@ fn the_music_fades_before_the_level_editor_opens_as_in_the_game() {
             let mut begins = false;
             if frame == 1 || dice.one_in(9) {
                 own.go_to_level_editor();
-                begins = own.take_requests().contains(&Request::GoToLevelEditor);
+                begins = std::iter::from_fn(|| own.next_request()).any(|own| own == Request::GoToLevelEditor);
                 if begins && own.rights.is_network_match {
                     answers.say("disconnects no");
                 }

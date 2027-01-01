@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+
 use glam::{Mat4, Vec2};
 use sf_game::{Preferences, Resolution};
 use sf_incontrol::{Input, Tick, TwoAxisInputControl};
@@ -23,8 +25,9 @@ pub enum Request {
     CloseMapSelect,
     Select(usize),
     Deselect(usize),
-    ToggleWeapon { element: usize, on: bool },
-    ToggleWeaponCategory { element: usize, on: bool },
+    PointAt(usize),
+    Click(usize),
+    Toggle { element: usize, on: bool },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -87,7 +90,7 @@ pub struct PauseManager {
     pub keybindings: KeybindingButtonHandler,
     pub(crate) arrows: Vec<ArrowHandler>,
     pub(crate) selections: Vec<Selection>,
-    pub(crate) requests: Vec<Request>,
+    pub(crate) requests: VecDeque<Request>,
     scripts: Vec<Script>,
     view: (Mat4, [u32; 2]),
     pauses_that_end: Vec<f32>,
@@ -130,7 +133,7 @@ impl PauseManager {
             keybindings: handler,
             arrows,
             selections: vec![],
-            requests: vec![],
+            requests: VecDeque::new(),
             scripts,
             view: (Mat4::IDENTITY, [0; 2]),
             pauses_that_end: vec![],
@@ -154,7 +157,7 @@ impl PauseManager {
         for button in &mut self.options_buttons {
             if !button.is_started && self.board.is_seen(button.button) {
                 button.start(&mut self.board, &self.preferences);
-                self.requests.push(Request::CheckOptions);
+                self.requests.push_back(Request::CheckOptions);
             }
         }
     }
@@ -215,8 +218,8 @@ impl PauseManager {
         }
     }
 
-    pub fn take_requests(&mut self) -> Vec<Request> {
-        std::mem::take(&mut self.requests)
+    pub fn next_request(&mut self) -> Option<Request> {
+        self.requests.pop_front()
     }
 
     fn check_keyboard_input(&mut self, presses: Presses) {
@@ -274,8 +277,6 @@ impl PauseManager {
 
     fn invoke(&mut self, click: &Click) {
         let Click { element, method, flag, number } = click;
-        let weapons = self.panels.weapon_selection.menu;
-        let is_a_weapon = element.is_some_and(|element| self.board.is_inside(element, weapons));
         match (method.as_str(), element) {
             ("SetActive", Some(element)) => self.set_active(*element, *flag),
             ("Resume", _) => self.resume(),
@@ -294,13 +295,12 @@ impl PauseManager {
             ("GoToLevelEditor", _) => self.go_to_level_editor(),
             ("Restart", _) => self.restart(),
             ("Quit", _) => self.quit(),
-            ("OnSelect", Some(element)) if is_a_weapon => self.requests.push(Request::Select(*element)),
-            ("OnDeselect", Some(element)) if is_a_weapon => self.requests.push(Request::Deselect(*element)),
-            ("OnSingleWeaponToggle", Some(element)) if is_a_weapon => {
-                self.requests.push(Request::ToggleWeapon { element: *element, on: *flag });
-            }
-            ("OnWeaponCategoryToggle", Some(element)) if is_a_weapon => {
-                self.requests.push(Request::ToggleWeaponCategory { element: *element, on: *flag });
+            ("OnSelect", Some(element)) => self.requests.push_back(Request::Select(*element)),
+            ("OnDeselect", Some(element)) => self.requests.push_back(Request::Deselect(*element)),
+            ("OnPointerEnter", Some(element)) => self.requests.push_back(Request::PointAt(*element)),
+            ("OnClick", Some(element)) => self.requests.push_back(Request::Click(*element)),
+            ("OnValueChanged", Some(element)) => {
+                self.requests.push_back(Request::Toggle { element: *element, on: *flag });
             }
             _ => {}
         }
@@ -351,7 +351,7 @@ impl PauseManager {
 
     pub fn go_to_level_editor(&mut self) {
         if std::mem::take(&mut self.is_paused) {
-            self.requests.push(Request::GoToLevelEditor);
+            self.requests.push_back(Request::GoToLevelEditor);
         }
     }
 
@@ -368,7 +368,7 @@ impl PauseManager {
             self.put_away(self.panels.map_selection, false);
             (self.is_in_options_menu, self.is_in_keybinding_menu) = (false, false);
             self.is_map_selection_active = true;
-            self.requests.push(Request::OpenMapSelect);
+            self.requests.push_back(Request::OpenMapSelect);
         }
     }
 
@@ -377,7 +377,7 @@ impl PauseManager {
         self.put_away(self.panels.map_selection, true);
         self.is_in_options_menu = true;
         self.is_map_selection_active = false;
-        self.requests.push(Request::CloseMapSelect);
+        self.requests.push_back(Request::CloseMapSelect);
     }
 
     fn open_weapon_screen(&mut self, options_button: Option<usize>) {

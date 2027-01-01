@@ -1,6 +1,6 @@
 use sf_stage::AnyInputEvent;
 use sf_unused_scripts::constrain_selection::ConstrainSelectionToChildren;
-use sf_unused_scripts::extensions::{ByteFloat, RectTransform, fetch_component, merge};
+use sf_unused_scripts::extensions::{ByteFloat, fetch_component, merge};
 use sf_unused_scripts::switches::{EnableIfAttacking, EnableParticlesByRaycast, EnableScriptIfActive};
 use sf_unused_scripts::touches::{DestructibleObject, TeamHolder};
 
@@ -74,19 +74,6 @@ fn folders_are_put_behind_each_other() {
         let one = dice.some(0, 3, |_, at| format!("a{at}"));
         let other = dice.some(0, 3, |_, at| format!("b{at}"));
         told.say(merge(one, other).join(" "));
-    });
-}
-
-#[test]
-fn a_panel_takes_a_new_size_around_its_pivot() {
-    compare("ObjectExtensions.SetRectWidth", |dice, told| {
-        dice.roll(1_000_000);
-        let anchored_position = [dice.roll(33) as f32 - 16.0, dice.roll(33) as f32 / 3.0];
-        let mut size = || [dice.roll(90) as f32 / 7.0, dice.roll(90) as f32 / 3.0];
-        let (size_delta, new_size) = (size(), size());
-        let mut own = RectTransform { anchored_position, size_delta, pivot: [0.5, 0.5] };
-        own.set_rect_width(size_delta, new_size);
-        told.say([own.anchored_position, own.size_delta].concat().into_iter().map(word).collect::<Vec<_>>().join(" "));
     });
 }
 

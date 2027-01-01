@@ -41,10 +41,19 @@ pub struct PresetSingleMapUI {
     pub map_name: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapSelectionMenu {
+    pub preset_maps: Vec<PresetMapCategoryUI>,
+    pub category_active_color: [f32; 4],
+    pub category_deactive_color: [f32; 4],
+    pub random_order_maps_toggle: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Toggle {
     Category(usize),
     Map(usize, usize),
+    RandomOrder,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -114,9 +123,7 @@ pub struct Bumpers {
 #[derive(Clone, Debug)]
 pub struct MapSelectionHandler {
     pub categories: Vec<MapCategoryUI>,
-    pub preset_maps: Vec<PresetMapCategoryUI>,
-    pub category_active_color: [f32; 4],
-    pub category_deactive_color: [f32; 4],
+    pub menu: MapSelectionMenu,
     pub random_order_maps: bool,
     pub active: bool,
     pub selector: [f32; 3],
@@ -140,9 +147,7 @@ impl Default for MapSelectionHandler {
     fn default() -> Self {
         Self {
             categories: vec![],
-            preset_maps: vec![],
-            category_active_color: [0.0; 4],
-            category_deactive_color: [0.0; 4],
+            menu: MapSelectionMenu::default(),
             random_order_maps: false,
             active: false,
             selector: [0.0; 3],
@@ -168,11 +173,11 @@ impl MapSelectionHandler {
     pub fn start(
         saved_maps: &str,
         category_tags: &[String],
-        (preset_maps, [category_active_color, category_deactive_color]): (Vec<PresetMapCategoryUI>, [[f32; 4]; 2]),
+        menu: MapSelectionMenu,
         level_selection: &LevelSelection,
         local_levels: &[LocalWorkshopWrapper],
     ) -> Result<Self, String> {
-        let mut own = Self { preset_maps, category_active_color, category_deactive_color, ..Self::default() };
+        let mut own = Self { menu, ..Self::default() };
         own.get_saved_data(saved_maps)?;
         own.init_map_list(category_tags, level_selection, local_levels);
         own.populate_page();
@@ -188,6 +193,10 @@ impl MapSelectionHandler {
 
     pub fn page_index(&self) -> usize {
         self.page_index
+    }
+
+    pub fn maps_on_the_page(&self, category: usize) -> Range<usize> {
+        self.categories[category].get_maps_for_page(self.page_index, self.maps_per_page)
     }
 
     pub(crate) fn has_a_map(&self) -> bool {
@@ -208,7 +217,7 @@ impl MapSelectionHandler {
         } else if active_device.right_bumper {
             self.on_right_arrow_clicked();
         } else if active_device.action3 {
-            self.on_random_order_maps_toggle_clicked(!self.random_order_maps);
+            self.on_random_order_maps_toggle_clicked(!self.menu.random_order_maps_toggle);
         }
     }
 
@@ -234,6 +243,7 @@ impl MapSelectionHandler {
         let saved: SavedMaps = serde_json::from_str(saved_maps).map_err(|error| error.to_string())?;
         self.has_saved_data = saved.saveable_categories.is_some();
         self.random_order_maps = saved.random_ordered_maps;
+        self.menu.random_order_maps_toggle = self.random_order_maps;
         self.saved = Some(saved);
         Ok(())
     }
@@ -265,7 +275,7 @@ impl MapSelectionHandler {
 
     fn get_preset_map_category_from_name(&self, category_name: &str) -> Option<&PresetMapCategoryUI> {
         let world = MapWorldsEnum::parse(category_name)?;
-        self.preset_maps.iter().find(|preset| preset.world_enum == world)
+        self.menu.preset_maps.iter().find(|preset| preset.world_enum == world)
     }
 
     fn check_max_pages(&mut self) {
@@ -524,7 +534,7 @@ impl MapSelectionHandler {
     }
 
     fn update_category_color(&mut self, category: usize, is_on: bool) {
-        let color = if is_on { self.category_active_color } else { self.category_deactive_color };
+        let color = if is_on { self.menu.category_active_color } else { self.menu.category_deactive_color };
         self.categories[category].panel_color = Some(color);
     }
 
@@ -534,6 +544,7 @@ impl MapSelectionHandler {
     }
 
     pub fn on_random_order_maps_toggle_clicked(&mut self, is_on: bool) {
+        self.menu.random_order_maps_toggle = is_on;
         self.random_order_maps = is_on;
         self.update_saved_data();
     }

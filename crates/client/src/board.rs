@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Quat, Vec2, Vec3};
@@ -15,7 +14,9 @@ use crate::origo_me_bro;
 pub mod branch;
 mod filled;
 mod image;
+mod listeners;
 mod live;
+mod rect_transform;
 mod selectable;
 mod typed;
 
@@ -68,9 +69,15 @@ fn cut_to_a_byte(color: f32) -> f32 {
     (color.clamp(0.0, 1.0) * 255.0).floor() / 255.0
 }
 
+/// A picture gives its color to the mesh as cut bytes. The engine multiplies them by the color of the renderer and rounds.
+fn tinted(color: [f32; 4], tint: [f32; 4]) -> [f32; 4] {
+    std::array::from_fn(|part| ((cut_to_a_byte(color[part]) * tint[part]).clamp(0.0, 1.0) * 255.0).round() / 255.0)
+}
+
 #[derive(Clone)]
 pub struct Board {
     screen: Screen,
+    hangs_from: Branch,
     states: Vec<Live>,
     places_of_the_file: Vec<Option<[Vec2; 2]>>,
     fonts: Arc<[Font]>,
@@ -135,6 +142,7 @@ impl Board {
             states,
             places_of_the_file: vec![],
             screen,
+            hangs_from: Branch::default(),
             fonts: fonts.into(),
             cutouts,
             typed: None,
@@ -182,15 +190,19 @@ impl Board {
 
     pub fn fill_the_view(&mut self, aspect: f32) {
         const HEIGHT_IN_PIXELS: f32 = 1080.0;
-        const TOWARDS_THE_CAMERA: [f32; 4] = [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2];
         const HEIGHT: f32 = 20.0;
-        let (Some(canvas), Some(state)) = (self.screen.elements.first_mut(), self.states.first_mut()) else { return };
-        if std::mem::replace(&mut canvas.rotation, TOWARDS_THE_CAMERA) != TOWARDS_THE_CAMERA {
-            self.changes += 1;
-        }
+        const BEFORE_THE_CAMERA_OF_THE_PAUSE: f32 = -1.28;
+        const TURN_OF_THE_GAME_MANAGEMENT: f32 = -1.490_116_1e-8;
+        let Some(state) = self.states.first_mut() else { return };
         state.rect.size = Vec2::new(HEIGHT_IN_PIXELS * aspect, HEIGHT_IN_PIXELS);
-        state.rect.position = Vec3::ZERO;
+        state.rect.position = Vec3::Z * BEFORE_THE_CAMERA_OF_THE_PAUSE;
         state.rect.scale = Vec3::splat(HEIGHT / HEIGHT_IN_PIXELS);
+        let turned = math::Quat { x: 0.0, y: TURN_OF_THE_GAME_MANAGEMENT, z: 0.0, w: 1.0 };
+        self.hangs_from = Branch::default().holding(Local {
+            position: math::Vec3::ZERO,
+            rotation: turned,
+            scale: math::vec3(1.0, 1.0, 1.0),
+        });
     }
 
     pub fn stays_at_the_origin(&self, element: usize) -> bool {
@@ -335,29 +347,6 @@ impl Board {
         self.screen.elements.iter().position(|element| element.name == name)
     }
 
-    pub fn selection_geometry(&self, element: usize) -> Option<([f32; 3], f32)> {
-        let rect = &self.states.get(element)?.rect;
-        Some(([rect.position.x, rect.position.y, rect.position.z], rect.size.x))
-    }
-
-    pub fn text_below(&self, element: usize) -> Option<String> {
-        let mut pending = vec![element];
-        while let Some(current) = pending.pop() {
-            if let Some(text) = self.screen.elements.get(current).and_then(|element| element.label.as_ref()) {
-                return Some(text.text.clone());
-            }
-            pending.extend(
-                self.screen
-                    .elements
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, candidate)| candidate.parent == Some(current))
-                    .map(|(index, _)| index),
-            );
-        }
-        None
-    }
-
     pub fn color_by_id(&mut self, id: usize) {
         for element in &mut self.screen.elements {
             let Some(color) = element.colors_by_id.and_then(|colors| colors.get(id).copied()) else { continue };
@@ -479,7 +468,7 @@ impl Board {
         let mut position = stored.map_or(anchored, |[_, stored]| stored).extend(rect.position.z);
         position.x += self.typed.as_ref().filter(|typed| typed.element == index).map_or(0.0, |typed| typed.scrolled);
         let own = Local { position: kept(position), rotation: rotation(element.rotation), scale: kept(rect.scale) };
-        let mut branch = above.map_or_else(|| Branch::default().holding(own), |above| above.branch.holding(own));
+        let mut branch = above.map_or(&self.hangs_from, |above| &above.branch).holding(own);
         if element.stays_at_origin {
             origo_me_bro::late_update(&mut branch);
         }
@@ -550,9 +539,8 @@ impl Board {
             let drawn_with = canvas.map_or(Affine3A::IDENTITY, |canvas| canvas.world);
             let in_its_place = canvas.map_or(*world, |canvas| canvas.branch.local_from_world() * *world);
             let tint = self.states[index].tint;
-            let tinted = |color: [f32; 4]| std::array::from_fn(|part| color[part] * tint[part]);
             let picture = element.picture.iter();
-            let picture = picture.map(|own| (tinted(own.color.map(cut_to_a_byte)), self.image(own, *rect, pivot)));
+            let picture = picture.map(|own| (tinted(own.color, tint), self.image(own, *rect, pivot)));
             let shown = element.label.iter();
             let label = shown.clone().map(|own| (own.color.map(cut_to_a_byte), self.letters(own, *rect, world)));
             let caret = shown.filter_map(|own| self.under_the_letters(index, own, *rect));
@@ -631,6 +619,13 @@ impl Board {
 }
 
 #[cfg(test)]
+impl Board {
+    pub fn picture_color(&self, element: usize) -> [f32; 4] {
+        self.screen.elements[element].picture.map_or([0.0; 4], |picture| picture.color)
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use std::collections::HashMap;
 
@@ -639,7 +634,7 @@ mod tests {
     use sf_maps::{AnimationType, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
-    use super::Board;
+    use super::{Board, tinted};
     use crate::invented_screen::{self, button, picture};
 
     const HALF: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.5, pause_time: 1.0 };
@@ -762,6 +757,22 @@ mod tests {
             change(&mut board);
             assert_eq!(*board.sheets(None), *board.all_sheets());
         }
+    }
+
+    #[test]
+    fn the_menu_hangs_where_the_game_has_it() {
+        let mut board = board(vec![element(None, [0.0; 2], [1.0, 1.0])]);
+        board.fill_the_view(16.0 / 9.0);
+        let size = 0x3c97_b426;
+        let in_the_game =
+            [size, 0, 0x3017_b426, 0, size, 0, 0xb017_b426, 0, size, 0x3323_d70a, 0, 0xbfa3_d70a].map(f32::from_bits);
+        assert_eq!(board.lay_alone(0).world.to_cols_array(), in_the_game);
+    }
+
+    #[test]
+    fn a_tinted_color_is_cut_to_a_byte_and_then_rounded() {
+        let byte = |byte: u8| f32::from(byte) / 255.0;
+        assert_eq!(tinted([0.2353, 0.2353, 1.5, 0.5], [0.5, 0.48, 1.0, 1.0]), [30, 29, 255, 127].map(byte));
     }
 
     #[test]

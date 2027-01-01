@@ -30,13 +30,20 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 
 [[section.group]]
 name = "Frames of the menu"
-parts = ["the pause menu over the blurred picture", "the settings of the game", "the key bindings"]
+parts = [
+  "the pause menu over the blurred picture", "the weapons to choose from", "the maps to choose from", "the settings of the game",
+  "the key bindings",
+]
 [section.group.proofs]
 "the pause menu over the blurred picture" = "crates/client/src/pause_manager.rs#pub fn pause"
+"the weapons to choose from" = "crates/client/src/selection_pages.rs#fn show_the_weapons"
+"the maps to choose from" = "crates/client/src/selection_pages.rs#fn show_the_maps"
 "the settings of the game" = "crates/client/src/pause_manager.rs#pub fn game_settings"
 "the key bindings" = "crates/client/src/pause_manager.rs#pub fn keybindings"
 [section.group.compared_in]
 "the pause menu over the blurred picture" = ["frames/menu-130", "frames/menu-730"]
+"the weapons to choose from" = ["frames/menu-330"]
+"the maps to choose from" = ["frames/menu-430"]
 "the settings of the game" = ["frames/menu-530"]
 "the key bindings" = ["frames/menu-630"]
 

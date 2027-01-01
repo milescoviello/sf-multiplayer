@@ -48,6 +48,12 @@ impl EventSystem {
         self.current_selected
     }
 
+    /// The engine keeps no object that is destroyed, also where an event of it is still to come.
+    pub fn forget(&mut self, destroyed: usize) {
+        self.current_selected = self.current_selected.filter(|own| *own != destroyed);
+        self.pointers.iter_mut().flatten().for_each(|pointer| pointer.forget(destroyed));
+    }
+
     pub fn is_over(&self) -> Option<usize> {
         self.pointers.as_ref().and_then(|[left, ..]| left.pointer_enter)
     }

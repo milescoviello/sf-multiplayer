@@ -1,5 +1,6 @@
 mod dont_be_rude;
 mod font;
+mod grid_layout;
 mod image;
 mod made;
 mod material;
@@ -12,6 +13,7 @@ mod renderer;
 mod screen;
 mod scripts;
 mod selectable;
+mod selection_pages;
 mod shader;
 mod shader_utilities;
 mod shots;
@@ -47,6 +49,7 @@ pub use screen::{
     Screen, Upward, calls, code_animation,
 };
 pub use selectable::{Button, Click, EventTriggerType, Navigation, Neighbours, Toggle, Trigger};
+pub use selection_pages::{CategoryRow, LabeledToggle, MapPage, SelectionPage};
 pub use shots::{
     Flight, Gravity, ProjectileBounce, ProjectileCollision, RayCastForward, Shot, ShotAnimation, ShotComponent,
     ShotEvent, ShotEventAction, ShotEvents,
