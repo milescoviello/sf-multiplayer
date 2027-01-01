@@ -312,7 +312,14 @@ impl Level {
 
     pub fn after_the_step(&mut self, stage: &mut Stage, velocities_before: &[Vec3]) {
         self.follow_the_bodies(stage);
-        self.tell_what_touched(stage, velocities_before);
+        let hearing: BTreeMap<ShapeId, usize> = self.shapes_that_hear_of_touches(stage).collect();
+        let touches = stage.scene.touches().iter();
+        let sides: Vec<_> = touches.flat_map(|own| Touch::both_sides(own, &stage.scene, velocities_before)).collect();
+        for (shape, touch) in sides {
+            if let Some(node) = hearing.get(&shape) {
+                self.feel(stage, *node, &touch);
+            }
+        }
     }
 
     pub fn states(&self) -> impl Iterator<Item = (usize, State)> {
@@ -677,29 +684,19 @@ impl Level {
         }
     }
 
-    pub fn tell_what_touched(&mut self, stage: &mut Stage, velocities: &[Vec3]) {
-        let touches = stage.scene.touches().iter();
-        let touches: Vec<_> = touches.map(|touch| (touch.shapes, touch.contacts[0].point, touch.is_new)).collect();
-        if touches.is_empty() {
-            return;
-        }
-        let nodes = self.nodes_of_shapes(stage);
-        let step_seconds = stage.scene.settings.step_seconds;
-        for ((one, other), at, is_new) in touches {
-            for (own, other) in [(one, other), (other, one)] {
-                let Some(node) = nodes[own].filter(|node| !self.scripts_at[*node].is_empty()) else { continue };
-                let [own, by] = [own, other].map(|shape| stage.scene.shapes[shape].body);
-                let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| velocities[body]);
-                let touch = Touch { by, at, rush: speed(by) - speed(own), is_new };
-                self.run_at(stage, node, step_seconds, |script, moment| {
-                    if touch.is_new {
-                        script.on_collision_enter(moment, &touch);
-                    } else {
-                        script.on_collision_stay(moment, &touch);
-                    }
-                });
+    pub fn shapes_that_hear_of_touches(&self, stage: &Stage) -> impl Iterator<Item = (ShapeId, usize)> {
+        let nodes = self.nodes_of_shapes(stage).into_iter().enumerate();
+        nodes.filter_map(|(shape, node)| Some((shape, node.filter(|node| !self.scripts_at[*node].is_empty())?)))
+    }
+
+    pub fn feel(&mut self, stage: &mut Stage, node: usize, touch: &Touch) {
+        self.run_at(stage, node, stage.scene.settings.step_seconds, |script, moment| {
+            if touch.is_new {
+                script.on_collision_enter(moment, touch);
+            } else {
+                script.on_collision_stay(moment, touch);
             }
-        }
+        });
     }
 
     fn nodes_of_shapes(&self, stage: &Stage) -> Vec<Option<usize>> {

@@ -581,6 +581,8 @@ impl Groups {
 #[cfg(test)]
 mod tests {
     use super::{Groups, Hold, Link, PLACES_AT_FIRST};
+    use crate::math::{Quat, Transform, Vec3, vec3};
+    use crate::{Balance, Body, Combine, Form, Locks, Scene, Settings, Shape, Sleep, Surface};
 
     fn touching(met: &[[usize; 2]]) -> Vec<Link> {
         met.iter()
@@ -771,5 +773,67 @@ mod tests {
         groups.add_body(2);
         groups.connect(&[]);
         assert_eq!(groups.of_body, [0, PLACES_AT_FIRST - 1, PLACES_AT_FIRST]);
+    }
+
+    fn block(scene: &mut Scene, at: Vec3, is_kinematic: bool) -> usize {
+        const FORM: Form = Form::Box { half: vec3(0.5, 0.5, 0.5) };
+        let mut body = Body {
+            center_to_world: Transform { rotation: Quat::IDENTITY, position: at },
+            center_in_body: Transform::IDENTITY,
+            center_before: None,
+            velocity: Vec3::ZERO,
+            spin: Vec3::ZERO,
+            mass: 1.0,
+            inverse_mass: 1.0,
+            inverse_inertia: vec3(1.0, 1.0, 1.0),
+            drag: 0.0,
+            spin_drag: 0.05,
+            top_spin: 7.0,
+            locks: Locks::default(),
+            gravity: true,
+            is_kinematic,
+            layer: 0,
+            push: Vec3::ZERO,
+            spin_push: Vec3::ZERO,
+            kick: Vec3::ZERO,
+            spin_kick: Vec3::ZERO,
+            sleep: if is_kinematic { Sleep::RESTING } else { Sleep::default() },
+        };
+        body.set_balance(&Balance::of(1.0, [(&FORM, Transform::IDENTITY)]));
+        let body = Some(scene.add(body));
+        let (friction_combine, bounce_combine) = (Combine::Average, Combine::Average);
+        let surface =
+            Surface { static_friction: 0.6, dynamic_friction: 0.6, bounce: 0.0, friction_combine, bounce_combine };
+        let place = Transform::IDENTITY;
+        scene.add_shape(Shape {
+            body,
+            layer: 0,
+            place,
+            form: FORM,
+            surface,
+            is_trigger: false,
+            hears_lasting_touches: true,
+        })
+    }
+
+    #[test]
+    fn a_body_on_held_ones_that_a_script_wakes_gets_its_touches_the_other_way_round() {
+        let mut scene = Scene::new(Settings::default());
+        for x in [-0.6, 0.6] {
+            block(&mut scene, vec3(x, 0.0, 0.0), true);
+        }
+        let own = block(&mut scene, vec3(0.0, 1.0, 0.0), false);
+        let own = scene.shapes[own].body.expect("a body");
+        let order = |scene: &Scene| scene.groups.touches().map(|(_, key)| key).collect::<Vec<_>>();
+        while !scene.bodies[own].sleep.asleep {
+            scene.step();
+        }
+        scene.step();
+        let asleep = order(&scene);
+        scene.step();
+        assert_eq!((order(&scene), asleep.len()), (asleep.clone(), 2));
+        scene.bodies[own].sleep.disturb();
+        scene.step();
+        assert_eq!(order(&scene), asleep.into_iter().rev().collect::<Vec<_>>());
     }
 }

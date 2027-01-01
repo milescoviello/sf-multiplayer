@@ -25,7 +25,7 @@ pub use picture_noise::PictureNoise;
 pub use scripts::{
     AnimationTarget, AnyInputEvent, CodeAnimation, CodeStateAnimation, Coroutines, CountDown, Hand,
     IceDestructionAudio, PhysicsAnimation, PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble,
-    ShrinkOverTime, Spin, Surroundings, Wobble, WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava,
+    ShrinkOverTime, Spin, Surroundings, Touch, Wobble, WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava,
     torque_into_the_velocity,
 };
 
@@ -602,6 +602,7 @@ impl Stage {
         self.scene.stored_places.insert(body, object.own());
         if self.scene.bodies[body].is_kinematic {
             self.scene.wake_with_its_object(body);
+            self.scene.lead_to(body, &object.still_pose());
         }
     }
 

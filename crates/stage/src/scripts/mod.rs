@@ -59,8 +59,8 @@ mod wobble;
 mod wobble_rotation;
 
 use sf_maps::{CallAction, Part};
-use sf_physics::BodyId;
 use sf_physics::math::{Vec3, vec3};
+use sf_physics::{BodyId, Scene, ShapeId, Touched};
 
 use add_force::AddForce;
 use add_force_over_time::AddForceOverTime;
@@ -144,6 +144,16 @@ pub struct Touch {
 }
 
 impl Touch {
+    pub fn both_sides(touched: &Touched, scene: &Scene, velocities_before: &[Vec3]) -> [(ShapeId, Self); 2] {
+        let (first, second) = touched.shapes;
+        let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| velocities_before[body]);
+        [(first, second), (second, first)].map(|(own, other)| {
+            let [own_body, by] = [own, other].map(|shape| scene.shapes[shape].body);
+            let (at, rush) = (touched.contacts[0].point, speed(by) - speed(own_body));
+            (own, Self { by, at, rush, is_new: touched.is_new })
+        })
+    }
+
     fn by_a_person(&self, moment: &Moment) -> Option<usize> {
         moment.people.owner_of(self.by?)
     }

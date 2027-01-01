@@ -256,16 +256,6 @@ impl Brawl {
         self.devices.values_mut().for_each(|device| device.level.follow_the_bodies(stage));
     }
 
-    pub(crate) fn tell_the_devices_what_touched(&mut self, stage: &mut Stage, velocities_before: &[Vec3]) {
-        for id in self.devices.keys().copied().collect::<Vec<_>>() {
-            if let Some(device) = self.devices.get_mut(&id) {
-                device.level.tell_what_touched(stage, velocities_before);
-            }
-            self.hear_the_device(stage, id);
-        }
-        self.note_what_the_devices_have();
-    }
-
     /// `SpawnObjectAfterDelay` tells its owner to the first explosion of what it makes. A weapon tells it to none.
     fn explosions_of(level: &Level, id: u64, (source, by): (Source, Option<usize>)) -> Vec<(ExplosionId, Explosion)> {
         let mut damager = by.filter(|_| !matches!(source, Source::Shot(_)));
@@ -384,7 +374,14 @@ impl Brawl {
         self.hear_the_device(stage, id);
     }
 
-    fn hear_the_device(&mut self, stage: &mut Stage, id: u64) {
+    pub(crate) fn hear_the_devices(&mut self, stage: &mut Stage) {
+        for id in self.devices.keys().copied().collect::<Vec<_>>() {
+            self.hear_the_device(stage, id);
+        }
+        self.note_what_the_devices_have();
+    }
+
+    pub(crate) fn hear_the_device(&mut self, stage: &mut Stage, id: u64) {
         while let Some(device) = self.devices.get_mut(&id).filter(|device| !device.level.happened.is_empty()) {
             let by = device.by;
             let happened = std::mem::take(&mut device.level.happened);

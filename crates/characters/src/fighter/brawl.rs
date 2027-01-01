@@ -5,7 +5,7 @@ use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, BodyReference, Push, Scene, ShapeId, Shown, Touched};
-use sf_stage::{Frame, Level, Luck, People, Side, Stage};
+use sf_stage::{Frame, Level, Luck, People, Side, Stage, Touch};
 
 use super::rig::length;
 use super::{Event, Fighter, Moment, Piece, PushKind, Statics};
@@ -276,9 +276,7 @@ impl Brawl {
             .collect();
         stage.scene.step();
         self.let_the_devices_follow(stage);
-        for level in self.levels.values_mut().filter(|level| level.has_triggers()) {
-            level.follow_the_bodies(stage);
-        }
+        self.levels.values_mut().for_each(|level| level.follow_the_bodies(stage));
         for fighter in present(&mut self.fighters) {
             fighter.let_the_weapon_follow(&stage.scene);
         }
@@ -288,8 +286,7 @@ impl Brawl {
         }
         self.tear_the_glue(stage);
         self.collide(stage, &before);
-        self.tell_the_devices_what_touched(stage, &before);
-        self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
+        self.hear_the_devices(stage);
         self.hear_the_levels(stage);
         self.is_in_a_step = false;
         self.begin_what_was_made(stage);
@@ -554,12 +551,13 @@ impl Brawl {
     /// The engine passes on touch by touch, each to both objects, and an object to its scripts in their order: the ground
     /// check comes last, as `CharacterInformation` adds it to the limbs only when it starts.
     fn collide(&mut self, stage: &mut Stage, before: &[Vec3]) {
-        for heard in self.what_is_heard_of(stage.scene.touches(), &stage.scene, before) {
+        for heard in self.what_is_heard_of(stage.scene.touches(), stage, before) {
             match heard {
                 Heard::Thing { thing, other, rush } => {
                     WeaponPickUp::on_collision_enter(self, stage, thing, other, rush);
                 }
                 Heard::Device(bump) => self.bump(stage, bump),
+                Heard::Part { of, node, touch } => self.let_a_part_feel(stage, of, node, &touch),
                 Heard::Fighter { touch, ground, is_new } => {
                     if is_new {
                         if let Some(thing) = touch.other.filter(|thing| self.is_a_weapon_to_pick_up(*thing)) {
@@ -578,9 +576,36 @@ impl Brawl {
         }
     }
 
-    fn what_is_heard_of(&mut self, touches: &[Touched], scene: &Scene, before: &[Vec3]) -> Vec<Heard> {
+    fn let_a_part_feel(&mut self, stage: &mut Stage, of: Thing, node: usize, touch: &Touch) {
+        match of {
+            Thing::Level(id) => self.levels.get_mut(&id).into_iter().for_each(|level| level.feel(stage, node, touch)),
+            Thing::Device(id) => {
+                self.devices.get_mut(&id).into_iter().for_each(|device| device.level.feel(stage, node, touch));
+                self.hear_the_device(stage, id);
+            }
+            Thing::Loose(_) => {}
+        }
+    }
+
+    fn who_hears_of_touches(&self, stage: &Stage) -> BTreeMap<ShapeId, (Thing, usize)> {
+        let levels = self.levels.iter().map(|(id, level)| (Thing::Level(*id), level));
+        let devices = self.devices.iter().map(|(id, device)| (Thing::Device(*id), &device.level));
+        let all = levels.chain(devices);
+        all.flat_map(|(of, level)| {
+            level.shapes_that_hear_of_touches(stage).map(move |(shape, node)| (shape, (of, node)))
+        })
+        .collect()
+    }
+
+    fn what_is_heard_of(&mut self, touches: &[Touched], stage: &Stage, before: &[Vec3]) -> Vec<Heard> {
+        let scene = &stage.scene;
+        if touches.is_empty() {
+            return vec![];
+        }
+        let hearing = self.who_hears_of_touches(stage);
         let mut heard = Vec::new();
-        for Touched { shapes: (first, second), contacts, is_new } in touches {
+        for touched @ Touched { shapes: (first, second), contacts, is_new } in touches {
+            let sides = Touch::both_sides(touched, scene, before);
             let shapes = [*first, *second];
             let normal = contacts[0].normal;
             let contact = &contacts[0];
@@ -588,7 +613,10 @@ impl Brawl {
             let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| before[body]);
             let rush = speed(bodies[0]) - speed(bodies[1]);
             let relative_velocity = length(rush);
-            for (own, other, normal, rush) in [(0, 1, normal, rush), (1, 0, -normal, -rush)] {
+            for ((shape, touch), (own, other, normal, rush)) in
+                sides.into_iter().zip([(0, 1, normal, rush), (1, 0, -normal, -rush)])
+            {
+                heard.extend(hearing.get(&shape).map(|(of, node)| Heard::Part { of: *of, node: *node, touch }));
                 let Some(own_body) = bodies[own] else { continue };
                 if *is_new {
                     if self.loose.contains_key(&own_body) {
@@ -662,6 +690,7 @@ impl Brawl {
 enum Heard {
     Thing { thing: BodyId, other: Option<BodyId>, rush: Vec3 },
     Device(Bump),
+    Part { of: Thing, node: usize, touch: Touch },
     Fighter { touch: punch_force::Collision, ground: Option<Collision>, is_new: bool },
 }
 
@@ -675,39 +704,52 @@ pub(crate) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::PhysicsSettings;
+    use sf_maps::{Part, PhysicsSettings, ShakeOnImpact};
     use sf_physics::math::{Quat, vec3};
     use sf_physics::{Contact, Touched};
 
     use super::*;
     use crate::Toss;
-    use crate::puppet::{GUN, SWORD, puppet};
+    use crate::puppet::{GUN, SWORD, ground, puppet};
+
+    fn who_hears_of(brawl: &mut Brawl, stage: &Stage, shapes: (ShapeId, ShapeId)) -> Vec<Option<BodyId>> {
+        let contacts = vec![Contact { point: Vec3::ZERO, normal: vec3(0.0, 1.0, 0.0), separation: 0.0 }];
+        let touched = Touched { shapes, contacts, is_new: true };
+        let heard = brawl.what_is_heard_of(&[touched], stage, &vec![Vec3::ZERO; stage.scene.bodies.len()]);
+        let who = heard.iter().filter_map(|heard| match heard {
+            Heard::Thing { thing, .. } => Some(Some(*thing)),
+            Heard::Part { .. } => Some(None),
+            _ => None,
+        });
+        who.collect()
+    }
 
     #[test]
     fn two_that_hit_each_other_hear_of_it_in_the_order_of_the_engine() {
         let mut stage = Stage::new(&PhysicsSettings::default());
         let mut brawl = Brawl::new(puppet());
+        let mut floor = ground([0.0; 3], [1.0; 3]);
+        floor.nodes[0].parts.push(Part::ShakeOnImpact(ShakeOnImpact {
+            ignore_rigidbodies: false,
+            amount: 1.0,
+            threshold: 1.0,
+            scale_with_impact: false,
+            impact_clips: 0,
+        }));
+        let level = Level::new(&mut stage, &floor, Luck::of(|_, [least, _]| least));
+        let floor = level.shapes_that_hear_of_touches(&stage).next().expect("a floor that shakes").0;
+        brawl.levels.insert(START, level);
         let mut lay =
             |along: f32| brawl.lay(&mut stage, GUN, vec3(0.0, 5.0, along), Quat::IDENTITY, Toss::Falls).expect("a gun");
         let guns = [lay(0.0), lay(3.0)];
-        let before = vec![Vec3::ZERO; stage.scene.bodies.len()];
         let shape_of = |body: BodyId| {
             let mut shapes = stage.scene.shapes.iter();
             shapes.position(|shape| shape.body == Some(body)).expect("a solid gun")
         };
-        let [first, second] = guns.map(shape_of);
-        for (shapes, expected) in [((first, second), guns), ((second, first), [guns[1], guns[0]])] {
-            let touched = Touched {
-                shapes,
-                contacts: vec![Contact { point: Vec3::ZERO, normal: vec3(0.0, 1.0, 0.0), separation: 0.0 }],
-                is_new: true,
-            };
-            let heard = brawl.what_is_heard_of(&[touched], &stage.scene, &before);
-            let things = heard.iter().filter_map(|heard| match heard {
-                Heard::Thing { thing, .. } => Some(*thing),
-                _ => None,
-            });
-            assert_eq!(things.collect::<Vec<_>>(), expected);
+        let [first, second] = guns.map(|gun| (shape_of(gun), Some(gun)));
+        let floor = (floor, None);
+        for (one, other) in [(first, second), (second, first), (first, floor), (floor, first)] {
+            assert_eq!(who_hears_of(&mut brawl, &stage, (one.0, other.0)), [one.1, other.1]);
         }
     }
 

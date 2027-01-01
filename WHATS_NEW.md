@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: guns that wait for the next round
+
+- A gun that lies still on two platforms when a round ends moves on exactly as in the game. It lagged behind by one step.
+- When several things hit each other in the same step, each hears of it in the game's order. That also decides which random
+  sound or shake comes next.
+
 ## 2027-01-01: the pages for weapons and maps
 
 - In the client without Unity, the map page lists every map under its world, eight on a page, and the arrows or the bumpers of

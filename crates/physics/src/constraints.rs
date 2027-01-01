@@ -272,8 +272,7 @@ impl Scene {
     }
 
     fn found(&self) -> Vec<Found<'_>> {
-        let waits = |key: &Key| self.met_in_flight.iter().any(|own| own.key == *key);
-        let touches = self.pairs.iter().filter(|(key, pair)| !pair.contacts.is_empty() && !waits(key));
+        let touches = self.pairs.iter().filter(|(_, pair)| !pair.contacts.is_empty());
         let mut found: Vec<Found> = touches
             .map(|(key, pair)| Found { key: *key, pair, owners: [key.0, key.1].map(|shape| self.shapes[shape].body) })
             .filter(|found| !self.are_asleep(&self.movable_of(&found.owners)))

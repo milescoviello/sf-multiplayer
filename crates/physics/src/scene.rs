@@ -380,6 +380,7 @@ impl Scene {
             }
         }
         self.follow_what_they_hang_from(hanging);
+        self.take_objects_along();
         self.show_who_was_woken();
         self.forget_who_sleeps();
         self.wake_who_was_left();
@@ -438,12 +439,8 @@ impl Scene {
         let mut centers: Vec<(BodyId, Vec3)> =
             self.bodies.iter().enumerate().filter(|(_, body)| is_locked(body)).map(center).collect();
         centers.sort_unstable_by_key(|(id, _)| (self.parents.get(id).map_or(0, Object::depth), self.made_as[*id]));
+        self.take_objects_along();
         let was_placed = |body: BodyId| is_locked(&self.bodies[body]) && !self.bodies[body].sleep.asleep;
-        let moved: Vec<BodyId> =
-            self.stored_places.keys().filter(|body| self.takes_its_object_along(**body)).copied().collect();
-        for body in moved {
-            self.stored_places.remove(&body);
-        }
         if (0..self.bodies.len()).any(was_placed) {
             for (key, pair) in &mut self.pairs {
                 if [key.0, key.1].into_iter().filter_map(|shape| self.shapes[shape].body).any(was_placed) {
@@ -452,6 +449,14 @@ impl Scene {
             }
         }
         centers
+    }
+
+    fn take_objects_along(&mut self) {
+        let moved: Vec<BodyId> =
+            self.stored_places.keys().filter(|body| self.takes_its_object_along(**body)).copied().collect();
+        for body in moved {
+            self.stored_places.remove(&body);
+        }
     }
 
     /// After a step the engine writes the places of the bodies it moved itself. What is held or sleeps stays where it was
@@ -682,13 +687,6 @@ impl Scene {
             met.splice(0..0, still.map(|own| (None, own.key)).collect::<Vec<_>>());
             gone.extend(not_there.into_iter().flat_map(|own| own.bodies).flatten());
         }
-        if !is_first_this_step {
-            self.met_in_flight.extend(met.drain(..).map(|(_, key)| MetInFlight {
-                key,
-                born: self.pairs[&key].born,
-                bodies: [key.0, key.1].map(|shape| self.shapes[shape].body),
-            }));
-        }
         self.regroup(&met, &gone, is_first_this_step);
     }
 
@@ -768,20 +766,22 @@ impl Scene {
         (0..self.bodies.len()).map(|body| self.groups.of(body).is_none_or(|group| !is_awake[group])).collect()
     }
 
+    /// The engine looks again at the touches that bodies had when they fell asleep as soon as they wake, but at pairs that
+    /// did not touch only from the next step on.
     fn wake(&mut self, mut idle: Vec<Key>, poses: &[Transform]) -> Vec<bool> {
-        loop {
-            let resting = self.resting();
-            let wakes = |shape: usize| self.movable(shape).is_some_and(|body| !resting[body]);
-            let (woken, still): (Vec<_>, Vec<_>) = idle.into_iter().partition(|key| wakes(key.0) || wakes(key.1));
-            if woken.is_empty() {
-                return resting;
-            }
-            let mut who_wakes: Vec<BodyId> = self.groups.members_from_the_last().collect();
-            who_wakes.retain(|body| self.bodies[*body].sleep.asleep && !resting[*body]);
-            self.number_what_is_shared_by(who_wakes.into_iter().rev());
-            self.touch(&woken, poses, false);
-            idle = still;
+        let resting = self.resting();
+        let wakes = |shape: usize| self.movable(shape).is_some_and(|body| !resting[body]);
+        idle.retain(|key| wakes(key.0) || wakes(key.1));
+        if idle.is_empty() {
+            return resting;
         }
+        let mut who_wakes: Vec<BodyId> = self.groups.members_from_the_last().collect();
+        who_wakes.retain(|body| self.bodies[*body].sleep.asleep && !resting[*body]);
+        self.number_what_is_shared_by(who_wakes.into_iter().rev());
+        self.number(&idle);
+        idle.retain(|key| self.pairs.get(key).is_some_and(|pair| !pair.contacts.is_empty()));
+        self.touch(&idle, poses, false);
+        self.resting()
     }
 
     fn forget_who_sleeps(&mut self) {
@@ -868,7 +868,8 @@ impl Scene {
         self.groups.connect(&links);
         if is_first_this_step {
             let is_led = |body: usize| self.targets.contains_key(&body) || self.settling.contains_key(&body);
-            changed.extend(self.groups.lean_on_held_bodies(|body| !self.bodies[body].sleep.asleep || is_led(body)));
+            let is_up = |body: &Body| !body.sleep.asleep || !body.is_kinematic && !body.sleep.is_due();
+            changed.extend(self.groups.lean_on_held_bodies(|body| is_up(&self.bodies[body]) || is_led(body)));
         }
         self.groups.build_again_around(&changed);
         for (turn, key) in self.groups.touches() {
