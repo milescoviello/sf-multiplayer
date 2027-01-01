@@ -3,7 +3,7 @@ use sf_maps::{
     Surface, Tree,
 };
 use sf_physics::Scene;
-use sf_physics::math::vec3;
+use sf_physics::math::{Quat, Transform, vec3};
 use sf_stage::{Cue, Frame, Level, Luck, Stage};
 
 const FALLS_WHILE_LOADING: f32 = 0.03;
@@ -214,8 +214,11 @@ fn a_copied_joint_takes_who_it_holds_to_where_its_object_is_shown() {
     let platform = level.added.bodies[1].expect("a body");
     level.hold_everything(&mut stage);
     level.tree.nodes[1].position = [0.0, 9.25, 0.0];
+    level.tree.nodes[1].rotation = [0xba30_a042, 0x3902_f23c, 0x39eb_69ec, 0x3f7f_fffa].map(f32::from_bits);
     follow(&mut stage, &mut level, Cue::SlideIn);
-    assert_eq!(stage.scene.bodies[platform].pose().position, vec3(0.0, 9.25, 0.0));
+    let Transform { position, rotation: Quat { x, y, z, w } } = stage.scene.bodies[platform].pose();
+    assert_eq!(position, vec3(0.0, 9.25, 0.0));
+    assert_eq!([x, y, z, w].map(f32::to_bits), [0xba30_a043, 0x3902_f23d, 0x39eb_69ee, 0x3f7f_fffc]);
 }
 
 #[test]

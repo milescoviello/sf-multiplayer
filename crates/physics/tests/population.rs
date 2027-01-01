@@ -691,6 +691,20 @@ fn a_script_that_sets_the_speed_of_a_held_body_brings_its_object_back() {
 }
 
 #[test]
+fn a_sleeping_body_that_a_script_wakes_takes_its_object_along_in_the_next_step() {
+    let mut scene = floor();
+    let own = crate_at(&mut scene, 0.0, 0.5);
+    while !scene.bodies[own].sleep.asleep {
+        run(&mut scene, 1);
+    }
+    let shown = scene.local_of(own, &at(0.0, 0.75));
+    scene.stored_places.insert(own, shown);
+    scene.bodies[own].sleep.disturb();
+    run(&mut scene, 1);
+    assert_eq!(scene.place_of_the_object(own).position, scene.bodies[own].pose().position);
+}
+
+#[test]
 fn a_trigger_stops_nothing_and_no_ray_finds_it() {
     let mut scene = floor();
     let form = Form::Box { half: HALF };
