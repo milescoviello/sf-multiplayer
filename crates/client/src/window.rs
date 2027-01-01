@@ -26,6 +26,7 @@ use crate::board::{Board, Sheet};
 use crate::bombs::Bombs;
 use crate::boss_bars::BossBars;
 use crate::bots::{Bots, Guest};
+use crate::count_downs::CountDowns;
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
 use crate::inputs::Inputs;
@@ -880,6 +881,7 @@ impl ApplicationHandler for Viewer {
                 let show = &view.show;
                 boards.extend(show.props.talk.iter().flat_map(Talk::boards));
                 boards.extend(show.props.bombs.iter().flat_map(Bombs::boards));
+                boards.extend(show.props.count_downs.iter().flat_map(CountDowns::boards));
                 boards.extend(show.props.boss_bars.iter().flat_map(BossBars::boards));
                 boards.extend(show.props.shields.iter().flat_map(Shields::boards));
                 boards.extend(show.props.announcer.iter().map(|announcer| &announcer.board));

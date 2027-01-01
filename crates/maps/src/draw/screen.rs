@@ -509,6 +509,10 @@ impl Art {
         self.screen_in_a_map(FACTORY_WITH_THE_BOMB, "Bomb")
     }
 
+    pub fn screen_of_a_count_down(&mut self, scene: u32) -> Result<Screen> {
+        self.screen_in_a_map(scene, "GameCanvas")
+    }
+
     fn screen_in_a_map(&mut self, scene: u32, name: &str) -> Result<Screen> {
         let level = format!("level{scene}");
         let branch = Hierarchy::scene(&self.files, &level)?.branch(&self.files, name)?;

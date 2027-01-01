@@ -181,6 +181,10 @@ impl Board {
         state.rect.scale = Vec3::splat(HEIGHT / HEIGHT_IN_PIXELS);
     }
 
+    pub fn stays_at_the_origin(&self, element: usize) -> bool {
+        self.screen.elements[element].stays_at_origin
+    }
+
     pub fn held_at(&self, element: usize) -> Option<Vec3> {
         self.states[element].held_at
     }
