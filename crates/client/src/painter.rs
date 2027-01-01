@@ -205,12 +205,7 @@ impl Painter {
     }
 
     pub fn prepare(&mut self, art: &Art, scene: &Scene, gravity: f32) {
-        let is_recorded = self.recorded_numbers.is_some();
-        let mut map = self.map(art, scene, gravity);
-        if !is_recorded {
-            map.stage.come_on();
-        }
-        self.next_map = Some(map);
+        self.next_map = Some(self.map(art, scene, gravity));
     }
 
     pub fn change_map_size(&mut self, scale: f32) {
@@ -314,6 +309,7 @@ impl Painter {
             }
         }
         map.stage.switch_nodes(&switched);
+        map.stage.put_copies_in_place_of(&stand_ins);
         let world = map.stage.place_nodes(places, animated);
         map.swarm.place(&map.particles, &world, map.slid);
         for (emitter, node) in map.particles.iter().enumerate() {

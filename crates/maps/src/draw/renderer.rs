@@ -134,6 +134,21 @@ fn sprite_look(data: &mut Reader) -> Result<(LocalPointer, SpriteLook)> {
     Ok((sprite, SpriteLook { sprite: None, color, flip, sliced: mode == 1, tiled: mode == 2, size }))
 }
 
+pub(super) fn listed(hierarchy: &Hierarchy) -> Result<Vec<usize>> {
+    const KINDS: [i32; 5] = [MESH_RENDERER, SPRITE_RENDERER, PARTICLE_RENDERER, LINE_RENDERER, TRAIL_RENDERER];
+    let mut places = Vec::new();
+    for (node, raw) in hierarchy.nodes.iter().enumerate() {
+        let Some(component) = raw.components.iter().find(|part| KINDS.contains(&part.class)) else { continue };
+        let mut data = component.at.read()?;
+        data.pointer()?;
+        if data.flag()? {
+            places.push((component.at.path, node));
+        }
+    }
+    places.sort_unstable();
+    Ok(places.into_iter().map(|(_, node)| node).collect())
+}
+
 impl Art {
     pub(super) fn drawable(&mut self, node: usize, raw: &RawNode) -> Result<Option<Drawable>> {
         for component in &raw.components {
