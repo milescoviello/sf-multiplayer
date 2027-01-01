@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::components::{self, GameObject, RECT_TRANSFORM, TRANSFORM, Transform};
+use crate::assets::Placed;
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 #[derive(Clone)]
@@ -93,6 +94,42 @@ impl Hierarchy {
     pub fn bare(&self, node: usize) -> Self {
         let node = RawNode { parent: None, children: vec![], components: vec![], ..self.nodes[node].clone() };
         Self { nodes: vec![node], owners: vec![HashMap::new()], instances: vec![0], ..Self::default() }
+    }
+
+    pub fn alone_with(&self, node: usize, classes: &[i32]) -> Self {
+        let mut alone = self.bare(node);
+        let own = self.nodes[node].components.iter().filter(|part| classes.contains(&part.class));
+        alone.nodes[0].components.extend(own.cloned());
+        alone
+    }
+
+    pub fn arranged(&self, placed: &[Placed]) -> Self {
+        let mut keys = vec![vec![]; self.nodes.len()];
+        for (key, node) in self.owners.iter().flatten() {
+            keys[*node].push(key.clone());
+        }
+        let mut found = Self::default();
+        for (index, own) in placed.iter().enumerate() {
+            let source = own.of.map(|of| &self.nodes[of]);
+            let above = source.and_then(|source| source.parent).zip(own.parent);
+            let is_of_the_copy_above = above.is_some_and(|(above, parent)| placed[parent].of == Some(above));
+            let instance = if let Some((_, parent)) = above.filter(|_| is_of_the_copy_above) {
+                found.instances[parent]
+            } else {
+                found.owners.push(HashMap::new());
+                found.owners.len() - 1
+            };
+            for key in own.of.iter().flat_map(|of| &keys[*of]) {
+                found.owners[instance].insert(key.clone(), index);
+                found.components.entry(key.clone()).or_insert(index);
+            }
+            found.instances.push(instance);
+            if let Some(parent) = own.parent {
+                found.nodes[parent].children.push(index);
+            }
+            found.nodes.push(own.node(source));
+        }
+        found
     }
 
     pub fn hang(&mut self, other: Hierarchy, under: usize) -> usize {

@@ -1,7 +1,7 @@
 mod calls;
 pub(crate) mod components;
 pub(crate) mod hierarchy;
-mod mesh;
+pub(crate) mod mesh;
 pub(crate) mod scripts;
 pub(crate) mod settings;
 pub(crate) mod start_scene;
@@ -17,7 +17,7 @@ use crate::model::{GameMap, Makes, MapPack, NodeId, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 pub(crate) use hierarchy::Hierarchy;
 pub(crate) use tree::TreeReader;
-pub(crate) use weapons::drop_by_index;
+pub(crate) use weapons::{SelectableDrop, selectable_drops};
 
 pub(crate) const MAIN_SCENE: &str = "level0";
 pub(crate) const PRESENT: &str = "packetgfx";
@@ -123,7 +123,16 @@ pub(crate) struct Prefabs {
     pub(crate) character: Pointer,
     pub(crate) spawnable: Vec<(String, Pointer)>,
     pub(crate) placeable: Vec<(String, Pointer)>,
-    pub(crate) themes: Vec<(String, Vec<Pointer>)>,
+    pub(crate) themes: Vec<ThemeProps>,
+}
+
+pub(crate) struct ThemeProps {
+    pub(crate) name: String,
+    pub(crate) shall_tile: bool,
+    pub(crate) background: Pointer,
+    pub(crate) ground_material: Option<Pointer>,
+    pub(crate) theme_material: Option<Pointer>,
+    pub(crate) vegetation: Vec<Pointer>,
 }
 
 pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
@@ -132,13 +141,9 @@ pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
     let character = data.pointer()?;
     let placeable = data.list(Reader::pointer)?;
     let themes = data.list(|data| {
-        let name = data.string()?;
-        data.script_bool()?;
-        for _ in 0..3 {
-            data.pointer()?;
-        }
-        let vegetation = data.list(Reader::pointer)?;
-        Ok((name, vegetation))
+        let (name, shall_tile) = (data.string()?, data.script_bool()?);
+        let looks = [data.pointer()?, data.pointer()?, data.pointer()?];
+        Ok((name, shall_tile, looks, data.list(Reader::pointer)?))
     })?;
     let spawnable = data.list(Reader::pointer)?;
     data.finish()?;
@@ -149,13 +154,18 @@ pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
         let prefab = resolve(prefab)?;
         Ok((components::game_object(prefab.read()?)?.name, prefab))
     };
-    let themes = themes
-        .into_iter()
-        .map(|(name, vegetation)| {
-            let vegetation = vegetation.into_iter().map(&resolve).collect::<Result<_>>()?;
-            Ok((name, vegetation))
+    let material = |material: LocalPointer| files.follow(&resources.at, material);
+    let themes = themes.into_iter().map(|(name, shall_tile, [background, ground, theme], vegetation)| {
+        Ok(ThemeProps {
+            name,
+            shall_tile,
+            background: resolve(background)?,
+            ground_material: material(ground)?,
+            theme_material: material(theme)?,
+            vegetation: vegetation.into_iter().map(&resolve).collect::<Result<_>>()?,
         })
-        .collect::<Result<_>>()?;
+    });
+    let themes = themes.collect::<Result<_>>()?;
     Ok(Prefabs {
         character: resolve(character)?,
         spawnable: spawnable.into_iter().map(named).collect::<Result<_>>()?,

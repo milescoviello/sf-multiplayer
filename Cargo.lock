@@ -1819,6 +1819,7 @@ dependencies = [
  "sf-characters",
  "sf-game",
  "sf-incontrol",
+ "sf-level-editor",
  "sf-lobby",
  "sf-maps",
  "sf-physics",
@@ -1892,7 +1893,6 @@ name = "sf-maps"
 version = "1.0.0"
 dependencies = [
  "flate2",
- "glam",
  "lewton",
  "serde",
  "serde_json",
