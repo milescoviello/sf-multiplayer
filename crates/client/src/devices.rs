@@ -144,6 +144,7 @@ pub fn things<'a>(
     pictures: &'a Pictures,
     held: &'a [Scene],
     wings: &'a [Scene],
+    dropped: &'a [Option<Scene>],
 ) -> impl Iterator<Item = (Thing, &'a Scene)> {
     let shots = shots.iter().enumerate().filter_map(|(weapon, shot)| Some((weapon, shot.as_ref()?)));
     let shots = shots.filter(|(_, shot)| shot.flights.is_empty());
@@ -153,7 +154,16 @@ pub fn things<'a>(
     let spawned = pictures.spawnables.iter().enumerate().map(|(object, scene)| (Source::Spawned(object), scene));
     let made = shots.chain(effects).chain(spawned).map(|(source, scene)| (Thing::Made(source), scene));
     let held = (0..).zip(held).map(|(weapon, scene)| (Thing::InHand(weapon), scene));
-    made.chain(held).chain((0..).zip(wings).map(|(ability, scene)| (Thing::Wings(ability), scene)))
+    let has_a_rotor = |scene: &&Scene| (0..scene.nodes.len()).any(|node| runs(scene, node, "Spin"));
+    let with_rotors = (0..)
+        .zip(dropped)
+        .filter_map(move |(weapon, scene)| Some((Thing::Lying(weapon), scene.as_ref().filter(has_a_rotor)?)));
+    let wings = (0..).zip(wings).map(|(ability, scene)| (Thing::Wings(ability), scene));
+    made.chain(held).chain(wings).chain(with_rotors)
+}
+
+fn runs(scene: &Scene, node: usize, script: &str) -> bool {
+    scene.nodes[node].scripts.iter().any(|name| &**name == script)
 }
 
 fn is_drawn(scene: &Scene, node: usize) -> bool {
@@ -181,10 +191,10 @@ impl Kind {
     fn new(thing: Thing, scene: &Scene, first_spark: usize) -> Self {
         let sight = Sight::new(scene, first_spark);
         let nodes = || 0..scene.nodes.len();
-        let runs = |node: &usize, script: &str| scene.nodes[*node].scripts.iter().any(|name| &**name == script);
+        let runs = |node: &usize, script: &str| runs(scene, *node, script);
         let mut drawn: Vec<usize> = match thing {
             Thing::InHand(_) => children_first(&sight.parents, None),
-            Thing::Made(_) | Thing::Wings(_) => nodes().collect(),
+            Thing::Made(_) | Thing::Wings(_) | Thing::Lying(_) => nodes().collect(),
         };
         drawn.retain(|node| is_drawn(scene, *node));
         let flash = scene.particles.iter().map(|own| own.node).find(|node| sight.placed.shown[*node]);
@@ -198,7 +208,12 @@ impl Kind {
             active: scene.nodes.iter().map(|node| node.active).collect(),
             enabled_after: scene.enabled_after.clone(),
             beams: nodes().filter(|node| runs(node, "SetScaleByRayCast")).collect(),
-            moved_parts: nodes().filter(|node| runs(node, "Translate") || scene.animated.contains(node)).collect(),
+            moved_parts: nodes()
+                .filter(|node| match thing {
+                    Thing::Lying(_) => runs(node, "Spin"),
+                    _ => runs(node, "Translate") || scene.animated.contains(node),
+                })
+                .collect(),
             switched_parts: scene.switched.iter().copied().collect(),
             beam_ends: scene.beam_ends.clone(),
             hole: scene.holes.first().copied(),

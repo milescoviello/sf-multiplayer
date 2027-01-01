@@ -898,7 +898,7 @@ fn is_weighed_before_it_is_placed(node: &Node) -> bool {
     collider.zip(body).is_some_and(|(collider, body)| collider < body)
 }
 
-fn local(own: &Node) -> Local {
+pub fn local(own: &Node) -> Local {
     let [x, y, z, w] = own.rotation;
     Local { position: vector(own.position), rotation: Quat { x, y, z, w }, scale: vector(own.scale) }
 }

@@ -258,8 +258,8 @@ impl Painter {
     pub fn meet_weapons(&mut self, art: &Art, character: &Scene, weaponry: Weaponry) {
         let in_hand = in_hand(character);
         let held = (0..).zip(&in_hand).map(|(weapon, scene)| (Model::Held(weapon), scene.copy_of(0)));
-        let dropped = weaponry.dropped.into_iter();
-        let dropped = (0..).zip(dropped).filter_map(|(weapon, drop)| Some((Model::Dropped(weapon), drop?)));
+        let dropped = (0..).zip(&weaponry.dropped);
+        let dropped = dropped.filter_map(|(weapon, drop)| Some((Model::Dropped(weapon), drop.as_ref()?.copy_of(0))));
         let mut models: Vec<(Model, Scene)> = held
             .chain(dropped)
             .chain((0..).zip(weaponry.presents).map(|(paper, scene)| (Model::Present(paper), scene)))
@@ -275,7 +275,8 @@ impl Painter {
             looks.extend(shot.scene.particles.iter().map(|particles| &particles.look));
             materials.extend(shot.scene.trails.iter().filter_map(|(_, trail)| trail.material));
         }
-        for (thing, scene) in things(&weaponry.shots, &weaponry.pictures, &in_hand, &weaponry.wings) {
+        for (thing, scene) in things(&weaponry.shots, &weaponry.pictures, &in_hand, &weaponry.wings, &weaponry.dropped)
+        {
             models.extend(devices::models(thing, scene));
             looks.extend(scene.particles.iter().map(|particles| &particles.look));
             materials.extend(scene.trails.iter().filter_map(|(_, trail)| trail.material));
