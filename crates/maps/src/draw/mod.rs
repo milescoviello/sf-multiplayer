@@ -108,6 +108,15 @@ pub struct Particles {
     pub look: ParticleLook,
 }
 
+impl Particles {
+    fn at_new_places(&self, new: impl Fn(usize) -> Option<usize>) -> Option<Self> {
+        let mut copy = Self { node: new(self.node)?, ..self.clone() };
+        let others = copy.system.others.iter();
+        copy.system.others = others.filter_map(|other| Some(Offspring { node: new(other.node)?, ..*other })).collect();
+        Some(copy)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Spray {
     pub node: usize,
@@ -125,77 +134,12 @@ pub struct Ghost {
 impl Scene {
     #[must_use]
     pub fn copy_of(&self, part: usize) -> Self {
-        let mut new_places = vec![None; self.nodes.len()];
-        let mut copy = Self::default();
-        for (old, node) in self.nodes.iter().enumerate().skip(part) {
-            let mut node = node.clone();
-            node.parent = node.parent.and_then(|parent| new_places[parent]);
-            if old == part {
-                (node.position, node.rotation, node.active) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], true);
-            } else if node.parent.is_none() {
-                continue;
-            }
-            new_places[old] = Some(copy.nodes.len());
-            copy.nodes.push(node);
-        }
-        let new = |node: usize| new_places[node];
-        copy.drawables =
-            self.drawables.iter().filter_map(|old| Some(Drawable { node: new(old.node)?, ..old.clone() })).collect();
-        copy.particles = self
-            .particles
-            .iter()
-            .filter_map(|old| {
-                let mut copy = Particles { node: new(old.node)?, ..old.clone() };
-                let others = &mut copy.system.others;
-                *others =
-                    others.iter().filter_map(|other| Some(Offspring { node: new(other.node)?, ..*other })).collect();
-                Some(copy)
-            })
-            .collect();
-        copy.trails = self.trails.iter().filter_map(|(node, trail)| Some((new(*node)?, trail.clone()))).collect();
-        copy.lines = self
-            .lines
-            .iter()
-            .filter_map(|(node, line)| {
-                let through = line.through.iter().map(|node| new(*node)).collect::<Option<_>>()?;
-                Some((new(*node)?, LineLook { through, ..line.clone() }))
-            })
-            .collect();
-        copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
-        copy.beam_ends = self.beam_ends.iter().filter_map(|(beam, end)| Some((new(*beam)?, new(*end)?))).collect();
-        copy.voices = self.voices.iter().filter_map(|own| own.at_new_places(new)).collect();
-        copy.one_shots = self.one_shots.iter().filter_map(|own| own.at_new_places(new)).collect();
-        copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
-        copy.holes = self.holes.iter().filter_map(|(hole, sucks)| Some((new(*hole)?, new(*sucks)?))).collect();
-        let enabled = self.enabled_after.iter();
-        copy.enabled_after = enabled.filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
-        let sprays = |sprays: &Vec<Spray>| {
-            sprays.iter().filter_map(|spray| Some(Spray { node: new(spray.node)?, ..*spray })).collect()
-        };
-        copy.sprays = self.sprays.iter().map(sprays).collect();
-        copy.needed_objects = self
-            .needed_objects
-            .iter()
-            .filter_map(|(node, roots)| {
-                let node = new(*node)?;
-                let roots = roots.iter().filter_map(|root| new(*root)).collect();
-                Some((node, roots))
-            })
-            .collect();
-        let mut sources = vec![0; copy.nodes.len()];
-        for (old, new) in new_places.iter().enumerate() {
-            if let Some(new) = new {
-                sources[*new] = old;
-            }
-        }
-        copy.sources = sources;
-        copy
+        self.copy_of_with_needed(part, &[])
     }
 
-    #[must_use]
-    pub fn copy_of_ordered(&self, ordered: &[(usize, Option<usize>)]) -> Self {
+    fn copy_of_ordered(&self, ordered: &[(usize, Option<usize>)]) -> Self {
         let mut new_places = vec![None; self.nodes.len()];
-        let mut copy = Self::default();
+        let (mut nodes, mut sources) = (Vec::new(), Vec::new());
         for (index, (old, parent)) in ordered.iter().enumerate() {
             let mut node = self.nodes[*old].clone();
             node.parent = parent.and_then(|parent| new_places[parent]);
@@ -204,55 +148,45 @@ impl Scene {
             } else if node.parent.is_none() {
                 continue;
             }
-            new_places[*old] = Some(copy.nodes.len());
-            copy.sources.push(*old);
-            copy.nodes.push(node);
+            new_places[*old] = Some(nodes.len());
+            sources.push(*old);
+            nodes.push(node);
         }
         let new = |node: usize| new_places[node];
-        copy.drawables =
-            self.drawables.iter().filter_map(|old| Some(Drawable { node: new(old.node)?, ..old.clone() })).collect();
-        copy.particles = self
-            .particles
-            .iter()
-            .filter_map(|old| {
-                let mut copy = Particles { node: new(old.node)?, ..old.clone() };
-                let others = &mut copy.system.others;
-                *others =
-                    others.iter().filter_map(|other| Some(Offspring { node: new(other.node)?, ..*other })).collect();
-                Some(copy)
-            })
-            .collect();
-        copy.trails = self.trails.iter().filter_map(|(node, trail)| Some((new(*node)?, trail.clone()))).collect();
-        copy.lines = self
-            .lines
-            .iter()
-            .filter_map(|(node, line)| {
-                let through = line.through.iter().map(|node| new(*node)).collect::<Option<_>>()?;
-                Some((new(*node)?, LineLook { through, ..line.clone() }))
-            })
-            .collect();
-        copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
-        copy.beam_ends = self.beam_ends.iter().filter_map(|(beam, end)| Some((new(*beam)?, new(*end)?))).collect();
-        copy.voices = self.voices.iter().filter_map(|own| own.at_new_places(new)).collect();
-        copy.one_shots = self.one_shots.iter().filter_map(|own| own.at_new_places(new)).collect();
-        copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
-        copy.holes = self.holes.iter().filter_map(|(hole, sucks)| Some((new(*hole)?, new(*sucks)?))).collect();
-        copy.enabled_after =
-            self.enabled_after.iter().filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
-        let sprays = |sprays: &Vec<Spray>| {
-            sprays.iter().filter_map(|spray| Some(Spray { node: new(spray.node)?, ..*spray })).collect()
+        let both = |(one, other): &(usize, usize)| Some((new(*one)?, new(*other)?));
+        let drawable = |old: &Drawable| Some(Drawable { node: new(old.node)?, ..old.clone() });
+        let spray = |spray: &Spray| Some(Spray { node: new(spray.node)?, ..*spray });
+        let needed = |(node, roots): (&usize, &Vec<usize>)| {
+            Some((new(*node)?, roots.iter().filter_map(|root| new(*root)).collect()))
         };
-        copy.sprays = self.sprays.iter().map(sprays).collect();
-        copy.needed_objects = self
-            .needed_objects
-            .iter()
-            .filter_map(|(node, roots)| {
-                let node = new(*node)?;
-                let roots = roots.iter().filter_map(|root| new(*root)).collect();
-                Some((node, roots))
-            })
-            .collect();
-        copy
+        Self {
+            nodes,
+            sources,
+            needed_objects: self.needed_objects.iter().filter_map(needed).collect(),
+            drawables: self.drawables.iter().filter_map(drawable).collect(),
+            particles: self.particles.iter().filter_map(|own| own.at_new_places(new)).collect(),
+            wind_zones: self.wind_zones.iter().filter_map(|(node, wind)| Some((new(*node)?, *wind))).collect(),
+            lines: self.lines.iter().filter_map(|(node, line)| Some((new(*node)?, line.at_new_places(new)?))).collect(),
+            trails: self.trails.iter().filter_map(|(node, trail)| Some((new(*node)?, trail.clone()))).collect(),
+            follows: self.follows.iter().filter_map(both).collect(),
+            enabled_after: self.enabled_after.iter().filter_map(|(node, after)| Some((new(*node)?, *after))).collect(),
+            beam_ends: self.beam_ends.iter().filter_map(both).collect(),
+            animated: self.animated.iter().filter_map(|node| new(*node)).collect(),
+            other_sprites: self
+                .other_sprites
+                .iter()
+                .filter_map(|(node, sprites)| Some((new(*node)?, sprites.clone())))
+                .collect(),
+            switched: self.switched.iter().filter_map(|node| new(*node)).collect(),
+            glows: self.glows.iter().filter_map(|node| new(*node)).collect(),
+            holes: self.holes.iter().filter_map(both).collect(),
+            ghosts: self.ghosts.iter().filter_map(|ghost| Some(Ghost { node: new(ghost.node)?, ..*ghost })).collect(),
+            voices: self.voices.iter().filter_map(|own| own.at_new_places(new)).collect(),
+            one_shots: self.one_shots.iter().filter_map(|own| own.at_new_places(new)).collect(),
+            songs: Songs::default(),
+            sprays: self.sprays.iter().map(|sprays| sprays.iter().filter_map(spray).collect()).collect(),
+            spawn_points: vec![],
+        }
     }
 
     #[must_use]

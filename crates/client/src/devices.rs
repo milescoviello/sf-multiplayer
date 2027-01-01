@@ -476,12 +476,12 @@ mod tests {
     use glam::{Affine3A, Vec3};
     use sf_characters::Source;
     use sf_maps::CallAction;
-    use sf_maps::draw::{Amount, Node, OneShots, ParticleLook, ParticleShape, ParticleSystem, Particles, Scene, Voice};
+    use sf_maps::draw::{Amount, Node, OneShots, ParticleSystem, Particles, Scene, Voice};
     use sf_maps::sound::{Bus, SoundId};
     use sf_stage::Happening;
 
     use super::{Devices, LevelNow, Made, Saw, Thing};
-    use crate::particles::tests::rain;
+    use crate::particles::tests::{billboard, rain};
 
     fn node(parent: Option<usize>, active: bool) -> Node {
         Node {
@@ -592,22 +592,9 @@ mod tests {
 
     #[test]
     fn a_black_hole_sucks_in_more_the_larger_it_is() {
-        let look = ParticleLook {
-            enabled: true,
-            shape: ParticleShape::Billboard,
-            material: None,
-            material_of_strips: None,
-            mesh: None,
-            largest_share_of_screen: 1.0,
-            stretch_by_speed: 0.0,
-            stretch: 0.0,
-            pivot: [0.0; 3],
-            layer: 0,
-            order: 0,
-        };
         let system = ParticleSystem { per_second: Amount::Constant(500.0), ..rain() };
         let nodes = vec![node(None, true), node(Some(0), true), node(Some(1), true)];
-        let particles = vec![Particles { node: 2, system, look }];
+        let particles = vec![Particles { node: 2, system, look: billboard() }];
         let scene = Scene { nodes, particles, holes: vec![(1, 2)], ..Scene::default() };
         let thing = Thing::Made(Source::Effect(14));
         let born_in_a_second = |size: f32| {

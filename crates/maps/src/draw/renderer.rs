@@ -58,6 +58,13 @@ pub struct LineLook {
     pub order: i16,
 }
 
+impl LineLook {
+    pub(super) fn at_new_places(&self, new: impl Fn(usize) -> Option<usize>) -> Option<Self> {
+        let through = self.through.iter().map(|node| new(*node)).collect::<Option<_>>()?;
+        Some(Self { through, ..self.clone() })
+    }
+}
+
 #[derive(Clone)]
 pub struct TrailLook {
     pub enabled: bool,

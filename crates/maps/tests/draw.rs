@@ -1,9 +1,36 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use sf_maps::draw::{Art, PixelFormat, Scene, ShotEventAction};
+use sf_maps::draw::{Art, Node, PixelFormat, Scene, ShotEventAction};
 
 const SCENES: u32 = 125;
+
+#[test]
+fn a_copy_of_a_part_keeps_what_hangs_on_it_and_what_animations_change() {
+    let node = |parent| Node {
+        name: String::new(),
+        parent,
+        active: true,
+        position: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [1.0; 3],
+        scripts: vec![],
+        layer: 0,
+        mass: None,
+    };
+    let scene = Scene {
+        nodes: vec![node(None), node(None), node(Some(1)), node(Some(0))],
+        animated: [2, 3].into(),
+        switched: [2].into(),
+        other_sprites: [(2, vec![Some(7)])].into(),
+        follows: vec![(2, 1), (3, 0)],
+        ..Scene::default()
+    };
+    let copy = scene.copy_of(1);
+    assert_eq!(copy.sources, [1, 2]);
+    assert_eq!((copy.animated, copy.switched), ([1].into(), [1].into()));
+    assert_eq!((copy.other_sprites, copy.follows), ([(1, vec![Some(7)])].into(), vec![(1, 0)]));
+}
 
 #[test]
 #[ignore = "needs the game's files in SF_GAME_DATA"]

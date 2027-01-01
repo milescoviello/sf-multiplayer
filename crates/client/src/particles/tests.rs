@@ -1,13 +1,31 @@
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use glam::{Affine3A, Quat, Vec3};
-use sf_maps::draw::{Amount, Burst, Noise, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
+use sf_maps::draw::{
+    Amount, Burst, Noise, ParticleLook, ParticleShape, ParticleSystem, PerAxis, Shape, ShapeKind, Tint,
+};
 use sf_maps::{Curve, Key};
 
 use super::{Air, Emitter, across};
 
 const GRAVITY: f32 = -20.0;
 pub(super) const AIR: Air = Air { gravity: GRAVITY, wind: Vec3::ZERO };
+
+pub(crate) fn billboard() -> ParticleLook {
+    ParticleLook {
+        enabled: true,
+        shape: ParticleShape::Billboard,
+        material: None,
+        material_of_strips: None,
+        mesh: None,
+        largest_share_of_screen: 1.0,
+        stretch_by_speed: 0.0,
+        stretch: 0.0,
+        pivot: [0.0; 3],
+        layer: 0,
+        order: 0,
+    }
+}
 
 pub(crate) fn rain() -> ParticleSystem {
     let same = |value| PerAxis { axes: [0; 3].map(|_| Amount::Constant(value)), separate: false };

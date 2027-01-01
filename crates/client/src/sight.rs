@@ -60,7 +60,7 @@ impl Sight {
         (0..self.scene.nodes.len()).find(|node| self.runs(script, *node))
     }
 
-    fn runs(&self, script: &str, node: usize) -> bool {
+    pub fn runs(&self, script: &str, node: usize) -> bool {
         self.scene.nodes[node].scripts.iter().any(|name| &**name == script)
     }
 
