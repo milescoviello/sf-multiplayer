@@ -55,20 +55,3 @@ impl ScaleRandomGameObjects {
         Some(Grows { part, spin, speed: random.between(-0.3, 0.3) })
     }
 }
-
-#[derive(Clone, Copy, Debug)]
-pub struct DisableIfPlayed {
-    pub has_played: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Intro {
-    pub is_on: bool,
-    pub starts_the_music: bool,
-}
-
-impl DisableIfPlayed {
-    pub fn start(self) -> Intro {
-        Intro { is_on: !self.has_played, starts_the_music: self.has_played }
-    }
-}

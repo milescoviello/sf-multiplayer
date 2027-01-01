@@ -1,6 +1,7 @@
+use sf_stage::AnyInputEvent;
 use sf_unused_scripts::constrain_selection::ConstrainSelectionToChildren;
 use sf_unused_scripts::extensions::{ByteFloat, RectTransform, fetch_component, merge};
-use sf_unused_scripts::switches::{AnyInputEvent, EnableIfAttacking, EnableParticlesByRaycast, EnableScriptIfActive};
+use sf_unused_scripts::switches::{EnableIfAttacking, EnableParticlesByRaycast, EnableScriptIfActive};
 use sf_unused_scripts::touches::{DestructibleObject, TeamHolder};
 
 use crate::answers::{compare, list, yes};
@@ -23,7 +24,7 @@ fn any_button_or_key_counts_after_the_first_frames() {
     compare("AnyInputEvent", |dice, told| {
         dice.roll(1_000_000);
         let mut held = dice.some(0, 3, |_, _| false);
-        let (mut own, mut enabled) = (AnyInputEvent::default(), true);
+        let mut own = AnyInputEvent { any_input_event: vec![], frames: 0, enabled: true };
         for _ in 0..12 {
             let mut were_pressed = Vec::new();
             for is_held in &mut held {
@@ -32,11 +33,10 @@ fn any_button_or_key_counts_after_the_first_frames() {
                 were_pressed.push(is_down && !was_held);
             }
             let any_key = dice.one_in(8);
-            if enabled && own.update(were_pressed, any_key) {
+            if own.enabled && own.is_invoked(were_pressed.contains(&true) || any_key) {
                 told.say("invoked");
-                enabled = false;
             }
-            told.say(yes(enabled));
+            told.say(yes(own.enabled));
         }
     });
 }

@@ -154,6 +154,10 @@ impl MapSounds {
         let Some(node) = self.nodes_in_the_file.get(node).map(|node| *node as usize) else { return };
         let found = self.now.one_shots.iter().find(|own| own.node == node && own.clips.len() > clip);
         let Some((source, sound)) = found.map(|own| (own.source, own.clips[clip].clone())) else { return };
+        self.sound_from(source, pitch, &sound, volume);
+    }
+
+    fn sound_from(&mut self, source: usize, pitch: Option<f32>, sound: &SoundId, volume: f32) {
         let on_the_map = self.now.on_the_map.iter_mut().enumerate();
         for (index, own) in on_the_map.filter(|(_, own)| own.voice.node == source) {
             own.source.pitch = pitch.unwrap_or(own.source.pitch);
@@ -162,6 +166,13 @@ impl MapSounds {
             let origin = Origin::Thing(OF_A_MAP | self.map, index as u16);
             self.played.extend(taken_from(&mut own.source, own.voice.bus, origin));
         }
+    }
+
+    pub fn play_what_an_event_plays(&mut self, node: usize, clip: i64) {
+        let Some(source) = self.nodes_in_the_file.get(node).map(|node| *node as usize) else { return };
+        let clips = self.now.one_shots.iter().filter(|own| own.source == source).flat_map(|own| &own.clips);
+        let Some(sound) = clips.into_iter().find(|sound| sound.path() == clip).cloned() else { return };
+        self.sound_from(source, None, &sound, 1.0);
     }
 
     pub fn update(&mut self, level: Option<&Level>, stage: &Stage, seconds: f32) {

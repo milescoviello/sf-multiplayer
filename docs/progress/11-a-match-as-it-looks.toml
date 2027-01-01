@@ -29,6 +29,20 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 "the second map" = ["frames/three-maps-1000"]
 
 [[section.group]]
+name = "Frames of the intro"
+parts = ["the logo of the publisher", "the logo of the game", "the curtain rises", "the join room behind it"]
+[section.group.proofs]
+"the logo of the publisher" = "crates/client/src/online_room.rs#is_moved_by_the_scene: true"
+"the logo of the game" = "crates/client/src/online_room.rs#is_moved_by_the_scene: true"
+"the curtain rises" = "crates/client/src/online_room.rs#is_moved_by_the_scene: true"
+"the join room behind it" = "crates/client/src/online_room.rs#is_moved_by_the_scene: true"
+[section.group.compared_in]
+"the logo of the publisher" = ["frames/intro-3", "frames/intro-5"]
+"the logo of the game" = ["frames/intro-8", "frames/intro-12", "frames/intro-20", "frames/intro-40", "frames/intro-60", "frames/intro-62"]
+"the curtain rises" = ["frames/intro-66", "frames/intro-75", "frames/intro-90"]
+"the join room behind it" = ["frames/intro-110", "frames/intro-180", "frames/intro-260"]
+
+[[section.group]]
 name = "Frames of the online side of the join room"
 parts = ["the camera on its way there", "the boxes and their signs", "the lids of a box that closes", "the dark screen",
   "what it says without Steam"]

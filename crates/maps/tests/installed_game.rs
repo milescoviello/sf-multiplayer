@@ -33,7 +33,10 @@ fn the_lists_of_the_start_scene_name_what_the_game_switches() {
     let names = |nodes: &[sf_maps::NodeId]| -> Vec<String> {
         nodes.iter().map(|node| start.tree.nodes[*node as usize].name.clone()).collect()
     };
-    assert_eq!(names(&start.under_the_manager), ["LocalCanvas", "OnlineCanvas", "ServerCanvas", "blocks", "Map"]);
+    assert_eq!(
+        names(&start.under_the_manager),
+        ["Intro", "LocalCanvas", "OnlineCanvas", "ServerCanvas", "blocks", "Map"]
+    );
     assert_eq!(
         (names(&start.enabled_on_start), names(&[start.room, start.door])),
         (vec!["Death".into()], vec!["Map".into(), "Door".into()])

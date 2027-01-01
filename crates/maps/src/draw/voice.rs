@@ -1,9 +1,10 @@
 use super::Art;
+use super::screen::{calls, record};
 use crate::extract::MAIN_SCENE;
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::extract::scripts;
 use crate::extract::start_scene::{list, pointers, reference};
-use crate::managed::Record;
+use crate::managed::{Record, Value};
 use crate::sound::{Bus, SoundId};
 use crate::unity::{Pointer, Reader, Result, fail};
 
@@ -172,7 +173,7 @@ impl Art {
             ("ParticleTrigger", "clips"),
             ("IceDestructionAudio", "clips"),
         ];
-        let mut found = Vec::new();
+        let mut found = self.one_shots_of_events(hierarchy, node)?;
         for (name, clips) in SCRIPTS {
             let Some(own) = script(&hierarchy.nodes[node], name) else { continue };
             let settings = self.settings.read(&self.files, &own.at)?.values;
@@ -184,6 +185,26 @@ impl Art {
             };
             let source = other.unwrap_or(node);
             found.push(OneShots { node, source, at_the_start: name == "PlayRandomClip", clips });
+        }
+        Ok(found)
+    }
+
+    fn one_shots_of_events(&self, hierarchy: &Hierarchy, node: usize) -> Result<Vec<OneShots>> {
+        let mut found = Vec::new();
+        let events = hierarchy.nodes[node].components.iter().filter(|own| own.script.as_deref() == Some("TimeEvent"));
+        for own in events {
+            let settings = self.settings.read(&self.files, &own.at)?.values;
+            for call in calls(&settings, "timeEvent")? {
+                let Value::Record(call) = call else { continue };
+                if !matches!(call.get("m_MethodName")?, Value::Text(method) if &**method == "PlayOneShot") {
+                    continue;
+                }
+                let clip = reference(record(call, "m_Arguments")?, "m_ObjectArgument")?;
+                let source = hierarchy.owner(&self.files, &own.at, reference(call, "m_Target")?)?;
+                if let Some((source, clip)) = source.zip(self.files.follow(&own.at, clip)?) {
+                    found.push(OneShots { node, source, at_the_start: false, clips: vec![SoundId::of(&clip)] });
+                }
+            }
         }
         Ok(found)
     }

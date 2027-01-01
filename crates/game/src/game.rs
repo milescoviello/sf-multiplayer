@@ -5,7 +5,7 @@ use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, ST
 use sf_maps::{StartScene, UnityRandom};
 use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
-use sf_stage::{PictureNoise, Stage};
+use sf_stage::{Level, PictureNoise, Stage};
 use sf_world::GameFiles;
 
 use crate::aspect_fix::AspectFix;
@@ -126,6 +126,7 @@ impl Game {
         let start = files.pack.start.as_ref().ok_or("the game files have no start scene")?;
         let mut stage = Stage::new(&files.pack.physics);
         stage.scene.number_from_zero();
+        stage.has_played = true;
         let mut brawl = Brawl::new(files.anatomy.clone());
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
         stage.random = UnityRandom::new(seed);
@@ -184,6 +185,24 @@ impl Game {
             clock: TimeManager::new(files.pack.physics.step_seconds),
             files,
         })
+    }
+
+    fn scene_with_the_intro(&mut self) -> Option<(&mut Level, &mut Stage, usize)> {
+        let scene = self.brawl.levels.get_mut(&START)?;
+        let intro = scene.tree.nodes.iter().position(|node| node.name == "Intro")?;
+        Some((scene, &mut self.stage, intro))
+    }
+
+    pub(crate) fn show_the_intro(&mut self) {
+        if let Some((scene, stage, intro)) = self.scene_with_the_intro() {
+            scene.act_at(stage, intro, 0.0, |moment| moment.set_active(intro, true));
+        }
+    }
+
+    pub(crate) fn say_the_intro_has_run_for(&mut self, seconds: f32) {
+        if let Some((scene, stage, intro)) = self.scene_with_the_intro() {
+            scene.set_counters_under(stage, intro, seconds);
+        }
     }
 
     pub fn start_scene(&self) -> Option<&StartScene> {

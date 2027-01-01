@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use sf_characters::Input;
 use sf_game::{Controls, Device, Game, MAX_PLAYERS, Passed, Preferences, Script};
+use sf_incontrol::InputDevice;
 use sf_maps::draw::Art;
 use sf_world::GameFiles;
 
@@ -114,6 +115,8 @@ impl LocalMatch {
                 self.remove_player(device);
             }
         }
+        let is_pressed = |device: &InputDevice| device.any_button_was_pressed();
+        self.game.stage.any_input = inputs.unity.any_key() || inputs.manager.devices().any(is_pressed);
         let bots = self.bots.as_ref().map_or(0, Bots::count).min(MAX_PLAYERS);
         let mut pressed: Vec<Device> = (self.seated_bots..bots).map(device_of_the_bot).collect();
         self.seated_bots = bots;

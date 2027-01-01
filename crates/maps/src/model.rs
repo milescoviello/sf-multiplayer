@@ -207,6 +207,10 @@ pub enum Part {
         once: bool,
         enabled: bool,
     },
+    AnyInputEvent {
+        calls: Vec<Call>,
+    },
+    DisableIfPlayed,
     CodeAnimation(CodeAnimation),
     AnimationEvents {
         events: Vec<crate::animation::AnimationEvent>,
@@ -669,6 +673,8 @@ pub enum CallAction {
     PlayDestruction,
     PlayParticles,
     StopParticles,
+    PlayOneShot { clip: i64 },
+    StartMusic,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

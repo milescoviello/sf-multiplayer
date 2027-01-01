@@ -1,7 +1,8 @@
 use glam::{Quat, Vec3};
 use sf_characters::{MAP, News, START};
 use sf_game::{Game, Happening, OnScreen, Passed};
-use sf_maps::{GameMap, NodeId, Part};
+use sf_maps::draw::Scene;
+use sf_maps::{CallAction, GameMap, NodeId, Part};
 use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening as Heard, MapSound};
 
@@ -56,6 +57,7 @@ pub struct MatchView {
     caption: Option<String>,
     lost_boss_weapons: Vec<u32>,
     on_the_loading_screen: Vec<OnScreen>,
+    pub starts_the_music: bool,
 }
 
 fn level_with_the_boss_weapon(maps: &[GameMap], ability: usize) -> Option<u32> {
@@ -83,6 +85,20 @@ impl MatchView {
             caption: None,
             lost_boss_weapons: vec![],
             on_the_loading_screen: vec![],
+            starts_the_music: false,
+        }
+    }
+
+    fn is_in_the_room(&self) -> bool {
+        self.coming.is_none() && matches!(self.shown, Drawn::Room { .. })
+    }
+
+    pub fn enter(&mut self, scene: &Scene, game: &Game) {
+        const NOT_DRAWN: NodeId = NodeId::MAX;
+        self.map_sounds.enter(scene);
+        if let (None, Drawn::Room { places }) = (&self.coming, &self.shown) {
+            let places: Vec<NodeId> = places.iter().map(|place| place.unwrap_or(NOT_DRAWN)).collect();
+            self.map_sounds.arrive(&places, game.brawl.levels.get(&START));
         }
     }
 
@@ -131,7 +147,8 @@ impl MatchView {
         for happening in happened {
             turn = self.tell(game, &happening).or(turn);
         }
-        let level = if self.coming.is_some() { game.map_that_leaves() } else { Some(MAP) };
+        let is_old = self.coming.is_some() || self.is_in_the_room();
+        let level = if is_old { game.map_that_leaves() } else { Some(MAP) };
         let level = level.and_then(|level| game.brawl.levels.get(&level));
         self.map_sounds.update(level, &game.stage, seconds);
         if let Some(announcer) = &mut self.show.props.announcer {
@@ -278,6 +295,18 @@ impl MatchView {
                 News::Happened { level: MAP, what: Heard::PlayedOneShot { node, clip, volume, pitch } } => {
                     self.map_sounds.play(OneShotOnTheMap { node, clip, volume, pitch });
                 }
+                News::Happened { level: START, what: Heard::Called { action: CallAction::StartMusic, .. } } => {
+                    self.starts_the_music = true;
+                }
+                News::Happened { level: START, what } if self.is_in_the_room() => match what {
+                    Heard::PlayedOneShot { node, clip, volume, pitch } => {
+                        self.map_sounds.play(OneShotOnTheMap { node, clip, volume, pitch });
+                    }
+                    Heard::Called { node, action: CallAction::PlayOneShot { clip } } => {
+                        self.map_sounds.play_what_an_event_plays(node, clip);
+                    }
+                    _ => {}
+                },
                 News::Happened { level: MAP, what: Heard::Sprinkled { node, turned, start_speed, count } } => {
                     let turned = turned.map(|turn| Quat::from_xyzw(turn.x, turn.y, turn.z, turn.w));
                     let sprinkle = Sprinkle { turned, start_speed, count: count.max(0) as u32 };

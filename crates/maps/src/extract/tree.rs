@@ -188,6 +188,10 @@ impl<'a> TreeReader<'a> {
                 let disable_after = disable_after.min(f32::MAX);
                 Part::TimeEvent { seconds, calls, repeat, disable_after, once, enabled: true }
             }
+            "AnyInputEvent" => {
+                let calls = scripts::event(data)?;
+                Part::AnyInputEvent { calls: self.calls(hierarchy, at, calls)? }
+            }
             "OutOfBoundsEvent" => {
                 let calls = scripts::event(data)?;
                 let calls = self.calls(hierarchy, at, calls)?;
@@ -535,9 +539,13 @@ impl<'a> TreeReader<'a> {
     fn calls(&mut self, hierarchy: &Hierarchy, at: &Pointer, calls: Vec<EventCall>) -> Result<Vec<Call>> {
         let mut found = Vec::new();
         for call in calls {
-            let Some(node) = hierarchy.owner(self.files, at, call.target)? else { continue };
             let target = self.files.follow(at, call.target)?;
             let script = target.as_ref().and_then(|target| self.files.script_name(target));
+            if let Some(node) = hierarchy.node_of(at).filter(|_| script.as_deref() == Some("MusicHandler")) {
+                found.push(Call { node: node as NodeId, action: CallAction::StartMusic });
+                continue;
+            }
+            let Some(node) = hierarchy.owner(self.files, at, call.target)? else { continue };
             let on = call.flag;
             let is_target = |own: &&Component| target.as_ref().is_some_and(|target| target.key() == own.at.key());
             let class = hierarchy.nodes[node].components.iter().find(is_target).map(|own| own.class);
@@ -545,6 +553,7 @@ impl<'a> TreeReader<'a> {
                 (None, "Play") if class == Some(PARTICLE_SYSTEM) => CallAction::PlayParticles,
                 (None, "Stop") if class == Some(PARTICLE_SYSTEM) => CallAction::StopParticles,
                 (None, "SetActive") => CallAction::SetActive { on },
+                (None, "PlayOneShot") => CallAction::PlayOneShot { clip: call.object.path },
                 (None, "set_isKinematic") => CallAction::SetKinematic { on },
                 (None, "set_enabled") => CallAction::EnableCollider { on },
                 (Some("CodeAnimation"), "Play") => CallAction::PlayAnimation,
@@ -586,6 +595,7 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
         "DontEnableRig" => Part::StaysKinematic,
         "Billboard" => Part::FacesTheCamera,
         "OrigoMeBro" => Part::PlacedByTheCamera,
+        "DisableIfPlayed" => Part::DisableIfPlayed,
         "DestructionGroup" => Part::GathersWhatIsBelow,
         "Prop" => {
             data.pointer()?;

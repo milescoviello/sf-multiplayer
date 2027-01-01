@@ -24,8 +24,7 @@ fn source(own: SongSource) -> AudioSource {
 impl Soundtrack {
     pub fn new(Music { songs, sources }: Music, decibels_of_an_option: Curve, random: &mut UnityRandom) -> Self {
         let cutoff = sources[0].cutoff;
-        let mut music = MusicHandler::awake(songs, sources.map(source), cutoff, random);
-        music.start_music();
+        let music = MusicHandler::awake(songs, sources.map(source), cutoff, random);
         Self { music, audio_manager: AudioManager::new(), decibels_of_an_option, has_volumes: false }
     }
 

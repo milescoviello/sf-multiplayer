@@ -53,6 +53,12 @@ impl Script for TimeEvent {
         }
     }
 
+    fn set_counter(&mut self, seconds: f32) {
+        if self.enabled {
+            self.counter = seconds;
+        }
+    }
+
     fn called(&mut self, action: CallAction, moment: &mut Moment) {
         match action {
             CallAction::FireTimeEvent => self.go(moment),

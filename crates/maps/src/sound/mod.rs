@@ -154,6 +154,10 @@ impl SoundId {
         &self.file
     }
 
+    pub fn path(&self) -> i64 {
+        self.path
+    }
+
     pub(crate) fn of(at: &Pointer) -> Self {
         Self { file: Arc::from(&*at.file_name), path: at.path }
     }

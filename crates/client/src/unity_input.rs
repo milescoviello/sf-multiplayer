@@ -70,6 +70,10 @@ impl UnityInput {
         }
     }
 
+    pub fn any_key(&self) -> bool {
+        !self.keys.is_empty() || !self.mouse_buttons.is_empty()
+    }
+
     pub fn any_key_down(&self) -> bool {
         self.any_key_went_down
     }

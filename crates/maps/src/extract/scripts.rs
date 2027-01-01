@@ -4,6 +4,7 @@ use crate::unity::{LocalPointer, Reader, Result, fail};
 pub struct EventCall {
     pub target: LocalPointer,
     pub method: String,
+    pub object: LocalPointer,
     pub flag: bool,
 }
 
@@ -32,13 +33,13 @@ pub fn event(data: &mut Reader) -> Result<Vec<EventCall>> {
         let target = data.pointer()?;
         let method = data.string()?;
         data.i32()?;
-        data.pointer()?;
+        let object = data.pointer()?;
         data.string()?;
         data.i32()?;
         data.f32()?;
         data.string()?;
         let flag = data.script_bool()?;
-        Ok((data.i32()?, EventCall { target, method, flag }))
+        Ok((data.i32()?, EventCall { target, method, object, flag }))
     })?;
     data.string()?;
     Ok(calls.into_iter().filter(|(state, _)| *state != CALL_OFF).map(|(_, call)| call).collect())
