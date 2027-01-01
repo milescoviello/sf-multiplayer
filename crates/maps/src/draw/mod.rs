@@ -435,7 +435,7 @@ impl Art {
                 position: raw.transform.position,
                 rotation: raw.transform.rotation,
                 scale: raw.transform.scale,
-                scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
+                scripts: Self::running_scripts(raw)?,
                 layer: raw.object.layer,
                 mass: raw
                     .components

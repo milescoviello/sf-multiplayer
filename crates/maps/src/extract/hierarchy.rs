@@ -11,6 +11,14 @@ pub struct Component {
     pub script: Option<Rc<str>>,
 }
 
+impl Component {
+    pub fn is_enabled(&self) -> Result<bool> {
+        let mut data = self.at.read()?;
+        data.pointer()?;
+        data.script_bool()
+    }
+}
+
 #[derive(Clone)]
 pub struct RawNode {
     pub object: GameObject,
