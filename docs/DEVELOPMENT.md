@@ -177,7 +177,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   - **Opponents:** `[league]` says how many matches are against older bots, most often those that are still hard to beat,
     how many against the fighter written by hand, and how many against rivals: fighters by hand that each have their own
     style, from one that waits to one that shoots from afar, with late reactions and an aim that is off. `rating` goes up as long as older bots lose; the bot that has learned
-    nothing starts at 1000.
+    nothing starts at 1000. Half of the rivals
+    begin with a gun (`share_of_rivals_with_a_gun`).
   - `sf-train compare "<game folder>/StickFight_Data" ONE.bot OTHER.bot [FIGHTS [FRAMES_A_SECOND]]` lets two bots
     fight, 1,000 times unless told otherwise, and prints who won how often. With a frame rate the fights have the usual
     rules, as in a window. This and not the reward says whether a training helped. Below each
@@ -191,7 +192,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     would do, away from the enemy, straight at it, up, behind a block, from the air. In every second try the others follow the
     instinct, because nobody plays like a copy of the bot. `think:8,4,6,2,12,1,120:FILE.bot` says how many ideas of
     its own, given ones and plans it has, how often it tries each, for how many decisions it plays on and holds an idea, and at
-    how many frames a second it plays on at most. `aside:` thinks one decision ahead of time, as in the window.
+    how many frames a second it plays on at most. `late:12:FILE.bot` begins 12 milliseconds
+    before the decision, as the window does as soon as it knows how long it takes.
     `decisive:1.5:FILE.bot` chooses more often what it thinks is best.
   - `cargo run --release -p sf-trainer --example find_tricks -- "<game folder>/StickFight_Data" [PATTERNS]` tries patterns of
     buttons on several maps and prints the best for speed, height, damage and blocking, with the result on each map.

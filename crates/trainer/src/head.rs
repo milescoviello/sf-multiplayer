@@ -9,14 +9,15 @@ use crate::rivals::Rival;
 use crate::rollout::Mind;
 use crate::settings::Settings;
 use crate::sparring::sparring;
-use crate::thinker::Thinker;
+use crate::thinker::{Moment, Thinker, think_about};
 
 #[derive(Clone, Debug)]
 pub enum Fighter {
     Bot(Arc<Bot>),
     Decisive(Arc<Bot>, f32),
     ThinkingAhead(Arc<Bot>, Foresight),
-    ThinkingAside { bot: Arc<Bot>, foresight: Foresight, waits: bool },
+    ThinkingAside(Arc<Bot>, Foresight),
+    ThinkingLate(Arc<Bot>, Foresight, f32),
     Sparring,
     Instinct,
     Rivals,
@@ -27,6 +28,7 @@ pub enum Head {
     Bot(Arc<Bot>, Box<Mind>, f32),
     ThinkingAhead(Arc<Bot>, Box<Mind>, Foresight),
     ThinkingAside(Thinker),
+    ThinkingLate(Arc<Bot>, Box<Mind>, Foresight, f32, Option<Choice>),
     Sparring,
     Instinct,
     Rival(Box<Rival>, fn(&mut fastrand::Rng) -> Rival),
@@ -35,9 +37,10 @@ pub enum Head {
 impl Fighter {
     pub fn settings(&self) -> Option<Settings> {
         match self {
-            Self::Bot(bot) | Self::Decisive(bot, _) | Self::ThinkingAhead(bot, _) | Self::ThinkingAside { bot, .. } => {
+            Self::Bot(bot) | Self::Decisive(bot, _) | Self::ThinkingAhead(bot, _) | Self::ThinkingAside(bot, _) => {
                 Some(bot.about.settings)
             }
+            Self::ThinkingLate(bot, ..) => Some(bot.about.settings),
             Self::Sparring | Self::Instinct | Self::Rivals | Self::Gunner => None,
         }
     }
@@ -53,8 +56,11 @@ impl Head {
             Fighter::ThinkingAhead(bot, foresight) => {
                 Self::ThinkingAhead(Arc::clone(bot), Box::new(Mind::of(&bot.network)), *foresight)
             }
-            Fighter::ThinkingAside { bot, foresight, waits } => {
-                Self::ThinkingAside(Thinker::new(Arc::clone(bot), *foresight, *waits, fastrand::u64(..)))
+            Fighter::ThinkingAside(bot, foresight) => {
+                Self::ThinkingAside(Thinker::new(Arc::clone(bot), *foresight, fastrand::u64(..)))
+            }
+            Fighter::ThinkingLate(bot, foresight, lead) => {
+                Self::ThinkingLate(Arc::clone(bot), Box::new(Mind::of(&bot.network)), *foresight, *lead, None)
             }
             Fighter::Sparring => Self::Sparring,
             Fighter::Instinct => Self::Instinct,
@@ -73,6 +79,32 @@ impl Head {
         }
     }
 
+    // In a comparison nothing takes time, so planning begins a fixed time before the next decision.
+    pub fn foresee(
+        &mut self,
+        arena: &Arena,
+        seat: usize,
+        (choices, aims): (&[Choice], &[Aims]),
+        random: &mut fastrand::Rng,
+    ) {
+        let Self::ThinkingLate(bot, mind, foresight, lead, next) = self else { return };
+        let mut ahead = arena.clone();
+        let passes = ahead.pass(choices, aims, arena.seconds_per_decision() - *lead, true);
+        *next = Some(()).filter(|()| passes).and_then(|()| {
+            think_about(ahead.moment(choices, seat, *lead), seat, &bot.network, foresight, mind, random)
+        });
+    }
+
+    pub fn is_time_to_begin(&self, seconds_left_in_the_next_frame: f32) -> bool {
+        matches!(self, Self::ThinkingAside(thinker) if thinker.is_time_to_begin(seconds_left_in_the_next_frame))
+    }
+
+    pub fn begin(&mut self, moment: Moment, seat: usize) {
+        if let Self::ThinkingAside(thinker) = self {
+            thinker.begin(moment, seat);
+        }
+    }
+
     pub fn choose(&mut self, arena: &Arena, seat: usize, random: &mut fastrand::Rng) -> (Choice, Aims) {
         match self {
             Self::Bot(bot, mind, decisiveness) => {
@@ -81,6 +113,13 @@ impl Head {
             }
             Self::ThinkingAhead(bot, mind, foresight) => foresight.choose(arena, seat, &bot.network, mind, random),
             Self::ThinkingAside(thinker) => thinker.choose(arena, seat, random),
+            Self::ThinkingLate(bot, mind, _, _, next) => {
+                let choice = next.take().unwrap_or_else(|| {
+                    arena.look(seat, &mut mind.features);
+                    draw_decisively(mind.think(&bot.network, arena.urge(seat)).0, 1.0, random)
+                });
+                (choice, aims(&arena.game, seat))
+            }
             Self::Rival(rival, _) => rival.choose(arena, seat),
             Self::Sparring => sparring(&arena.game, &arena.eyes, seat),
             Self::Instinct => {

@@ -28,3 +28,4 @@ pub mod starts;
 pub mod thinker;
 pub mod training;
 pub mod view;
+pub mod weapons;

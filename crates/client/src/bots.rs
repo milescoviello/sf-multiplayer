@@ -18,7 +18,6 @@ const SPARRING: &str = "sparring";
 const THINKING: &str = "think";
 const PLAIN: &str = "plain";
 const ME: &str = "me";
-const MY_SEAT: usize = 1;
 const ME_AND_ONE_THAT_THINKS: &str = "me-think";
 
 enum Other {
@@ -51,8 +50,8 @@ fn when_saved(folder: &Path) -> Option<SystemTime> {
 }
 
 fn thinking(bot: Arc<Bot>) -> Fighter {
-    let threads = std::thread::available_parallelism().map_or(1, |all| all.get().div_ceil(2));
-    Fighter::ThinkingAside { bot, foresight: Foresight { threads, ..Foresight::default() }, waits: false }
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    Fighter::ThinkingAside(bot, Foresight { threads, ..Foresight::default() })
 }
 
 fn short_generation(about: &About) -> String {
@@ -130,7 +129,7 @@ impl Bots {
             Other::Is(other, _) => vec![plain, other.clone()],
         };
         let mut pilots = Pilots::new(&fighters, fastrand::u64(..));
-        pilots.diary = matches!(other, Other::Me { .. }).then(|| Diary::of(MY_SEAT));
+        pilots.diary = Some(Diary::of(fighters.len()));
         Ok((pilots, about))
     }
 
@@ -153,9 +152,12 @@ impl Bots {
         }
     }
 
+    fn thinks(&self) -> bool {
+        matches!(self.other, Other::Itself { thinks: true } | Other::Me { thinks: true })
+    }
+
     pub fn caption(&self) -> String {
-        let thinks = matches!(self.other, Other::Itself { thinks: true } | Other::Me { thinks: true });
-        let how = if thinks { ", thinking ahead" } else { "" };
+        let how = if self.thinks() { ", thinking ahead" } else { "" };
         format!("GENERATION {}, {:.0} million decisions{how}", self.about.round, self.about.decisions as f64 / 1e6)
     }
 
@@ -182,13 +184,13 @@ impl Bots {
     }
 
     fn write_down_the_fight(&mut self, game: &Game, winner: Option<usize>) {
-        let frames_a_second = self.pilots.frames_a_second();
+        let (frames_a_second, thinks, bots) = (self.pilots.frames_a_second(), self.thinks(), self.count());
         let Some(diary) = &mut self.pilots.diary else { return };
         let seat = winner.and_then(|winner| seat_of(game, winner));
         let fight = Fight {
             generation: self.about.round,
-            thinks: matches!(self.other, Other::Me { thinks: true }),
-            has_the_bot_won: seat.map(|seat| seat != MY_SEAT),
+            thinks,
+            has_the_bot_won: seat.map(|seat| seat < bots),
             scene: self.scene,
             frames_a_second,
         };

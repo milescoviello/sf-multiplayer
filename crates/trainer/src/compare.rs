@@ -90,6 +90,11 @@ fn play(starts: &Starts, fighters: [&Fighter; 2], series: &Series, settings: &Se
                     (choices[seat], aims[seat]) = heads[fighter_of(seat)].choose(&arena, seat, &mut random);
                 }
             }
+            for seat in 0..2 {
+                if arena.is_alive(seat) {
+                    heads[fighter_of(seat)].foresee(&arena, seat, (&choices, &aims), &mut random);
+                }
+            }
             let turn = arena.step(&choices, &aims);
             for (seat, habits) in turn.habits.iter().enumerate() {
                 score.habits[fighter_of(seat)].add(habits);

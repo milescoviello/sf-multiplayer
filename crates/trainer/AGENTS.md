@@ -27,7 +27,10 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
 - **People decide.** Every fight a player joins is written to `FOLDER/fights`. How a person wins is worth more than any score
   against a scripted fighter.
 - **Test several frame rates,** from 20 to 1,000 and uneven ones. There is no usual one.
-- **A decision has 33 ms.** One that comes later is lost, and the bot falls back on what the network does without thinking.
+- **A decision has 33 ms.** One that comes later is lost, and the bot falls back on what the network does without thinking. It
+  begins as late as it can, so that it plans from what really happens and not from a guess.
+- **Count the answers that come in time, at several frame rates.** At 60 frames a second none of 600 did, because one late answer
+  held back all that followed. The wins did not show it.
   Build a window for players with full optimization: without it 11 % of the decisions came too late with two fighters, 45 %
   with three.
 
@@ -77,6 +80,18 @@ Read in the game's code and measured. Lengths are in units of the game.
 - **A bullet begins at the tip of the barrel and never hits a wall from inside.** With the tip in a wall it flies through. Ice
   breaks. `View::lines_of_fire` knows both.
 
+- **A gun that kicks moves its owner** (`kicks` in `weapons.rs`). In 1.5 s, with one shot of a shotgun or the sawed-off:
+
+| | Up | Across |
+|---|---|---|
+| Jump or run | 2.8 | 11 |
+| Shots at the floor, or away from where it goes | 12.3 | 20 |
+| Military shotgun (4 shots), minigun (21) | 13 to 17 | 20 |
+
+- **Most weapons are worth no more than fists.** The best bot wins 81.5 % with bare hands at the start, and 79 % with the average
+  weapon. Clearly better: stream 95 %, M16 89, blink dagger 87, AK 84. Clearly worse: time bubble 60 %, laser (28) 64. Against
+  somebody who charges in, a gun lasts two seconds.
+
 **What wins in each case**, over 2,400 fights each against the same scripted fighter:
 
 | Case | What to do | Won |
@@ -94,20 +109,25 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | Three whole plans beside the single moves | 92 : 25 |
 | Six plans instead of three | 63 : 37 |
 | Others that follow the instinct in every second try | 60 : 36 |
+| Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
 
 ## Tried, and it brought nothing
 
 - A second round of tries for the best ideas when thinking ahead: twice the time, the same wins.
 - Futures at 60 frames a second in a game that runs at 240: 67 % instead of 78 %.
 - An extra taste for weapons when thinking ahead, and an aim that never leaves the enemy: no difference.
-- Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it. That was before
-  it compared whole plans.
+- Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it.
 - Against a gun: a block toward the barrel instead of the aim, toward the bullet in flight, let go for one frame instead of a
   decision, or never let go too early. 66 to 68 % each, like without.
 - Thinking ahead for 0.6 or 0.27 s instead of 0.4, four tries instead of two, or drawing its own moves more decisively: 47 to 51
   of 100 fights each.
 - Throwing a gun at the own feet instead of firing its last bullet, to take it again with a full magazine: 48.5 instead of 48.9 %.
   Bots seldom empty one.
+- Plans in two parts, like away first and then at the enemy: 47 of 100. Three more plans, for a weapon at any price, up and away,
+  and standing still: 61 to 55.
+- Fixed rules for the recoil, a shot downward over every pit and none that kicks into one: 73.7 to 74.2 % in 3,000 fights each.
+- Learning from thinking ahead once more, now with whole plans: after a quarter of an hour 46 to 53.5 % against the training
+  without it, and falling.
 - Copying a person from 4,700 decisions: 15 % against the best bot.
 - Shooting at the weapon in the enemy's hand instead of the body: the same wins, as many weapons lost.
 - Aiming shots at the chest, the neck or the head instead of the hip: 70 to 71 % each.
@@ -118,6 +138,7 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 |---|---|
 | `instinct.rs` | What a bot does before it has learned anything, and the rules it cannot break |
 | `foresight.rs`, `thinker.rs` | Thinking ahead, and doing it in time |
+| `weapons.rs` | What a weapon is worth, and which ones kick |
 | `sight.rs`, `view.rs`, `routes.rs`, `paths.rs` | What it sees, and the ways it knows |
 | `arena.rs`, `rules.rs`, `starts.rs` | The fights of a training, their rewards, settings and frame rates |
 | `sparring.rs`, `rivals.rs`, `league.rs` | Its opponents |

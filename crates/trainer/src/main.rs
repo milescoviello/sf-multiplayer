@@ -15,15 +15,15 @@ use signal_hook::flag;
 
 const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare GAME_DATA ONE OTHER [FIGHTS [FRAMES_A_SECOND]]\n\
                      with FRAMES_A_SECOND the fights have the usual rules, as in a window\n\
-                     ONE and OTHER are FILE.bot, sparring, instinct, rivals, gunner, decisive:SHARPNESS:FILE.bot or, thinking at once or one \
-                     decision ahead as in the window, think: or aside:[IDEAS,FORCED_IDEAS,PLANS,TRIES,DECISIONS_AHEAD,DECISIONS_HELD,FRAMES_A_SECOND:]FILE.bot";
+                     ONE and OTHER are FILE.bot, sparring, instinct, rivals, gunner, decisive:SHARPNESS:FILE.bot or, thinking at once or from \
+                     MILLISECONDS before the decision as in the window, think: or late:MILLISECONDS:[IDEAS,FORCED_IDEAS,PLANS,TRIES,DECISIONS_AHEAD,DECISIONS_HELD,FRAMES_A_SECOND:]FILE.bot";
 const FIGHTS: usize = 1000;
 const SPARRING: &str = "sparring";
 const INSTINCT: &str = "instinct";
 const RIVALS: &str = "rivals";
 const GUNNER: &str = "gunner";
 const THINKING_AHEAD: &str = "think:";
-const THINKING_ASIDE: &str = "aside:";
+const THINKING_LATE: &str = "late:";
 const DECISIVE: &str = "decisive:";
 
 fn main() -> ExitCode {
@@ -102,9 +102,9 @@ fn fighter(name: &str) -> Result<Fighter, String> {
         };
         Ok::<_, String>((load(path)?, foresight))
     };
-    if let Some(rest) = name.strip_prefix(THINKING_ASIDE) {
+    if let Some((lead, rest)) = name.strip_prefix(THINKING_LATE).and_then(|rest| rest.split_once(':')) {
         let (bot, foresight) = thinks(rest)?;
-        return Ok(Fighter::ThinkingAside { bot, foresight, waits: true });
+        return Ok(Fighter::ThinkingLate(bot, foresight, lead.parse::<f32>().map_err(|_| USAGE)? / 1000.0));
     }
     match name.strip_prefix(THINKING_AHEAD) {
         Some(rest) => thinks(rest).map(|(bot, foresight)| Fighter::ThinkingAhead(bot, foresight)),

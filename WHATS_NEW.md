@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: bots that fly on their shotgun
+
+- A bot with a gun that kicks uses it to move: a shot at the floor lifts it four times as high as a jump, one backward carries it
+  twice as far as a run. It falls into fewer pits that way.
+- It throws its gun when a clearly better one lies nearby.
+- It thinks ahead in half the time and begins later, 10 to 20 milliseconds before it acts. So it answers what really happens and
+  not what it expected a moment ago, with three and four fighters as well.
+- Rounds that a player joins in the window of the bots are written down like those against one.
+
 ## 2026-12-31: what happens a moment later is heard and seen
 
 - In the client without Unity the sounds and sparks that the game starts a moment later are there: the ring of a laser

@@ -4,12 +4,14 @@ use sf_physics::math::Vec3;
 
 use crate::actions::{Choice, Trigger, nearest_offset};
 use crate::aim::{
-    BULLET, NEAREST_ENEMY, OTHER_ENEMY, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, direction_and_rest,
-    living_enemies,
+    BULLET, NEAREST_ENEMY, OTHER_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims,
+    direction_and_rest, living_enemies,
 };
 use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
+use crate::routes::Ways;
 use crate::view::{LineOfFire, RAYS_AROUND, Ray, View, hip};
+use crate::weapons::kicks;
 
 const PUNCH_REACH: f32 = 2.6;
 const SWING_REACH: f32 = 3.5;
@@ -50,6 +52,15 @@ pub enum Drive {
     Upward,
     OnGuard,
     FromTheAir,
+    UpOnTheRecoil,
+    ToTheEnemyOnTheRecoil,
+    AwayOnTheRecoil,
+}
+
+impl Drive {
+    pub fn rides_the_recoil(self) -> bool {
+        matches!(self, Self::UpOnTheRecoil | Self::ToTheEnemyOnTheRecoil | Self::AwayOnTheRecoil)
+    }
 }
 
 pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
@@ -72,10 +83,11 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let is_close = distance < reach;
     let ways = eyes.routes.ways(game, seat);
     let wants_a_weapon = drive == Drive::WhatHelpsMost && me.held.is_none() && !is_close;
-    let weapon = ways.to_a_weapon.or(ways.to_the_next_drop).filter(|_| wants_a_weapon);
+    let better = ways.to_a_better_weapon.filter(|_| drive == Drive::WhatHelpsMost && swaps_for(game, &ways, seat));
+    let weapon = ways.to_a_weapon.or(ways.to_the_next_drop).filter(|_| wants_a_weapon).or(better);
     let waits = ways.to_a_weapon.is_none() && weapon.is_some_and(|way| way.is_there) || drive == Drive::OnGuard;
     let way = match drive {
-        Drive::AwayFromTheEnemy => [0.0, -away.z],
+        Drive::AwayFromTheEnemy | Drive::AwayOnTheRecoil => [0.0, -away.z],
         Drive::Upward => [1.0, 0.1 * away.z.signum()],
         _ => weapon.or(ways.to_the_enemy).map_or([away.y, away.z], |way| way.toward),
     };
@@ -84,7 +96,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let back = if away.z > 0.0 { RIGHT } else { LEFT };
     let has_the_only_gun = holds_a_gun && !holds_gun(game, enemy);
     let backs_off = has_the_only_gun && distance < SAFE_WITH_A_GUN && !ahead(&view.rays[seat], back).0;
-    let across = if backs_off { back } else { across };
+    let across = if backs_off && better.is_none() { back } else { across };
     let (is_gap, is_wall) = ahead(&view.rays[seat], across);
     let is_clear = if holds_a_gun { is_in_the_line(enemy) } else { view.is_clear[seat][enemy] };
     let is_ready = me.fighting.counter > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
@@ -109,8 +121,17 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let grabs = grab(game, eyes, seat).filter(|_| distance > TOO_CLOSE_TO_GRAB);
     let attacks =
         if holds_a_gun { hits && !throws } else { is_ready && (is_close || sprints || climbs || grabs.is_some()) };
-    let stays = holds_a_gun && is_clear && distance < COMFORTABLE_RANGE && !backs_off && drive == Drive::WhatHelpsMost;
+    let rides = drive.rides_the_recoil() && kicks(game, seat);
+    let stays = better.is_none()
+        && holds_a_gun
+        && is_clear
+        && distance < COMFORTABLE_RANGE
+        && !backs_off
+        && drive == Drive::WhatHelpsMost;
     let target = match threat {
+        _ if rides && drive == Drive::UpOnTheRecoil => STRAIGHT_DOWN,
+        _ if rides && across == LEFT => TO_THE_RIGHT,
+        _ if rides => TO_THE_LEFT,
         Some(Threat::Bullet) => BULLET,
         Some(Threat::Enemy { target }) => target,
         None if grabs.is_some() => grabs.map_or(NEAREST_ENEMY, |(target, _)| target),
@@ -125,10 +146,11 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         0,
         u8::from(
             drive == Drive::FromTheAir
+                || drive.rides_the_recoil()
                 || !waits && if climbs { is_ready || !me.info.is_grounded } else { is_wall || is_gap || way[0] > 0.5 },
         ),
-        u8::from(attacks && !blocks || strikes_back),
-        u8::from(throws),
+        u8::from(if rides { is_ready } else { attacks && !blocks || strikes_back }),
+        u8::from(throws && !rides),
         u8::from(blocks),
         target as u8,
         grabs.filter(|_| threat.is_none()).map_or(0, |(_, offset)| offset as u8),
@@ -173,6 +195,24 @@ pub fn guards_against(game: &Game, eyes: &Eyes, seat: usize) -> Option<u8> {
 // loaded one are won by throwing it from within 8, 39.5 % by keeping it to the last bullet. A bot that may throw from
 // anywhere throws 81 of 87 away.
 pub fn may_throw(game: &Game, eyes: &Eyes, seat: usize) -> bool {
+    is_at_a_better_weapon(game, eyes, seat) || may_hit_with_a_throw(game, eyes, seat)
+}
+
+fn swaps_for(game: &Game, ways: &Ways, seat: usize) -> bool {
+    const SAFE_FROM: f32 = 5.0;
+    const WORTH_A_WAY_OF: f32 = 12.0;
+    let nearest = living_enemies(game, seat).first().map_or(f32::INFINITY, |enemy| away(game, seat, *enemy));
+    ways.to_a_better_weapon.is_some_and(|way| way.length < WORTH_A_WAY_OF.min(nearest)) && nearest > SAFE_FROM
+}
+
+// Only an empty hand takes a weapon, and it takes what it touches.
+fn is_at_a_better_weapon(game: &Game, eyes: &Eyes, seat: usize) -> bool {
+    const ALMOST_THERE: f32 = 2.5;
+    let ways = eyes.routes.ways(game, seat);
+    swaps_for(game, &ways, seat) && ways.to_a_better_weapon.is_some_and(|way| way.length < ALMOST_THERE)
+}
+
+fn may_hit_with_a_throw(game: &Game, eyes: &Eyes, seat: usize) -> bool {
     const HITS_WITHIN: f32 = 8.0;
     const ALMOST_EMPTY: f32 = 0.2;
     let Some((held, view)) = fighter_in(game, seat).held.as_ref().zip(eyes.view()) else { return false };

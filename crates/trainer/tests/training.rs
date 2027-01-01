@@ -5,8 +5,10 @@ use std::sync::atomic::AtomicBool;
 use sf_characters::Input;
 use sf_game::Device;
 use sf_game::invented::files;
-use sf_trainer::actions::Choice;
-use sf_trainer::aim::{BULLET, NEAREST_ENEMY, STRAIGHT_UP, aims, guard, living_enemies};
+use sf_trainer::actions::{Choice, Trigger, Urge};
+use sf_trainer::aim::{
+    BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, guard, living_enemies,
+};
 use sf_trainer::arena::{Arena, no_aims};
 use sf_trainer::bot::Bot;
 use sf_trainer::compare::compare;
@@ -15,11 +17,13 @@ use sf_trainer::eyes::Eyes;
 use sf_trainer::foresight::Foresight;
 use sf_trainer::head::Fighter;
 use sf_trainer::instinct::Drive;
+use sf_trainer::outcome::fighter_in;
 use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, SchoolSettings, Settings};
 use sf_trainer::sight::FEATURES;
 use sf_trainer::starts::Starts;
 use sf_trainer::training::Training;
 use sf_trainer::view::{hip, tip_of_the_gun};
+use sf_trainer::weapons::kicks;
 
 fn ways_in_a_second(devices: Option<[Device; 2]>, frames_a_second: f32) -> [f32; 2] {
     let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
@@ -157,6 +161,25 @@ fn a_plan_leads_to_the_enemy_or_away_from_it() {
 }
 
 #[test]
+fn a_gun_that_kicks_carries_its_owner_up_and_away_and_others_do_not() {
+    let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
+    let plans = [Drive::UpOnTheRecoil, Drive::AwayOnTheRecoil, Drive::ToTheEnemyOnTheRecoil];
+    let aims_at = |arena: &Arena, plan: Drive| usize::from(arena.driven(plan, 0).0[6]);
+    let usual = plans.map(|plan| aims_at(&arena, plan));
+    let gun = fighter_in(&arena.game, 0).held.as_ref().expect("a gun").weapon;
+    Arc::make_mut(&mut arena.game.brawl.anatomy.armory)[gun].settings.torso_recoil = 80.0;
+    assert!(kicks(&arena.game, 0) && !kicks(&arena.game, 1));
+    let is_on_the_left = hip(&arena.game, 1).0.z > hip(&arena.game, 0).0.z;
+    let (at_it, away) = if is_on_the_left { (TO_THE_LEFT, TO_THE_RIGHT) } else { (TO_THE_RIGHT, TO_THE_LEFT) };
+    assert_eq!(plans.map(|plan| aims_at(&arena, plan)), [STRAIGHT_DOWN, at_it, away]);
+    assert_ne!(usual, [STRAIGHT_DOWN, at_it, away]);
+    let urge = Urge { trigger: Trigger::Rests, ..Urge::default() };
+    let shoots = Choice([0, 0, 0, 1, 0, 0, STRAIGHT_DOWN as u8, 0]);
+    assert_eq!(urge.as_planned(Drive::UpOnTheRecoil, shoots).0[3], 1, "the shot is there to move");
+    assert_eq!(urge.as_planned(Drive::ToTheEnemy, shoots).0[3], 0, "the shot would meet nobody");
+}
+
+#[test]
 fn a_bullet_begins_where_the_tip_of_the_gun_was() {
     let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
     let tip = tip_of_the_gun(&arena.game, 0).expect("a gun");
@@ -206,6 +229,7 @@ fn settings() -> Settings {
             share_against_older_bots: 0.4,
             share_against_the_fixed_opponent: 0.2,
             share_against_rivals: 0.2,
+            share_of_rivals_with_a_gun: 1.0,
             keep_a_bot_every: 2,
             most_bots: 2,
         },

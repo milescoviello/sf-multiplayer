@@ -243,6 +243,13 @@ impl Table {
             self.opponent = Opponent::choose(league, &settings.league, players, &mut self.random);
             self.seat_of_the_learner = self.random.usize(..players);
             self.arena.begin_again(starts)?;
+            if matches!(self.opponent, Opponent::Rivals(_))
+                && self.random.f32() < settings.league.share_of_rivals_with_a_gun
+            {
+                (0..players)
+                    .filter(|seat| *seat != self.seat_of_the_learner)
+                    .for_each(|seat| self.arena.hand_a_gun_to(seat));
+            }
         }
         for (seat, track) in tracks.iter().enumerate() {
             let worth = if track.is_end.last().is_some_and(|is_end| !is_end) {

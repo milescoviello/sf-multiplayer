@@ -2,6 +2,7 @@ use sf_characters::Input;
 use sf_game::Game;
 
 use crate::aim::{Aims, TARGETS, aims, guard, turned};
+use crate::instinct::Drive;
 use crate::outcome::fighter_in;
 use crate::view::hip;
 
@@ -51,6 +52,12 @@ pub enum Trigger {
 }
 
 impl Urge {
+    // A shot that only moves its owner points at nobody.
+    pub fn as_planned(&self, drive: Drive, choice: Choice) -> Choice {
+        let trigger = if drive.rides_the_recoil() { Trigger::Free } else { self.trigger };
+        Self { trigger, ..*self }.within_the_rules(choice)
+    }
+
     pub fn within_the_rules(&self, Choice(mut acts): Choice) -> Choice {
         let [punches, throws, blocks, aims_at] = [3, 4, 5, 6];
         acts[throws] = acts[throws].min(u8::from(self.may_throw));
