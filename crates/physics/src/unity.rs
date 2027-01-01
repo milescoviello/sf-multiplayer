@@ -26,8 +26,18 @@ fn place_below(own: Local, parents: &[Local]) -> Transform {
     let own = Transform { rotation: own.rotation, position: own.position };
     parents.iter().fold(own, |found, parent| Transform {
         position: turned(parent.rotation, found.position.multiply(parent.scale)) + parent.position,
-        rotation: product(parent.rotation, mirrored(found.rotation, parent.scale)),
+        rotation: turned_with_the_parent(parent.rotation, mirrored(found.rotation, parent.scale)),
     })
+}
+
+/// The engine adds up the negative of this product and turns it around, which decides the sign of a zero.
+fn turned_with_the_parent(p: Quat, q: Quat) -> Quat {
+    Quat {
+        x: -(((q.y * p.z - q.z * p.y) - p.w * q.x) - p.x * q.w),
+        y: -(((q.z * p.x - q.x * p.z) - p.w * q.y) - p.y * q.w),
+        z: -(((q.x * p.y - q.z * p.w) - p.z * q.w) - p.x * q.y),
+        w: ((q.w * p.w - q.x * p.x) - p.z * q.z) - p.y * q.y,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,7 +100,8 @@ impl Object {
 
     pub fn local(&self, place: &Transform, scale: Vec3) -> Local {
         let steps = self.own_and_parents.iter().rev();
-        let rotation = steps.fold(place.rotation, |q, step| product(step.rotation.conjugate(), q));
+        let rotation = steps
+            .fold(place.rotation, |q, step| mirrored(turned_with_the_parent(step.rotation.conjugate(), q), step.scale));
         Local { position: self.inverse_point(place.position), rotation: stored_rotation(rotation), scale }
     }
 
@@ -131,7 +142,8 @@ impl Object {
     /// Unity keeps a place relative to the parent, so a place that is set comes back with other last bits.
     pub fn kept(&self, place: &Transform) -> Transform {
         let local = self.local(place, UNIT);
-        let rotation = self.own_and_parents.iter().fold(local.rotation, |q, step| product(step.rotation, q));
+        let rotation =
+            self.own_and_parents.iter().fold(local.rotation, |q, step| turned_with_the_parent(step.rotation, q));
         Transform { position: self.point(local.position), rotation }
     }
 
@@ -472,7 +484,7 @@ fn capsule_along(axis: usize, object: Quat) -> Quat {
 
 #[cfg(test)]
 mod tests {
-    use super::{Local, Object, Outline, form, from_animated_degrees, stored_rotation};
+    use super::{Local, Object, Outline, UNIT, form, from_animated_degrees, from_euler_degrees, stored_rotation};
     use crate::math::{Quat, Transform, vec3};
     use crate::scene::Form;
 
@@ -495,6 +507,27 @@ mod tests {
         let turned =
             Local { position, rotation: Quat { x, y, z, w }, scale: vec3(0.458_006_5, 0.458_006_44, 0.458_006_44) };
         assert_eq!(Object::world().holding(turned).top_of_its_mesh(0.5).to_bits(), 0x3f00_0002);
+    }
+
+    #[test]
+    fn a_rotation_under_a_mirrored_parent_comes_back() {
+        let rotation = from_euler_degrees([10.0, 0.0, 25.0]);
+        let parent = Object::new(Local { position: vec3(1.0, 2.0, 3.0), rotation, scale: vec3(2.0, -1.0, 1.0) }, []);
+        let set = Transform { position: vec3(4.0, 5.0, 6.0), rotation: from_euler_degrees([20.0, 30.0, 40.0]) };
+        let back = parent.holding_at(&set, UNIT).place().rotation;
+        let (set, back) = (set.rotation, back);
+        let apart = [set.x - back.x, set.y - back.y, set.z - back.z, set.w - back.w].map(f32::abs);
+        assert!(apart.iter().all(|apart| *apart < 1e-6), "{set:?} came back as {back:?}");
+    }
+
+    #[test]
+    fn a_plant_on_an_upright_block_has_the_signs_of_the_recorded_zeros() {
+        let recorded = [0x8000_0000, 0xbf35_04f7, 0x8000_0000, 0x3f35_04f1];
+        let [x, y, z, w] = recorded.map(f32::from_bits);
+        let block = Object::alone(&Transform::IDENTITY);
+        let plant = block.holding_at(&Transform { rotation: Quat { x, y, z, w }, ..Transform::IDENTITY }, UNIT);
+        let Quat { x, y, z, w } = plant.place().rotation;
+        assert_eq!([x, y, z, w].map(f32::to_bits), recorded);
     }
 
     #[test]
