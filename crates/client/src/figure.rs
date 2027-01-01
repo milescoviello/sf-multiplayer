@@ -36,6 +36,7 @@ pub struct Figure {
 #[derive(Default)]
 pub struct Outline {
     pub corners: Vec<Vec2>,
+    pub places_in_the_texture: Vec<Vec2>,
     pub triangles: Vec<[u32; 3]>,
     pub middle: Vec2,
 }
