@@ -1,4 +1,4 @@
-code = "29e1c0aab92718dd"
+code = "7b5791f93b8574e0"
 
 [results]
 "frames/boss-1100" = [2073600, 2073600]
@@ -68,7 +68,7 @@ code = "29e1c0aab92718dd"
 "frames/intro-62" = [2073600, 2073600]
 "frames/intro-66" = [2073600, 2073600]
 "frames/intro-75" = [2073598, 2073600]
-"frames/intro-8" = [2073565, 2073600]
+"frames/intro-8" = [2073600, 2073600]
 "frames/intro-90" = [2073600, 2073600]
 "frames/menu-130" = [2073600, 2073600]
 "frames/menu-30" = [2073600, 2073600]

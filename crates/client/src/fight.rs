@@ -196,7 +196,7 @@ impl<'a> Fight<'a> {
         self.brawl.levels.iter().filter_map(|(id, level)| {
             let own = spawnables.iter().position(|own| own.name == level.tree.name)?;
             let now = LevelNow { places: self.places_on(*id, Some), switched: self.switched_on(*id, Some) };
-            let made = Made::new(OF_A_LEVEL | id, Thing::Made(Source::Spawned(own)), *now.places.get(&0)?);
+            let made = Made::new(OF_A_LEVEL | id, Thing::Made(Source::Spawned(own)), matrix_of(now.places.get(&0)?));
             Some(Made { level: Some(now), ..made })
         })
     }
@@ -330,14 +330,14 @@ impl<'a> Fight<'a> {
             .map(|(model, body, scale)| (body, model, self.place_of(body) * Affine3A::from_scale(drawn(scale))))
     }
 
-    pub fn places_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Affine3A> {
+    pub fn places_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Object> {
         let Some(level) = self.brawl.levels.get(&level) else { return HashMap::new() };
-        let place = |node: usize| {
+        let object = |node: usize| {
             let nodes = level.nodes_that_show(node);
             let above = || std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize));
-            matrix_of(&Object::new(local(&nodes[node]), above().skip(1).map(|node| local(&nodes[node]))))
+            Object::new(local(&nodes[node]), above().skip(1).map(|node| local(&nodes[node])))
         };
-        (0..level.tree.nodes.len()).filter_map(|node| Some((place_in_file(node)?, place(node)))).collect()
+        (0..level.tree.nodes.len()).filter_map(|node| Some((place_in_file(node)?, object(node)))).collect()
     }
 
     pub fn animated_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Local> {

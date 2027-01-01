@@ -9,7 +9,7 @@ use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::{MAP, START};
 use sf_client::bots::Guest;
 use sf_client::devices::Devices;
-use sf_client::fight::Fight;
+use sf_client::fight::{Fight, drawn};
 use sf_client::gestures::Gestures;
 use sf_client::inputs::Inputs;
 use sf_client::link::{Link, Role, user_with_account};
@@ -361,9 +361,10 @@ fn a_crate_lies_in_the_same_place_for_the_players_and_a_spectator() {
     say(&mut clients[0], "/start");
     wait_until(&mut clients, |clients| clients.iter().all(|player| player.is_fight_on()));
     say(&mut clients[0], &format!("/map {MAP_WITH_A_CRATE}"));
-    let place =
-        |client: &Client| Fight::of(&client.game).places_on(MAP, Some).get(&CRATE).map(|place| place.translation);
-    let lies_there = |client: &Client| place(client).is_some_and(|own| own.distance(ON_THE_FLOOR.into()) < AT_MOST);
+    let place = |client: &Client| {
+        Fight::of(&client.game).places_on(MAP, Some).get(&CRATE).map(|own| drawn(own.place().position))
+    };
+    let lies_there = |client: &Client| place(client).is_some_and(|own| own.distance(ON_THE_FLOOR) < AT_MOST);
     let lies_still = |clients: &[Client]| clients.iter().all(|client| client.is_fight_on() && lies_there(client));
     wait_until(&mut clients, |clients| !clients.iter().all(|player| player.is_fight_on()));
     let end = Instant::now() + LONGER_THAN_A_BUSY_MACHINE_TAKES;
