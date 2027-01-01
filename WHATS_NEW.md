@@ -12,6 +12,10 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Somebody who flies against a platform or a crate without quite touching it bounces off as in the game. In some of these
   moments the game moves only the one who flies and not what is hit, and now the server does too.
 
+## 2027-01-01: bots punch and shoot without a pause
+
+- Bots begin every punch and every shot as soon as the game allows it. They waited up to a thirtieth of a second each time.
+
 ## 2027-01-01: guns that wait for the next round
 
 - A gun that lies still on two platforms when a round ends moves on exactly as in the game. It lagged behind by one step.

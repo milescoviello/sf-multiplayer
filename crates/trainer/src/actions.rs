@@ -182,7 +182,7 @@ impl Choice {
             movement: [STICK[across], STICK[up]],
             aim: turned(aims[target], OFFSETS_DEGREES[offset]),
             jump_pressed: jumps == 1 && is_first_frame,
-            punch_pressed: punches == 1 && (is_first_frame || blocks),
+            punch_pressed: punches == 1,
             punch_held: punches == 1,
             throw_pressed: throws == 1 && is_first_frame,
             block_held: blocks && hands.hold_the_block(punches == 1),
@@ -281,14 +281,14 @@ mod tests {
     }
 
     #[test]
-    fn a_button_is_pressed_once_and_the_aim_is_the_target_and_its_offset() {
+    fn a_jump_and_a_throw_are_pressed_once_a_punch_all_along_and_the_aim_is_the_target_and_its_offset() {
         let mut aims = [[1.0, 0.0]; DIRECTIONS];
         aims[2] = [0.0, 1.0];
         let ready = Hands { are_ready: true, ..Hands::default() };
         let choice = Choice([2, 1, 1, 1, 1, 0, 2, 0]);
         let (first, second) = (choice.input(&aims, true, ready), choice.input(&aims, false, ready));
         assert!(first.jump_pressed && first.punch_pressed && first.throw_pressed && !first.block_held);
-        assert!(!second.jump_pressed && !second.punch_pressed && second.punch_held && !second.throw_pressed);
+        assert!(!second.jump_pressed && second.punch_pressed && second.punch_held && !second.throw_pressed);
         assert!(first.aim[0].abs() < 1e-6 && (first.aim[1] - 1.0).abs() < 1e-6, "{:?}", first.aim);
         let turned = Choice([0, 0, 0, 0, 0, 0, 2, 11]).input(&aims, true, ready).aim;
         assert!((turned[0] + 14.0_f32.to_radians().sin()).abs() < 1e-6, "{turned:?}");

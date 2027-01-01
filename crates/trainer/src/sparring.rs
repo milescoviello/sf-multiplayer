@@ -56,7 +56,8 @@ fn choose(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let sprints = me.held.is_none() && !is_close;
     let hits = is_clear && points_at(game, seat, distance) && !turns_shots_back(game, enemy);
     let climbs = me.held.is_none() && way[0] > STEEP;
-    let attacks = if holds_a_gun { hits && !throws } else { is_ready && (is_close || sprints || climbs) };
+    let fires = is_ready || settings.is_some_and(|settings| settings.full_auto);
+    let attacks = if holds_a_gun { hits && !throws && fires } else { is_ready && (is_close || sprints || climbs) };
     let stays = holds_a_gun && is_clear && distance < COMFORTABLE_RANGE;
     let target = match threat {
         Some(Threat::Bullet) => BULLET,

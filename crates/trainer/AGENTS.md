@@ -23,7 +23,8 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
   training lost as well, and nobody noticed from the wins.
 - **Look at the worst maps,** which `sf-train compare` names. A bot that won 81 % of its fights won 9 % on one map, where it ran
   into a laser in 74 %. Nothing else showed it.
-- **Count enough fights.** 1,000 fights are off by up to 3 points, 100 by up to 10.
+- **Count enough fights.** 1,000 fights are off by up to 3 points, 100 by up to 10. A change that won 71.0 instead of 68.0 % of 3,000
+  fights was worth half of that in 12,000.
 - **Look at fights of three and four as well.** Rules that knew only the nearest enemy left a bot without a guard against the
   one who shot at it from behind another.
 - **Play with the numbers of a real player.** The rounds written down said 66 to 518 frames a second, 361 in the middle, while the
@@ -82,6 +83,9 @@ Read in the game's code and measured. Lengths are in units of the game.
 - **Whoever punched first cannot be hurt for 0.3 s by a punch that began later.** The later one is thrown back. So in a brawl
   punches follow each other without a pause.
 - A punch does the same damage everywhere on a body. It pushes further the less health is left.
+- **The button stays pressed for the whole decision,** and the instinct counts what gets ready within it. 0.3 s are nine decisions
+  to the millisecond: whoever asks at the ninth whether a punch is ready hears no and waits for the tenth. 69.3 instead of 67.7 %
+  of 12,000 fights won, a trained bot 81.2 instead of 79.1 %.
 - In the air, and for 0.4 s after a jump, a punch is a kick: the same damage, twice the force on the own body.
 - A punch that hits starts the count for the next one at 0.1 s instead of 0, and whoever hits in the air can jump once more.
 
@@ -177,6 +181,10 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
   6) 67.0 to 67.9 %, against 67.8 %, in 3,000 fights each.
 - The stick down: ducking from a gun with a weapon in the hand 66.6 %, between two punches 66.3 %, falling faster onto what is below
   62.9 %, against 67.8 %.
+- An aim worked out anew in every frame instead of every decision: 68.5 to 68.2 %, and 82.6 to 81.9 for a trained bot, 4,000 fights
+  each. Jumps pressed in every frame: three points fewer.
+- One sequence of buttons for the highest jump, searched on 48 maps at four frame rates: 7.1 instead of 6.5 on other maps, too little
+  for 24 decisions by heart. A punch before the jump: 6.6.
 - Keeping 8 away in a fight of three as long as two others live: 14.6 instead of 30.8 % won, a third of the deaths in pits.
 - Jumping again after a hit in the air 65.3 %, attacks up close out of a jump 66.6 %, rising at who stands above 67.3 %, against 67.1 %
   without, in 3,000 fights each.
