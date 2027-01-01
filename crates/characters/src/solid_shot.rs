@@ -1,6 +1,6 @@
 use sf_maps::{Part, Tree};
 use sf_physics::ShapeId;
-use sf_physics::math::Transform;
+use sf_physics::math::{Transform, Vec3, vec3};
 use sf_stage::{Added, Stage};
 
 use crate::shots::{Bullet, Flight};
@@ -11,6 +11,7 @@ pub struct SolidShot {
     added: Added,
     root: Transform,
     pub(crate) has_started: bool,
+    full_scale: [f32; 3],
 }
 
 pub(crate) fn solid_parts(shot: &Tree) -> Option<Tree> {
@@ -34,7 +35,8 @@ impl SolidShot {
             node.layer = layer.unwrap_or(node.layer);
         }
         let added = stage.load(&tree, Some(root));
-        let solid = Self { tree, added, root, has_started: false };
+        let full_scale = tree.nodes[0].scale;
+        let solid = Self { tree, added, root, has_started: false, full_scale };
         solid.write_every_place(stage);
         solid
     }
@@ -59,6 +61,12 @@ impl SolidShot {
         } else {
             stage.put(&mut self.tree, self.root, &self.added, (flight.node, bullet.own));
         }
+    }
+
+    pub(crate) fn shrink_to(&mut self, stage: &mut Stage, size: Vec3) {
+        let [x, y, z] = self.full_scale;
+        let scale = vec3(x * size.x, y * size.y, z * size.z);
+        stage.stretch(&mut self.tree, Some(self.root), &self.added, (0, scale));
     }
 
     pub(crate) fn remove(&mut self, stage: &mut Stage, node: usize) {

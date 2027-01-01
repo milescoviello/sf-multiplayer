@@ -248,6 +248,7 @@ fn shot() -> Shot {
         turns: vec![0],
         shells_fly_for: 0.0,
         solid: None,
+        goes_with_the_level: false,
     }
 }
 

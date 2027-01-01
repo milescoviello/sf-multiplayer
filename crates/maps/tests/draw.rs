@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use sf_maps::draw::{Art, PixelFormat};
+use sf_maps::draw::{Art, PixelFormat, Scene};
 
 const SCENES: u32 = 125;
 
@@ -88,4 +88,20 @@ fn dithering_uses_all_sixty_four_game_textures() {
         assert_eq!((image.width, image.height, image.format, image.levels.len()), (64, 64, PixelFormat::Alpha8, 1));
         assert!(!image.smooth && image.repeats);
     }
+}
+
+#[test]
+#[ignore = "needs the game's files in SF_GAME_DATA"]
+fn what_is_switched_off_in_the_files_does_not_run() {
+    const WAVES: usize = 54;
+    const WESTERN: u32 = 62;
+    let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
+    let mut art = Art::open(&data).expect("the game's files");
+    let runs =
+        |scene: &Scene, script: &str| scene.nodes.iter().any(|node| node.scripts.iter().any(|own| **own == *script));
+    let shots = art.shots().expect("the shots");
+    let waves = &shots[WAVES].as_ref().expect("the shot of the waves").scene;
+    assert!(!runs(waves, "MimicRotationParticle") && runs(waves, "ProjectileCollision"));
+    let map = art.scene(WESTERN).expect("a map");
+    assert!(runs(&map, "BackGround"), "the game switches it on when it brings the map in");
 }

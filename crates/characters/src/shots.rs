@@ -4,7 +4,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, euler_degrees, look_along, stored_rotation};
 use sf_physics::{BodyId, ShapeId};
-use sf_stage::{Stage, draws_of_a_copy};
+use sf_stage::{ShrinkOverTime, Stage, draws_of_a_copy};
 
 use crate::add_shake::AddShake;
 use crate::devices::{Birth, Source, explosions, shakes, shakes_called};
@@ -18,6 +18,7 @@ use crate::spawn_object::SpawnObject;
 use crate::sticky_object::SpawnStickyObject;
 use crate::weapon::Fired;
 
+const FULL_SIZE: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -83,6 +84,7 @@ pub struct Shot {
     pub(crate) turns: Vec<usize>,
     pub(crate) shells_fly_for: f32,
     pub(crate) solid: Option<Tree>,
+    pub(crate) goes_with_the_level: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -121,6 +123,8 @@ pub struct Volley {
     pub bullets: Vec<Bullet>,
     pub only_bosses: bool,
     pub solid: Option<SolidShot>,
+    pub size: Vec3,
+    shrinks: Option<ShrinkOverTime>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,6 +144,31 @@ pub struct Burst {
     pub struck: Option<ShapeId>,
     pub force_added: Option<Vec3>,
     pub kind: BurstKind,
+}
+
+impl Volley {
+    pub(crate) fn holder(&self, flight: &Flight) -> Holder {
+        Holder::new(flight, &self.root, self.size)
+    }
+
+    pub(crate) fn start_to_shrink(&mut self) {
+        self.shrinks = Some(ShrinkOverTime::default());
+    }
+
+    fn shrink(&mut self, stage: &mut Stage, flights: &[Flight], seconds: f32) {
+        let Some(shrinks) = &mut self.shrinks else { return };
+        self.size = shrinks.shrink(FULL_SIZE, seconds);
+        let is_gone = shrinks.is_gone();
+        if let Some(solid) = &mut self.solid {
+            solid.shrink_to(stage, self.size);
+        }
+        for (bullet, flight) in self.bullets.iter_mut().zip(flights) {
+            bullet.hang_from(&Holder::new(flight, &self.root, self.size));
+            if is_gone {
+                bullet.state = BulletState::Gone;
+            }
+        }
+    }
 }
 
 impl Shot {
@@ -166,7 +195,16 @@ impl Shot {
         let shells = shells.filter(|shells| shells.collision.is_some() && shells.plays_on_awake);
         let shells_fly_for = shells.map(|shells| shells.start_lifetime.least()).fold(0.0, f32::max);
         let (flights, seconds) = (flights.collect(), shot.seconds);
-        Self { flights, seconds, shakes_at_start: vec![], draws_when_awake: vec![], turns, shells_fly_for, solid: None }
+        Self {
+            flights,
+            seconds,
+            shakes_at_start: vec![],
+            draws_when_awake: vec![],
+            turns,
+            shells_fly_for,
+            solid: None,
+            goes_with_the_level: false,
+        }
     }
 
     pub(crate) fn act_as(&mut self, tree: &Tree) {
@@ -197,6 +235,7 @@ impl Shot {
         };
         self.shakes_at_start = (0..tree.nodes.len()).flat_map(at_start).collect();
         self.draws_when_awake = draws_of_a_copy(tree);
+        self.goes_with_the_level = tree.nodes[0].parts.iter().any(|part| matches!(part, Part::RemovedOnLevelChange));
         self.solid = solid_parts(tree).filter(|_| !self.flights.is_empty());
     }
 }
@@ -215,10 +254,12 @@ fn place_in(tree: &Tree, node: usize) -> Transform {
 pub(crate) struct Holder(Object);
 
 impl Holder {
-    pub(crate) fn new(flight: &Flight, root: &Transform) -> Self {
+    pub(crate) fn new(flight: &Flight, root: &Transform, size: Vec3) -> Self {
         let mut above = flight.own_and_parents.iter().skip(1).copied().collect::<Vec<_>>();
         if let Some(shot) = above.last_mut() {
-            (shot.position, shot.rotation) = (root.position, root.rotation);
+            let Vec3 { x, y, z } = shot.scale;
+            let scale = vec3(x * size.x, y * size.y, z * size.z);
+            *shot = Local { position: root.position, rotation: root.rotation, scale };
         }
         let mut above = above.into_iter();
         Self(above.next().map_or_else(Object::world, |nearest| Object::new(nearest, above)))
@@ -227,7 +268,7 @@ impl Holder {
 
 impl Bullet {
     pub(crate) fn new(index: usize, flight: &Flight, root: &Transform, mask: u32, random: &mut UnityRandom) -> Self {
-        let holder = Holder::new(flight, root);
+        let holder = Holder::new(flight, root, FULL_SIZE);
         let is_held = flight.own_and_parents.len() > 1;
         let own = flight.own_and_parents[0];
         let own = if is_held { own } else { Local { position: root.position, rotation: root.rotation, ..own } };
@@ -255,6 +296,10 @@ impl Bullet {
         }
         RayCastForward::start(ray, &mut bullet, &holder, random);
         bullet
+    }
+
+    fn hang_from(&mut self, Holder(holder): &Holder) {
+        self.at = holder.point(self.own.position);
     }
 
     pub(crate) fn stand_at(&mut self, position: Vec3, Holder(holder): &Holder) {
@@ -313,7 +358,7 @@ impl Brawl {
         self.new_shells_fly_for = self.new_shells_fly_for.max(fly_for);
     }
 
-    fn shot_of(&self, source: Source) -> Option<&Shot> {
+    pub(crate) fn shot_of(&self, source: Source) -> Option<&Shot> {
         match source {
             Source::Shot(weapon) => self.anatomy.armory.get(weapon)?.shot.as_ref(),
             Source::Effect(effect) => self.anatomy.bursts.get(effect),
@@ -373,7 +418,19 @@ impl Brawl {
         let solid = solid.map(|solid| SolidShot::load(solid, stage, root, layer));
         self.volleys_fired += 1;
         let (id, age) = (self.volleys_fired, 0.0);
-        self.volleys.push(Volley { id, source, shooter, root, age, seconds_left, bullets, only_bosses, solid });
+        self.volleys.push(Volley {
+            id,
+            source,
+            shooter,
+            root,
+            age,
+            seconds_left,
+            bullets,
+            only_bosses,
+            solid,
+            size: FULL_SIZE,
+            shrinks: None,
+        });
         true
     }
 
@@ -503,7 +560,7 @@ impl Brawl {
             for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
                 bullet.collision.update(seconds);
                 bullet.add_shake.iter_mut().for_each(|own| own.update(seconds));
-                Gravity::update(bullet, &Holder::new(flight, &volley.root), seconds);
+                Gravity::update(bullet, &Holder::new(flight, &volley.root, volley.size), seconds);
             }
             let flights = shot.iter().flat_map(|shot| &shot.flights);
             for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
@@ -528,6 +585,7 @@ impl Brawl {
                     bullet.state = BulletState::Gone;
                 }
             }
+            volley.shrink(stage, shot.map_or(&[], |shot| &shot.flights), seconds);
             volley.seconds_left -= seconds;
             let flights = shot.iter().flat_map(|shot| &shot.flights);
             for (bullet, flight) in volley.bullets.iter().zip(flights) {

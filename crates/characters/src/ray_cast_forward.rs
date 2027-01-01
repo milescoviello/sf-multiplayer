@@ -58,7 +58,7 @@ impl RayCastForward {
         bullet: &mut Bullet,
         flight: &Flight,
     ) {
-        let holder = Holder::new(flight, &volley.root);
+        let holder = volley.holder(flight);
         let ray = Self::move_on(bullet, &holder);
         if let Some(solid) = solid {
             solid.follow(stage, bullet, flight);
@@ -161,7 +161,7 @@ mod tests {
         let root = Transform { position: vec3(0.0, y, z), rotation: Quat { x: 0.0, y: turn_y, z: turn_z, w: 0.0 } };
         let mut bullet = Bullet::new(0, &flight, &root, 0, &mut UnityRandom::new(0));
         for wanted in RECORDED_PLACES_AND_DIRECTIONS {
-            RayCastForward::move_on(&mut bullet, &Holder::new(&flight, &root));
+            RayCastForward::move_on(&mut bullet, &Holder::new(&flight, &root, vec3(1.0, 1.0, 1.0)));
             let toward = bullet.toward();
             assert_eq!([bullet.at.y, bullet.at.z, toward.y, toward.z].map(f32::to_bits), wanted);
         }

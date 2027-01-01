@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use super::{Art, Ghost, Spray};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::Value;
@@ -7,6 +9,17 @@ impl Art {
     fn node(&self, hierarchy: &Hierarchy, at: &Pointer, value: &Value) -> Result<Option<usize>> {
         let Value::Reference(target) = value else { return fail("not an object") };
         hierarchy.owner(&self.files, at, *target)
+    }
+
+    /// The game switches the background of a map on itself when it brings the map in.
+    pub(super) fn running_scripts(raw: &RawNode) -> Result<Vec<Rc<str>>> {
+        let mut running = Vec::new();
+        for (script, part) in raw.components.iter().filter_map(|part| Some((part.script.as_ref()?, part))) {
+            if part.is_enabled()? || &**script == "BackGround" {
+                running.push(script.clone());
+            }
+        }
+        Ok(running)
     }
 
     pub(super) fn followed(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<usize>> {
