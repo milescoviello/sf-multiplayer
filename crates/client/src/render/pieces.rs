@@ -9,7 +9,7 @@ use super::Gpu;
 use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers, sprite_properties_hash};
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use crate::back_ground::Color;
-use crate::view::depth;
+use crate::view::distance_from_the_origin;
 
 const MOST_BATCHED_VERTICES: usize = 300;
 const BATCHED: u32 = 2;
@@ -307,7 +307,7 @@ impl<'a> Builder<'a> {
                 material_index: shape.material_index,
                 layer: (drawable.layer, drawable.order),
                 queue: paint.queue,
-                distance: -depth(middle),
+                distance_from_the_origin: distance_from_the_origin(middle),
                 shader,
                 material: material_number << 20 | shape.sprite.map_or(0, |sprite| sprite.properties & 0xf_ffff),
                 mesh: shape.mesh,
@@ -322,7 +322,7 @@ impl<'a> Builder<'a> {
 
 impl Item {
     pub fn put_at(&mut self, place: Affine3A) {
-        self.data.distance = -depth(place.transform_point3(self.center));
+        self.data.distance_from_the_origin = distance_from_the_origin(place.transform_point3(self.center));
         self.instance.rows = rows(place * Affine3A::from_scale(self.flip));
     }
 }
@@ -339,12 +339,12 @@ impl AsRef<Item> for Item {
     }
 }
 
-pub fn are_in_order<T: AsRef<Item>>(items: &[T]) -> bool {
-    items.is_sorted_by(|a, b| a.as_ref().data.in_the_order_of_drawing(&b.as_ref().data).is_le())
+pub fn are_in_order<T: AsRef<Item>>(items: &[T], eye: f32) -> bool {
+    items.is_sorted_by(|a, b| a.as_ref().data.in_the_order_of_drawing(&b.as_ref().data, eye).is_le())
 }
 
-pub fn sort<T: AsRef<Item> + AsMut<Item>>(items: &mut [T]) {
-    items.sort_by(|a, b| a.as_ref().data.in_the_order_of_drawing(&b.as_ref().data));
+pub fn sort<T: AsRef<Item> + AsMut<Item>>(items: &mut [T], eye: f32) {
+    items.sort_by(|a, b| a.as_ref().data.in_the_order_of_drawing(&b.as_ref().data, eye));
     let kind = |item: &Item| item.sprite.map(|sprite| (item.surface, item.data.material, sprite.properties));
     let goes_with = |a: &Item, b: &Item| a.sprite.is_some() && kind(a) == kind(b);
     for together in items.chunk_by_mut(|a, b| goes_with(a.as_ref(), b.as_ref())) {
@@ -421,6 +421,8 @@ mod tests {
     use glam::{Affine3A, Vec3, Vec4};
 
     use super::super::forward_shader_render_loop::RenderObjectData;
+    use crate::view::EYE_AT_REST;
+
     use super::{
         BATCHED, Instance, Item, Part, Shading, SpriteBatching, Surface, are_in_order, is_turned_over, rows, sort,
     };
@@ -468,15 +470,15 @@ mod tests {
     fn a_part_that_moves_away_from_the_camera_is_drawn_before_what_stays() {
         let order = |items: &[Item]| items.iter().map(|item| item.node).collect::<Vec<_>>();
         let mut items = [sprite(0, 1), sprite(1, 1), sprite(2, 2)];
-        sort(&mut items);
+        sort(&mut items, EYE_AT_REST.x);
         assert_eq!(order(&items), [0, 1, 2]);
         assert_eq!(items.each_ref().map(|item| item.instance.is_batched), [BATCHED, BATCHED, 0]);
         items[1].put_at(Affine3A::from_translation(Vec3::new(0.0014, -4.0, -11.0)));
-        assert!(!are_in_order(&items));
-        sort(&mut items);
+        assert!(!are_in_order(&items, EYE_AT_REST.x));
+        sort(&mut items, EYE_AT_REST.x);
         assert_eq!(order(&items), [1, 0, 2]);
         items[2].put_at(Affine3A::from_translation(Vec3::new(0.0007, 0.0, 0.0)));
-        sort(&mut items);
+        sort(&mut items, EYE_AT_REST.x);
         assert_eq!(order(&items), [1, 2, 0]);
         assert_eq!(items.each_ref().map(|item| item.instance.is_batched), [0; 3]);
     }
