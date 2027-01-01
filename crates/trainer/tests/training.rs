@@ -16,7 +16,7 @@ use sf_trainer::diary::{self, Diary, Fight};
 use sf_trainer::eyes::Eyes;
 use sf_trainer::foresight::Foresight;
 use sf_trainer::head::Fighter;
-use sf_trainer::instinct::Drive;
+use sf_trainer::instinct::{Drive, RIGHT};
 use sf_trainer::outcome::fighter_in;
 use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, SchoolSettings, Settings};
 use sf_trainer::sight::FEATURES;
@@ -232,6 +232,36 @@ fn a_punch_that_gets_ready_within_a_decision_does_not_wait_for_the_next() {
         let has_punched = fighter_in(&after.game, 0).fighting.counter < counter;
         assert_eq!(has_punched, punches == 1, "the button is still pressed when the punch is ready");
     }
+}
+
+#[test]
+fn who_can_punch_and_who_cannot_decides_between_a_block_an_attack_and_a_retreat() {
+    let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
+    for _ in 0..60 {
+        arena.step(
+            &[arena.driven(Drive::ToTheEnemy, 0), Choice::default()],
+            &[0, 1].map(|seat| aims(&arena.game, seat)),
+        );
+        if (hip(&arena.game, 0).0 - hip(&arena.game, 1).0).magnitude() < 2.0 {
+            break;
+        }
+    }
+    let [me, other] = [0, 1].map(|seat| arena.game.controller_handler.players[seat].fighter);
+    let fighters = &mut arena.game.brawl.fighters;
+    (fighters[me].fighting.since_punch, fighters[other].fighting.since_punch) = (1.0, 0.05);
+    let mut blocks_and_punches = |mine: f32, theirs: f32| {
+        let fighters = &mut arena.game.brawl.fighters;
+        (fighters[me].fighting.counter, fighters[other].fighting.counter) = (mine, theirs);
+        let Choice(acts) = arena.driven(Drive::WhatHelpsMost, 0);
+        let goes_away = (hip(&arena.game, 1).0.z > hip(&arena.game, 0).0.z) == (acts[0] == RIGHT);
+        (acts[5], acts[3], goes_away && acts[0] != 0)
+    };
+    assert_eq!(blocks_and_punches(1.0, 0.05), (1, 0, false), "a punch now would bounce off the one that comes");
+    assert_eq!(blocks_and_punches(1.0, -1.0), (0, 1, false), "nothing comes from who was just turned back");
+    let (_, punches, goes_away) = blocks_and_punches(-1.0, 1.0);
+    assert!(punches == 0 && goes_away, "whoever was turned back gets out of reach");
 }
 
 #[test]

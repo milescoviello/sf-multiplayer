@@ -25,6 +25,7 @@ const A_DECISION: f32 = 1.0 / 30.0;
 const STEEP: f32 = 0.75;
 const TOO_CLOSE_TO_GRAB: f32 = 2.0;
 const SAFE_WITH_A_GUN: f32 = 8.0;
+const SAFE_WHILE_HELPLESS: f32 = 5.0;
 const LETS_GO_AFTER: f32 = 0.27;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 pub const LEFT: u8 = 1;
@@ -86,7 +87,14 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let reach = if settings.is_some() { SWING_REACH } else { PUNCH_REACH };
     let is_close = distance < reach;
     let ways = eyes.routes.ways(game, seat);
-    let wants_a_weapon = drive == Drive::WhatHelpsMost && me.held.is_none() && !is_close;
+    let goes_all_in = drive == Drive::WhatHelpsMost && distance < within_reach_while_helpless(game, enemy);
+    let back = if away.z > 0.0 { RIGHT } else { LEFT };
+    let flees = drive == Drive::WhatHelpsMost
+        && is_helpless(game, seat)
+        && distance < SAFE_WHILE_HELPLESS
+        && !ahead(&view.rays[seat], back).0;
+    let drive = if flees { Drive::AwayFromTheEnemy } else { drive };
+    let wants_a_weapon = drive == Drive::WhatHelpsMost && me.held.is_none() && !is_close && !goes_all_in;
     let better = ways.to_a_better_weapon.filter(|_| drive == Drive::WhatHelpsMost && swaps_for(game, &ways, seat));
     let weapon = ways.to_a_weapon.or(ways.to_the_next_drop).filter(|_| wants_a_weapon).or(better);
     let waits = ways.to_a_weapon.is_none() && weapon.is_some_and(|way| way.is_there) || drive == Drive::OnGuard;
@@ -97,7 +105,6 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     };
     let wall = [LEFT, RIGHT].into_iter().find(|side| way[0] > STEEP && ahead(&view.rays[seat], *side).1);
     let across = wall.unwrap_or(if way[1] > 0.0 { LEFT } else { RIGHT });
-    let back = if away.z > 0.0 { RIGHT } else { LEFT };
     let has_the_only_gun = holds_a_gun && !holds_gun(game, enemy);
     let backs_off = has_the_only_gun && distance < SAFE_WITH_A_GUN && !ahead(&view.rays[seat], back).0;
     let across = if backs_off && better.is_none() { back } else { across };
@@ -106,10 +113,12 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let is_clear = if holds_a_gun { is_in_the_line(enemy) } else { view.is_clear[seat][enemy] };
     let is_ready = me.fighting.counter + A_DECISION > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
     let throws = !is_close && may_throw(game, eyes, seat);
-    let sees_a_gun = gunner_in_sight(game, view, seat).map(|(target, _)| Threat::Enemy { target });
-    let threat = threat(game, seat, enemy, is_clear).map(|threat| match threat {
-        Threat::Bullet => Threat::Bullet,
-        Threat::Enemy { .. } => Threat::Enemy { target: aims_at },
+    let sees_a_gun = gunner_in_sight(game, view, seat)
+        .filter(|(_, gunner)| !goes_all_in || *gunner != enemy)
+        .map(|(target, _)| Threat::Enemy { target });
+    let threat = threat(game, seat, enemy, is_clear).and_then(|threat| match threat {
+        Threat::Bullet => Some(Threat::Bullet),
+        Threat::Enemy { .. } => (!goes_all_in).then_some(Threat::Enemy { target: aims_at }),
     });
     let expects_one = (drive == Drive::OnGuard).then_some(Threat::Enemy { target: aims_at });
     let threat = threat.or(sees_a_gun).or(expects_one).filter(|_| me.held.is_none());
@@ -119,6 +128,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     // every punch wears it out: 54 %.
     let strikes_back = threat.is_some() && is_fresh && is_ready && is_close;
     let blocks = threat.is_some() && is_fresh;
+    let bounces_off = is_close && me.held.is_none() && !goes_all_in && punched_first(game, enemy, seat);
     // Punches in the direction of a run make it half again as fast: 19.0 instead of 12.6 in 1.5 seconds on seven maps.
     let is_driven = me.held.is_none() || swings_carry(game, seat);
     let sprints = is_driven && !is_close && !waits && !stops;
@@ -160,13 +170,40 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
                     && !stops
                     && if climbs { is_ready || !me.info.is_grounded } else { is_wall || is_gap || way[0] > 0.5 },
         ),
-        u8::from(if rides { is_ready } else { attacks && !blocks || strikes_back || soars }),
+        u8::from(if rides { is_ready } else { (attacks && !blocks || strikes_back) && !bounces_off || soars }),
         u8::from(throws && !rides),
         u8::from(blocks || soars && me.held.is_none()),
         target as u8,
         grabs.filter(|_| threat.is_none()).map_or(0, |(_, offset)| offset as u8),
     ]);
     if rides { choice } else { dodge(game, view, seat, choice) }
+}
+
+// A punch that is blocked takes its owner the punches and the blocks for 1.5 seconds, and whoever is thrown to the ground has none
+// either. Going for them at once instead of for a weapon wins 74.0 instead of 70.5 % of 9,000 fights.
+fn within_reach_while_helpless(game: &Game, enemy: usize) -> f32 {
+    const COMES_CLOSER_PER_SECOND: f32 = 10.0;
+    let other = fighter_in(game, enemy);
+    let until_it_blocks = if other.held.is_none() { -other.fighting.counter } else { 0.0 };
+    let helpless_for = until_it_blocks.max(-other.info.since_fallen);
+    if helpless_for > 0.0 { PUNCH_REACH + COMES_CLOSER_PER_SECOND * helpless_for } else { 0.0 }
+}
+
+// A punch is thrown back by whoever began one in the 0.3 seconds before it, and comes out 0.08 seconds after the button. Waiting until
+// it can hit wins 78.4 instead of 76.9 % of 9,000 fights.
+fn punched_first(game: &Game, enemy: usize, seat: usize) -> bool {
+    const STILL_TURNS_PUNCHES_BACK: f32 = 0.22;
+    let (me, other) = (fighter_in(game, seat), fighter_in(game, enemy));
+    let since = other.fighting.since_punch;
+    other.held.is_none() && since < STILL_TURNS_PUNCHES_BACK && since < me.fighting.since_punch
+}
+
+// Running from the enemy until the own punches are back wins 76.9 instead of 73.4 % of 9,000 fights, and only 74.7 % when it also
+// runs over pits: twice as many falls.
+fn is_helpless(game: &Game, seat: usize) -> bool {
+    const ALMOST_BACK: f32 = -0.1;
+    let me = fighter_in(game, seat);
+    me.held.is_none() && me.fighting.counter < ALMOST_BACK
 }
 
 // A weapon is taken when something begins to touch it, and it is locked for its first second. Whoever stands on it by then

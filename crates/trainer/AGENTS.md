@@ -83,7 +83,11 @@ Read in the game's code and measured. Lengths are in units of the game.
 - **A frame handles the punch before the block.** Pressed together, both begin: the punch goes out from behind a fresh block. Worth
   it when a punch is coming, 64 instead of 60.5 %. With every punch it wears the block out, 54 %.
 - **Whoever punched first cannot be hurt for 0.3 s by a punch that began later.** The later one is thrown back. So in a brawl
-  punches follow each other without a pause.
+  punches follow each other without a pause. And a punch right after one of the enemy is wasted: waiting until 0.22 s after it wins
+  78.8 instead of 76.9 % of fights. A block instead, for the punch that could come next, wins only 70.3 %: most of the time none comes.
+- **Whoever was blocked is helpless for 1.5 s:** no punch, no block. So is whoever lies on the ground. Going for them at once when
+  the way takes no longer than that (`within_reach_while_helpless`), and for no weapon, wins 74.0 instead of 70.5 % of 9,000 fights.
+  **Running away while helpless oneself** wins 76.9 instead of 73.4 %, but not over pits (74.7 %).
 - A punch does the same damage everywhere on a body. It pushes further the less health is left.
 - **The button stays pressed for the whole decision,** and the instinct counts what gets ready within it. 0.3 s are nine decisions
   to the millisecond: whoever asks at the ninth whether a punch is ready hears no and waits for the tenth. 69.3 instead of 67.7 %
@@ -191,7 +195,17 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Jumping again after a hit in the air 65.3 %, attacks up close out of a jump 66.6 %, rising at who stands above 67.3 %, against 67.1 %
   without, in 3,000 fights each.
 
+- Finishing an enemy who has one hit left before anything else: 71.4 to 74.0 %. Never fetching a weapon: 72.6. Keeping away with one
+  hit left: 73.8. Punching from 2.2, 3.1 or 3.7 away instead of 2.6: 74.1, 73.8 and 72.2.
+- Running at a gun between two of its shots: 76.6 to 76.9 %.
+- **Better rules do not make the bot that thinks ahead better at once.** With and without going all in it won 116 to 120: it sees such
+  a chance in its futures. They are worth it for the training, which begins from them, and as a picture of what others will do.
+- Punches around the angle a fresh block covers, or none until it is old: 72.8 to 73.8 %, against 74.0 %.
+
 ## Finding a new trick
+
+**Ask what each fighter can do right now.** Most of what made the instinct better is a state of one of the two that it did not look
+at: who can punch, who can block, who is over a pit. Each is a rule of two lines, and 9,000 fights say in minutes what it is worth.
 
 Let a search find it. Change a sequence of buttons for 1.5 seconds at random, keep what goes higher, and look which button it cannot
 do without. 2,000 tries on each of 24 maps take two minutes, and showed the block in the jump, which nobody had looked for. Then
