@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: waits that end in the right frame
+
+- In the client without Unity the error text of the loading screen comes in the same frame as in the game, also after the
+  game has run for a while. The same goes for the pause menu and the names above the players.
+
 ## 2027-01-01: golden swords, rockets and spikes
 
 - In the client without Unity the golden sword appears behind the one it hits, waits and dashes in with a line of sparks, as in

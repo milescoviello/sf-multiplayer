@@ -9,6 +9,7 @@ use crate::board::Board;
 use crate::event_system::{self, EventSystem, Moment, Mouse, Scene, set_selected};
 use crate::keybinding_button_handler::{ActivePlayers, KeybindingButtonHandler};
 use crate::options_button::OptionsButton;
+use crate::real_time::RealTime;
 use crate::resolution_setting;
 use crate::select_me::{Pad, Selection};
 
@@ -91,7 +92,7 @@ pub struct PauseManager {
     view: (Mat4, [u32; 2]),
     pauses_that_end: Vec<f32>,
     waits_for_nothing: Vec<f32>,
-    realtime: f32,
+    realtime: RealTime,
     panels: Panels,
     hidden_on_unpause: Option<usize>,
     sounds_to_lower: usize,
@@ -134,7 +135,7 @@ impl PauseManager {
             view: (Mat4::IDENTITY, [0; 2]),
             pauses_that_end: vec![],
             waits_for_nothing: vec![],
-            realtime: 0.0,
+            realtime: RealTime::default(),
             panels: Panels { pause, options, game_settings, keybindings, weapon_selection, map_selection },
             hidden_on_unpause: menu.hidden_on_unpause,
             sounds_to_lower: 0,
@@ -159,7 +160,7 @@ impl PauseManager {
     }
 
     pub fn begin_a_frame(&mut self, frame: Frame) {
-        self.realtime += frame.unscaled_seconds;
+        self.realtime.pass(frame.unscaled_seconds);
         self.board.begin_a_frame(frame.unscaled_seconds);
     }
 
@@ -190,7 +191,7 @@ impl PauseManager {
                     let moment = Moment {
                         mouse: presses.mouse,
                         submit_and_cancel: presses.active.submit_and_cancel,
-                        realtime_since_startup: self.realtime,
+                        realtime_since_startup: self.realtime.since_startup(),
                     };
                     event_system::update(self, moment);
                     if std::mem::take(&mut self.keybindings.wants_a_reset) {
@@ -402,7 +403,7 @@ impl PauseManager {
             self.put_away(self.panels.pause, true);
             self.put_away(self.panels.options, true);
             self.put_away(self.panels.keybindings, true);
-            self.pauses_that_end.push(self.realtime + SECONDS_UNTIL_THE_PAUSE_ENDS);
+            self.pauses_that_end.push(self.realtime.since_startup() + SECONDS_UNTIL_THE_PAUSE_ENDS);
             self.is_paused = false;
         }
     }
@@ -480,23 +481,23 @@ impl PauseManager {
 
     pub fn start_pause(&mut self) {
         const SECONDS: f32 = 0.4;
-        self.waits_for_nothing.push(self.realtime + SECONDS);
+        self.waits_for_nothing.push(self.realtime.since_startup() + SECONDS);
     }
 
     pub fn to_options(&mut self) {
         const SECONDS: f32 = 0.7;
-        self.waits_for_nothing.push(self.realtime + SECONDS);
+        self.waits_for_nothing.push(self.realtime.since_startup() + SECONDS);
     }
 
     pub fn to_pause(&mut self) {
         const SECONDS: f32 = 0.7;
-        self.waits_for_nothing.push(self.realtime + SECONDS);
+        self.waits_for_nothing.push(self.realtime.since_startup() + SECONDS);
     }
 
     fn end_pause(&mut self) {
-        self.waits_for_nothing.retain(|until| self.realtime < *until);
+        self.waits_for_nothing.retain(|until| self.realtime.since_startup() < *until);
         let waiting = self.pauses_that_end.len();
-        self.pauses_that_end.retain(|until| self.realtime < *until);
+        self.pauses_that_end.retain(|until| self.realtime.since_startup() < *until);
         if self.pauses_that_end.len() < waiting && !self.is_paused {
             (self.is_blurred, self.pause_time) = (false, 1.0);
         }

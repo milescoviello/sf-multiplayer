@@ -63,6 +63,7 @@ pub mod pictures;
 pub mod place;
 pub mod post_processing;
 pub mod random_pitch;
+pub mod real_time;
 pub mod render;
 pub mod replay;
 pub mod resolution_setting;
