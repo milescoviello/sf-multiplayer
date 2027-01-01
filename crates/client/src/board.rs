@@ -8,7 +8,7 @@ use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Sprite, 
 use sf_physics::math;
 use sf_stage::Frame;
 
-use crate::letters::{Corner, lay};
+use crate::letters::{Corner, Text, lay};
 use crate::origo_me_bro;
 
 mod filled;
@@ -27,7 +27,7 @@ type Corners = [Vec3; 4];
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ink {
     Image,
-    Letters { spread: f32, weight: f32 },
+    Letters { sharpness: f32, edge: f32 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,14 +35,19 @@ pub struct Sheet {
     pub image: Option<usize>,
     pub ink: Ink,
     pub color: [f32; 4],
+    pub place: Affine3A,
     pub quads: Vec<[(Vec3, Vec2); 4]>,
     pub masks: Vec<Corners>,
     pub element: usize,
 }
 
 impl Sheet {
+    fn corners(&self) -> impl Iterator<Item = Vec3> + '_ {
+        self.quads.iter().flatten().map(|(at, _)| self.place.transform_point3(*at))
+    }
+
     fn is_in_view(&self, clip_from_world: Mat4) -> bool {
-        let corners = || self.quads.iter().flatten().map(|(at, _)| clip_from_world.project_point3(*at));
+        let corners = || self.corners().map(|at| clip_from_world.project_point3(at));
         let is_beside = |axis: usize| corners().all(|at| at[axis] < -1.0) || corners().all(|at| at[axis] > 1.0);
         !is_beside(0) && !is_beside(1)
     }
@@ -59,7 +64,7 @@ pub(crate) struct Cutout {
 }
 
 pub fn middle_of(canvas: &[Sheet]) -> Vec3 {
-    let corners = || canvas.iter().flat_map(|sheet| &sheet.quads).flatten().map(|(at, _)| *at);
+    let corners = || canvas.iter().flat_map(Sheet::corners);
     let low = corners().fold(Vec3::INFINITY, Vec3::min);
     let high = corners().fold(Vec3::NEG_INFINITY, Vec3::max);
     (low + high) * 0.5
@@ -73,6 +78,7 @@ fn cut_to_a_byte(color: f32) -> f32 {
 pub struct Board {
     screen: Screen,
     states: Vec<Live>,
+    places_of_the_file: Vec<Option<[Vec2; 2]>>,
     fonts: Arc<[Font]>,
     typed: Option<Typed>,
     cutouts: HashMap<usize, Cutout>,
@@ -179,6 +185,7 @@ impl Board {
         let states = screen.elements.iter().map(Live::of).collect();
         let mut board = Self {
             states,
+            places_of_the_file: vec![],
             screen,
             fonts: fonts.into(),
             cutouts,
@@ -188,6 +195,7 @@ impl Board {
             kept: RefCell::default(),
             reactions: Reactions::default(),
         };
+        board.places_of_the_file = board.places_that_need_no_anchors();
         for element in board.buttons_in(0) {
             if board.is_seen(element) {
                 board.on_enable(element);
@@ -195,6 +203,32 @@ impl Board {
         }
         board.wake(Frame::of(0.0));
         board
+    }
+
+    /// The engine keeps the place that the file stores for a rectangle and works it out from the anchors only when what
+    /// is around it changes. The two differ in the last digits.
+    fn places_that_need_no_anchors(&self) -> Vec<Option<[Vec2; 2]>> {
+        const LAST_DIGITS: f32 = 0.001;
+        let mut rects: Vec<[Vec2; 2]> = Vec::with_capacity(self.states.len());
+        let mut places = Vec::with_capacity(self.states.len());
+        for (index, element) in self.screen.elements.iter().enumerate() {
+            let (size, anchored) = self.size_and_place(index, element.parent.map(|parent| rects[parent]));
+            let stored = Vec3::from(element.position).truncate();
+            places.push((anchored.distance(stored) < LAST_DIGITS).then_some([anchored, stored]));
+            let pivot = Vec2::from(element.frame.unwrap_or_default().pivot);
+            rects.push([-pivot * size, (Vec2::ONE - pivot) * size]);
+        }
+        places
+    }
+
+    fn size_and_place(&self, index: usize, around: Option<[Vec2; 2]>) -> (Vec2, Vec2) {
+        let rect = &self.states[index].rect;
+        let (Some([from, to]), Some(frame)) = (around, self.screen.elements[index].frame) else {
+            return (rect.size, rect.position.truncate());
+        };
+        let (room, [low, high]) = (to - from, frame.anchors.map(Vec2::from));
+        let place = from + room * (low + (high - low) * Vec2::from(frame.pivot)) + rect.anchored;
+        (rect.size + room * (high - low), place)
     }
 
     pub fn fill_the_view(&mut self, aspect: f32) {
@@ -488,13 +522,9 @@ impl Board {
         let (element, state) = (&self.screen.elements[index], &self.states[index]);
         let frame = element.frame.unwrap_or_default();
         let (rect, pivot) = (&state.rect, Vec2::from(frame.pivot));
-        let (mut size, mut position) = (rect.size, rect.position);
-        if let (Some(above), Some(_)) = (above, element.frame) {
-            let room = above.rect[1] - above.rect[0];
-            let [low, high] = frame.anchors.map(Vec2::from);
-            size += room * (high - low);
-            position = (above.rect[0] + room * (low + (high - low) * pivot) + rect.anchored).extend(position.z);
-        }
+        let (size, anchored) = self.size_and_place(index, above.map(|above| above.rect));
+        let stored = self.places_of_the_file[index].filter(|[from_the_anchors, _]| *from_the_anchors == anchored);
+        let mut position = stored.map_or(anchored, |[_, stored]| stored).extend(rect.position.z);
         position.x += self.typed.as_ref().filter(|typed| typed.element == index).map_or(0.0, |typed| typed.scrolled);
         let turn = Quat::from_array(element.rotation);
         let local = Affine3A::from_scale_rotation_translation(rect.scale, turn, position);
@@ -517,11 +547,13 @@ impl Board {
         own
     }
 
-    fn letters(&self, label: &Label, rect: [Vec2; 2]) -> (Option<usize>, Ink, Vec<[Corner; 4]>) {
+    fn letters(&self, label: &Label, rect: [Vec2; 2], world: &Affine3A) -> (Option<usize>, Ink, Vec<[Corner; 4]>) {
         let font = &self.fonts[label.font];
+        let Text { scale, letters } = lay(font, label, rect);
         let weight = if label.is_bold { font.bold_weight } else { font.weight };
-        let ink = Ink::Letters { spread: font.spread, weight: weight * font.weight_ratio * 0.5 };
-        (Some(font.image), ink, lay(font, label, rect))
+        let sharpness = scale * world.matrix3.y_axis.length() * font.spread;
+        let edge = (weight * font.weight_ratio).mul_add(-0.5, 0.5);
+        (Some(font.image), Ink::Letters { sharpness, edge }, letters)
     }
 
     fn image(&self, picture: &Picture, rect: [Vec2; 2], pivot: Vec2) -> (Option<usize>, Ink, Vec<[Corner; 4]>) {
@@ -559,6 +591,13 @@ impl Board {
         sheets
     }
 
+    fn matrix_of_the_canvas(&self, element: usize, laid: &[Laid]) -> Affine3A {
+        let above = self.with_all_above(element).into_iter();
+        let mut own = above.filter(|above| self.screen.elements[*above].has_its_own_matrix);
+        let has_a_size = |matrix: &Affine3A| matrix.matrix3.determinant() != 0.0;
+        own.next().map(|canvas| laid[canvas].world).filter(has_a_size).unwrap_or(Affine3A::IDENTITY)
+    }
+
     fn all_sheets(&self) -> Vec<Sheet> {
         let seen = self.are_seen();
         let laid = self.lay_out(&seen);
@@ -568,20 +607,23 @@ impl Board {
                 continue;
             }
             let pivot = element.frame.map_or(Vec2::ZERO, |frame| frame.pivot.into());
+            let drawn_with = self.matrix_of_the_canvas(index, &laid);
+            let in_its_place = drawn_with.inverse() * *world;
             let tint = self.states[index].tint;
             let tinted = |color: [f32; 4]| std::array::from_fn(|part| color[part] * tint[part]);
             let picture = element.picture.iter();
             let picture = picture.map(|own| (tinted(own.color.map(cut_to_a_byte)), self.image(own, *rect, pivot)));
             let shown = element.label.iter();
-            let label = shown.clone().map(|own| (own.color.map(cut_to_a_byte), self.letters(own, *rect)));
+            let label = shown.clone().map(|own| (own.color.map(cut_to_a_byte), self.letters(own, *rect, world)));
             let caret = shown.filter_map(|own| self.under_the_letters(index, own, *rect));
             let caret = caret.map(|(color, quad)| (color.map(cut_to_a_byte), (None, Ink::Image, vec![quad])));
             let is_solid = element.picture.is_some_and(|own| own.filling == Filling::Solid);
             for (color, (image, ink, quads)) in picture.chain(caret).chain(label) {
-                let place = |corner: Corner| (world.transform_point3(corner.at.extend(0.0)), corner.uv);
+                let place = |corner: Corner| (in_its_place.transform_point3(corner.at.extend(0.0)), corner.uv);
                 let quads: Vec<_> = quads.into_iter().map(|quad| quad.map(place)).collect();
                 if !quads.is_empty() {
-                    let sheet = Sheet { image, ink, color, quads, masks: masks.clone(), element: index };
+                    let sheet =
+                        Sheet { image, ink, color, place: drawn_with, quads, masks: masks.clone(), element: index };
                     if is_solid { solid.push(sheet) } else { sheets.push(sheet) }
                 }
             }
@@ -682,8 +724,8 @@ mod tests {
     }
 
     fn corners(board: &Board) -> Option<[Vec3; 2]> {
-        let quads = &board.all_sheets().pop()?.quads;
-        Some([quads[0][3].0, quads[0][1].0])
+        let sheet = board.all_sheets().pop()?;
+        Some([3, 1].map(|corner| sheet.place.transform_point3(sheet.quads[0][corner].0)))
     }
 
     #[test]
@@ -804,6 +846,19 @@ mod tests {
         board.step(STEP);
         board.end_of_frame();
         assert_eq!(corners(&board).expect("a picture")[0], Vec3::new(99.0, -1.0, 0.0));
+    }
+
+    #[test]
+    fn a_rectangle_stays_where_the_file_puts_it_until_what_is_around_it_changes() {
+        const LAST_DIGITS: f32 = 0.000_015;
+        let frame = Place { anchors: [[0.0; 2]; 2], position: [50.0, 50.0], size: [0.0; 2], pivot: [0.5; 2] };
+        let position = [LAST_DIGITS, 0.0, 0.0];
+        let child = Element { position, frame: Some(frame), ..element(Some(0), [0.0; 2], [0.0; 2]) };
+        let mut board = board(vec![element(None, [0.0; 2], [100.0, 100.0]), child]);
+        let middle = |board: &Board| corners(board).expect("a picture")[0].x.to_bits();
+        assert_eq!(middle(&board), LAST_DIGITS.to_bits());
+        board.states[0].rect.size.x = 200.0;
+        assert_eq!(middle(&board), (-50.0_f32).to_bits(), "half of 200 to the left, and 50 back");
     }
 
     #[test]

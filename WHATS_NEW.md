@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: words as sharp as in the game
+
+- In the client without Unity the edges of all letters are those of the game: their place, their sharpness and the way they
+  mix with what is behind them. In the join room every pixel is now the same as in the game.
+- The screen gets dark in the same steps as in the game when a box of the online side closes.
+
 ## 2026-12-31: the game's intro
 
 - The client without Unity begins with the intro of the game: both logos with their sounds, then the curtain rises and the
