@@ -97,6 +97,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let has_the_only_gun = holds_a_gun && !holds_gun(game, enemy);
     let backs_off = has_the_only_gun && distance < SAFE_WITH_A_GUN && !ahead(&view.rays[seat], back).0;
     let across = if backs_off && better.is_none() { back } else { across };
+    let stops = is_before_a_beam(game, view, seat, across);
     let (is_gap, is_wall) = ahead(&view.rays[seat], across);
     let is_clear = if holds_a_gun { is_in_the_line(enemy) } else { view.is_clear[seat][enemy] };
     let is_ready = me.fighting.counter > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
@@ -115,7 +116,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let strikes_back = threat.is_some() && is_fresh && is_ready && is_close;
     let blocks = threat.is_some() && is_fresh;
     // Punches in the direction of a run make it half again as fast: 19.0 instead of 12.6 in 1.5 seconds on seven maps.
-    let sprints = me.held.is_none() && !is_close && !waits;
+    let sprints = me.held.is_none() && !is_close && !waits && !stops;
     let hits = trigger(game, eyes, seat) != Trigger::Rests;
     let climbs = me.held.is_none() && way[0] > STEEP && !waits;
     let grabs = grab(game, eyes, seat).filter(|_| distance > TOO_CLOSE_TO_GRAB);
@@ -142,12 +143,14 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         None => aims_at,
     };
     Choice([
-        if stays || waits { 0 } else { across },
+        if stays || waits || stops { 0 } else { across },
         0,
         u8::from(
             drive == Drive::FromTheAir
                 || drive.rides_the_recoil()
-                || !waits && if climbs { is_ready || !me.info.is_grounded } else { is_wall || is_gap || way[0] > 0.5 },
+                || !waits
+                    && !stops
+                    && if climbs { is_ready || !me.info.is_grounded } else { is_wall || is_gap || way[0] > 0.5 },
         ),
         u8::from(if rides { is_ready } else { attacks && !blocks || strikes_back }),
         u8::from(throws && !rides),
@@ -320,10 +323,62 @@ fn threat(game: &Game, seat: usize, enemy: usize, is_clear: bool) -> Option<Thre
     is_threat.then_some(Threat::Enemy { target: NEAREST_ENEMY })
 }
 
+// A laser stops no ray, and nobody jumps over one that reaches from the knee to the head. Stopping before it instead of running on
+// cut the deaths without an enemy from 62 to 31 % on one map of lasers. Running from one that moves made it worse, 52 to 63 %.
+fn is_before_a_beam(game: &Game, view: &View, seat: usize, across: u8) -> bool {
+    const FROM_THE_KNEE: f32 = -0.5;
+    const TO_THE_HEAD: f32 = 1.1;
+    const REACHES: f32 = 1.2;
+    const SECONDS_TO_STOP: f32 = 0.3;
+    const STANDS_BELOW: f32 = 2.0;
+    let (from, velocity) = hip(game, seat);
+    let side = if across == LEFT { 1.0 } else { -1.0 };
+    let reach = REACHES + (side * velocity.z).max(0.0) * SECONDS_TO_STOP;
+    let stands = view.dangers.iter().filter(|danger| danger.is_on && length(danger.velocity) < STANDS_BELOW);
+    stands
+        .map(|danger| danger.nearest_to(from) - from)
+        .any(|away| (FROM_THE_KNEE..TO_THE_HEAD).contains(&away.y) && (0.0..reach).contains(&(side * away.z)))
+}
+
 pub fn ahead(rays: &[Ray], across: u8) -> (bool, bool) {
     const WALL_IS_NEAR: f32 = 1.5;
     const DEEPEST_STEP: f32 = 8.0;
     let quarter = RAYS_AROUND / 4;
     let (level, down) = if across == LEFT { (quarter, 2 * quarter - 1) } else { (3 * quarter, 2 * quarter + 1) };
     (rays[down].distance > DEEPEST_STEP || rays[down].is_deadly, rays[level].distance < WALL_IS_NEAR)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sf_game::invented::files;
+    use sf_physics::Form;
+    use sf_physics::math::{Quat, Transform, Vec3, vec3};
+
+    use super::{LEFT, RIGHT, is_before_a_beam};
+    use crate::starts::Starts;
+    use crate::view::{Solid, View, hip};
+
+    #[test]
+    fn a_beam_on_the_way_stops_a_runner_unless_it_is_off_moves_or_is_above_the_head() {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, random).expect("starts");
+        let mut game = starts.choose(2, random).expect("a fight");
+        let mut view = View::of(&mut game);
+        let from = hip(&game, 0).0;
+        let beam = |up: f32, speed: f32, is_on: bool| Solid {
+            form: Form::Box { half: vec3(0.1, 2.0, 0.1) },
+            place: Transform { position: from + vec3(0.0, up, 1.0), rotation: Quat::IDENTITY },
+            velocity: Vec3 { z: speed, ..Vec3::ZERO },
+            is_on,
+        };
+        let mut stops = |danger: Solid, across: u8| {
+            view.dangers = vec![danger];
+            is_before_a_beam(&game, &view, 0, across)
+        };
+        assert!(stops(beam(0.0, 0.0, true), LEFT) && !stops(beam(0.0, 0.0, true), RIGHT));
+        assert!(!stops(beam(0.0, 0.0, false), LEFT) && !stops(beam(0.0, 10.0, true), LEFT));
+        assert!(!stops(beam(4.0, 0.0, true), LEFT));
+    }
 }

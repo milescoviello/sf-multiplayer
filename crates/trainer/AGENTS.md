@@ -21,6 +21,8 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
   `instinct.rs`; a new kind of opponent goes into `rivals.rs`.
 - **Look at both fighters, not only at who wins:** shots, hits, damage, weapons, falls. Rivals that stood still for a whole
   training lost as well, and nobody noticed from the wins.
+- **Look at the worst maps,** which `sf-train compare` names. A bot that won 81 % of its fights won 9 % on one map, where it ran
+  into a laser in 74 %. Nothing else showed it.
 - **Count enough fights.** 1,000 fights are off by up to 3 points, 100 by up to 10.
 - **Look at fights of three and four as well.** Rules that knew only the nearest enemy left a bot without a guard against the
   one who shot at it from behind another.
@@ -53,6 +55,9 @@ Read in the game's code and measured. Lengths are in units of the game.
 - Upward, together with a jump: 4.9 to 5.4 high, a plain jump 2.2. At the ground: 1.4.
 - Up and ahead: 4.2 high and 11.4 far, a plain running jump 2.4 and 8.7.
 - A jump off a wall works again and again, so walls can be climbed. A jump still works 0.2 s after leaving the ground.
+
+- A laser stops no ray. Stop before one that stands, where it reaches from the knee to the head. Running from one that moves is worse
+  than running on.
 
 **Fists and blocks**
 - A punch does 22.5, one every 0.3 s.
@@ -140,7 +145,7 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | `foresight.rs`, `thinker.rs` | Thinking ahead, and doing it in time |
 | `weapons.rs` | What a weapon is worth, and which ones kick |
 | `sight.rs`, `view.rs`, `routes.rs`, `paths.rs` | What it sees, and the ways it knows |
-| `arena.rs`, `rules.rs`, `starts.rs` | The fights of a training, their rewards, settings and frame rates |
+| `arena.rs`, `rules.rs`, `starts.rs` | The fights of a training, their rewards, settings, frame rates, and how often each map comes |
 | `sparring.rs`, `rivals.rs`, `league.rs` | Its opponents |
 | `learner.rs`, `rollout.rs`, `training.rs` | The learning |
 | `diary.rs` | Fights against people, written down |
