@@ -13,7 +13,7 @@ use sf_stage::{Look, Stage};
 use crate::devices::{LevelNow, Lit, Made, Saw};
 use crate::follow_rotation;
 use crate::gestures::Gesture;
-use crate::place::{facing, matrix_of};
+use crate::place::facing;
 use crate::view::EYE_AT_REST;
 use crate::weapons::{Model, Thing};
 
@@ -48,6 +48,10 @@ pub fn drawn(place: math::Vec3) -> Vec3 {
     Vec3::from_array(place.to_array())
 }
 
+fn kept(place: Vec3) -> math::Vec3 {
+    math::Vec3::from_array(place.to_array())
+}
+
 pub fn placed(Transform { position, rotation: q }: Transform) -> Affine3A {
     Affine3A::from_rotation_translation(Quat::from_xyzw(q.x, q.y, q.z, q.w), drawn(position))
 }
@@ -65,6 +69,11 @@ pub fn local(node: &Node) -> Local {
 pub fn with_all_above(nodes: &[Node], node: usize) -> impl Iterator<Item = Local> + '_ {
     std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize))
         .map(|node| local(&nodes[node]))
+}
+
+fn hung(above: &Object, from_the_part_up: impl Iterator<Item = Local>) -> Object {
+    let steps: Vec<Local> = from_the_part_up.collect();
+    steps.iter().rev().fold(above.clone(), |above, own| above.holding(*own))
 }
 
 fn saw_nodes(anatomy: &Anatomy, saw: &SawData) -> Vec<usize> {
@@ -183,16 +192,18 @@ impl<'a> Fight<'a> {
         self.brawl.devices.values().map(|device| {
             let nodes = self.brawl.device_tree(device.source).map_or(&[][..], |tree| &tree.nodes);
             let has_body = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::Body(_)));
+            let place = |body: &Option<BodyId>| body.map(|body| self.stage.scene.place_of_the_object(body));
             let bodies = nodes.iter().zip(device.bodies()).filter(|(node, _)| has_body(node));
+            let root = device.bodies().first().and_then(place).unwrap_or_else(|| device.root());
             Made {
-                bodies: bodies.map(|(_, body)| (*body).map(|body| self.place_of(body))).collect(),
+                bodies: bodies.map(|(_, body)| place(body)).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),
                 hole: device.size_of_the_hole(),
                 beams: device.sight_lengths().collect(),
-                moved_parts: device.moved_parts().iter().map(matrix_of).collect(),
+                moved_parts: device.moved_parts(),
                 switched_parts: device.switched_parts(),
-                ..Made::new(device.id, Thing::Made(device.source), placed(device.root()))
+                ..Made::new(device.id, Thing::Made(device.source), Object::alone(&root))
             }
         })
     }
@@ -202,7 +213,7 @@ impl<'a> Fight<'a> {
         self.brawl.levels.iter().filter_map(|(id, level)| {
             let own = spawnables.iter().position(|own| own.name == level.tree.name)?;
             let now = LevelNow { places: self.places_on(*id, Some), switched: self.switched_on(*id, Some) };
-            let made = Made::new(OF_A_LEVEL | id, Thing::Made(Source::Spawned(own)), matrix_of(now.places.get(&0)?));
+            let made = Made::new(OF_A_LEVEL | id, Thing::Made(Source::Spawned(own)), now.places.get(&0)?.clone());
             Some(Made { level: Some(now), ..made })
         })
     }
@@ -217,9 +228,8 @@ impl<'a> Fight<'a> {
         let held = fighter.held.as_ref()?;
         let armament = &self.brawl.anatomy.armory[held.weapon];
         let below = |part: usize| part - armament.parts[armament.node];
-        let spun = armament.spin.map(|(node, _)| (below(armament.parts[node]), scaled(held.place_of(node))));
-        let weapon =
-            Object::world().holding_at(&self.stage.scene.place_of_the_object(held.body()), vec3(1.0, 1.0, 1.0));
+        let weapon = self.object(held.body(), vec3(1.0, 1.0, 1.0));
+        let spun = armament.spin.map(|(node, _)| (below(armament.parts[node]), weapon.holding(held.place_of(node))));
         let rotation = follow_rotation::update(&weapon, fighter.aim.rotation());
         let nodes = &self.brawl.anatomy.tree.nodes;
         let own = |part: usize| {
@@ -235,20 +245,18 @@ impl<'a> Fight<'a> {
         let above =
             |part: usize| nodes[part].parent.map(|parent| parent as usize).filter(|parent| Some(parent) != weapon_part);
         let moved = armament.aimers.iter().copied().chain(held.parts.iter().map(|own| own.part));
-        let aimed = moved.map(|part| {
-            let parents = std::iter::successors(above(part), |part| above(*part)).map(own);
-            (below(part), matrix_of(&Object::new(own(part), parents)))
-        });
+        let aimed = moved
+            .map(|part| (below(part), hung(&weapon, std::iter::successors(Some(part), |part| above(*part)).map(own))));
         let shown = |is_active: bool| {
             let parts = held.parts.iter().filter(move |own| own.is_active == is_active);
             parts.map(|own| below(own.part))
         };
         let zone = armament.zone.as_ref().zip(held.reach);
-        let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), scaled(reach.now)));
+        let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), weapon.holding(reach.now)));
         let id = NOT_A_DEVICE | u64::from(slot) << 32 | held.weapon as u64;
         Some(Made {
             saw: self.saw_of(slot, fighter, hits),
-            bodies: held.bodies.iter().map(|own| Some(self.place_of(*own))).collect(),
+            bodies: held.bodies.iter().map(|own| Some(self.stage.scene.place_of_the_object(*own))).collect(),
             on_the_root: spun.into_iter().chain(reached).chain(aimed).collect(),
             switched_on: zone
                 .filter(|(_, reach)| reach.is_on)
@@ -260,7 +268,7 @@ impl<'a> Fight<'a> {
             flashes: held.shots_fired,
             glows: held.is_active,
             is_hurting: fighter.set_color_when_damaged.is_red,
-            ..Made::new(id, Thing::InHand(held.weapon as u8), self.place_of(held.body()))
+            ..Made::new(id, Thing::InHand(held.weapon as u8), weapon)
         })
     }
 
@@ -273,6 +281,10 @@ impl<'a> Fight<'a> {
         let SetMovementAbility { ability, wings, .. } = &self.brawl.fighters[fighter].movement_ability;
         let ability = (*ability)?;
         let (torso, head) = (self.torso(slot)?, self.head(slot)?);
+        let (world, scene) = (Object::world(), &self.stage.scene);
+        let character = scene.parents.get(&self.fighter(slot)?.bodies[Limb::Torso as usize]).unwrap_or(&world);
+        let root = Transform { position: kept(torso), rotation: math::Quat::IDENTITY };
+        let root = character.holding_at(&root, vec3(1.0, 1.0, 1.0));
         let nodes = &self.brawl.anatomy.tree.nodes;
         let turned = |part: usize| {
             let own = wings.wobble_rotations.iter().find(|own| own.part == part);
@@ -281,19 +293,16 @@ impl<'a> Fight<'a> {
         };
         let above = |part: usize| nodes[part].parent.map(|parent| parent as usize).filter(|part| *part != wings.root);
         let feathers = wings.wobble_rotations.iter().map(|own| {
-            let parents = std::iter::successors(above(own.part), |part| above(*part)).map(turned);
-            (own.part - wings.root, matrix_of(&Object::new(turned(own.part), parents)))
+            (own.part - wings.root, hung(&root, std::iter::successors(Some(own.part), |part| above(*part)).map(turned)))
         });
         let mask = wings.on_the_head.map(|part| {
-            let mut mask = scaled(local(&nodes[part]));
-            mask.translation = (head - torso).into();
-            (part - wings.root, mask)
+            (part - wings.root, root.holding(Local { position: kept(head - torso), ..local(&nodes[part]) }))
         });
         let id = WINGS | u64::from(slot) << 32 | ability as u64;
         Some(Made {
             on_the_root: feathers.chain(mask).collect(),
             is_hurting: self.is_hurt(slot),
-            ..Made::new(id, Thing::Wings(ability as u8), Affine3A::from_translation(torso))
+            ..Made::new(id, Thing::Wings(ability as u8), root.clone())
         })
     }
 
@@ -306,7 +315,7 @@ impl<'a> Fight<'a> {
         let root_object = Object::world().holding_at(&pose(held.body()), vec3(1.0, 1.0, 1.0));
         let local = |node: usize| {
             let world = object_for(anatomy, saw, state, node);
-            (node, scaled(root_object.local(&world.place(), world.scale())))
+            (node, root_object.local(&world.place(), world.scale()))
         };
         Some(Saw {
             locals: saw_nodes(anatomy, saw).into_iter().map(local).collect(),

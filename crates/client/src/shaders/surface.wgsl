@@ -32,6 +32,7 @@ struct Fragment {
     @location(1) uv: vec2f,
     @location(2) @interpolate(flat) emission: vec4f,
     @location(3) @interpolate(flat) metallic_cutoff: vec2f,
+    @location(4) @interpolate(flat) material_color: vec4f,
 }
 
 // The card joins a product and the sum after it into one rounding unless it cannot tell what is between them; the
@@ -68,12 +69,13 @@ fn place(vertex: Vertex, instance: Instance) -> Fragment {
     out.uv = vertex.uv * instance.uv_scale_offset.xy + instance.uv_scale_offset.zw;
     out.emission = instance.emission;
     out.metallic_cutoff = instance.metallic_cutoff;
+    out.material_color = instance.color;
     return out;
 }
 
 @fragment
 fn unlit(in: Fragment) -> @location(0) vec4f {
-    return vec4f(in.color.rgb, 1.0);
+    return vec4f(in.material_color.rgb, 1.0);
 }
 
 @fragment
@@ -96,7 +98,7 @@ fn lit(in: Fragment, albedo: vec3f) -> vec3f {
 
 @fragment
 fn standard(in: Fragment) -> @location(0) vec4f {
-    let color = textureSample(image, image_sampler, in.uv) * in.color;
+    let color = textureSample(image, image_sampler, in.uv) * in.material_color;
     if color.a < in.metallic_cutoff.y {
         discard;
     }
@@ -105,13 +107,13 @@ fn standard(in: Fragment) -> @location(0) vec4f {
 
 @fragment
 fn standard_fade(in: Fragment) -> @location(0) vec4f {
-    let color = textureSample(image, image_sampler, in.uv) * in.color;
+    let color = textureSample(image, image_sampler, in.uv) * in.material_color;
     return vec4f(lit(in, color.rgb), color.a);
 }
 
 @fragment
 fn standard_transparent(in: Fragment) -> @location(0) vec4f {
-    let color = textureSample(image, image_sampler, in.uv) * in.color;
+    let color = textureSample(image, image_sampler, in.uv) * in.material_color;
     let not_reflected = NOT_REFLECTED * (1.0 - in.metallic_cutoff.x);
     return vec4f(lit(in, color.rgb * color.a), 1.0 - not_reflected + color.a * not_reflected);
 }
