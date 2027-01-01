@@ -5,7 +5,7 @@ use bytemuck::Pod;
 
 use crate::render::{Gpu, Recording, Target};
 
-const MOST_TEXTURES: usize = 5;
+const MOST_TEXTURES: usize = 7;
 const FIRST_TEXTURE: u32 = 3;
 const BLIT: &str = include_str!("../shaders/post_processing/blit.wgsl");
 

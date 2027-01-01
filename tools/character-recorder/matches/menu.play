@@ -1,0 +1,16 @@
+match
+steps 60
+pictures 30 130 530 630 730
+player 0
+player 1
+menu 40 Escape
+menu 140 Options
+menu 240 OpenWeaponSelect
+menu 340 CloseWeaponSelect
+menu 380 OpenMapSelect
+menu 440 CloseMapSelect
+menu 480 GameSettings
+menu 540 BackToPause
+menu 580 Keybindings
+menu 640 BackToPause
+menu 740 Escape

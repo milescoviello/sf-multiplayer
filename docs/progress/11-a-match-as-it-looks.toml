@@ -29,6 +29,18 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 "the second map" = ["frames/three-maps-1000"]
 
 [[section.group]]
+name = "Frames of the menu"
+parts = ["the pause menu over the blurred picture", "the settings of the game", "the key bindings"]
+[section.group.proofs]
+"the pause menu over the blurred picture" = "crates/client/src/pause_manager.rs#pub fn pause"
+"the settings of the game" = "crates/client/src/pause_manager.rs#pub fn game_settings"
+"the key bindings" = "crates/client/src/pause_manager.rs#pub fn keybindings"
+[section.group.compared_in]
+"the pause menu over the blurred picture" = ["frames/menu-130", "frames/menu-730"]
+"the settings of the game" = ["frames/menu-530"]
+"the key bindings" = ["frames/menu-630"]
+
+[[section.group]]
 name = "Frames of the intro"
 parts = ["the logo of the publisher", "the logo of the game", "the curtain rises", "the join room behind it"]
 [section.group.proofs]

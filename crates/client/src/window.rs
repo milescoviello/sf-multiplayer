@@ -198,6 +198,7 @@ pub struct Album {
     pub folder: PathBuf,
     pub frames: Vec<usize>,
     pub shows_particles: bool,
+    pub menu: Vec<(usize, String)>,
 }
 
 fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dyn Error>> {
@@ -569,6 +570,11 @@ impl Viewer {
         self.mouse.position =
             if self.cursor_is_over_the_window { open.in_the_picture(self.cursor) } else { Vec2::splat(-1.0) };
         let devices: Vec<Pad> = manager.devices().map(Pad::from).collect();
+        let now = self.frames_drawn + 1;
+        let done = self.album.iter().flat_map(|album| &album.menu).filter(|(frame, _)| *frame == now);
+        for (_, action) in done {
+            if action == "Escape" { self.escape_was_pressed = true } else { own.call_by_name(action) }
+        }
         let module = &mut own.event_system.module;
         let submit_and_cancel = module.read_the_actions(manager);
         let direction = module.device(manager).map_or_else(Default::default, |device| device.direction().clone());

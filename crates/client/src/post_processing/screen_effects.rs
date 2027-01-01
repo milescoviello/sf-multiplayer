@@ -13,6 +13,7 @@ use super::{Time, stored};
 use crate::render::{Gpu, Recording, SCENE_FORMAT, Target, upload};
 
 const BLOOM: &str = include_str!("../shaders/post_processing/bloom.wgsl");
+const DEPTH_OF_FIELD: &str = include_str!("../shaders/post_processing/depth_of_field.wgsl");
 const FXAA: &str = include_str!("../shaders/post_processing/fxaa.wgsl");
 const LUT_GENERATOR: &str = include_str!("../shaders/post_processing/lut_generator.wgsl");
 const UBER: &str = include_str!("../shaders/post_processing/uber.wgsl");
@@ -26,11 +27,13 @@ struct Passes {
     uber_to_antialias: Pass,
     fxaa: Pass,
     turn_over: Pass,
+    depth_of_field: [Pass; 4],
 }
 
 pub struct ScreenEffects {
     behaviour: PostProcessingBehaviour,
-    profile: PostProcessingProfile,
+    profiles: Vec<PostProcessingProfile>,
+    shown_profile: usize,
     drawing: Drawing,
     utils: GraphicsUtils,
     shaders: Shaders,
@@ -93,8 +96,22 @@ struct UberSettings {
     bloom: [f32; 2],
     main_size: [f32; 2],
     chromatic_aberration: f32,
+    largest_circle: f32,
+    edge_of_a_circle: f32,
     has_vignette: u32,
     has_dithering: u32,
+    padding: [u32; 3],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct DepthOfFieldSettings {
+    main_texel: [f32; 2],
+    distance: f32,
+    lens: f32,
+    largest_circle: f32,
+    circles: f32,
+    squeezed: f32,
     padding: u32,
 }
 
@@ -141,7 +158,8 @@ fn new_drawing() -> Drawing {
             glam::camera::rh::proj::opengl::orthographic(left, right, bottom, top, near, far).to_cols_array()
         },
     };
-    let card = Card { is_linear: true, render_targets: 8, shader_level: 50, ..Card::default() };
+    let formats = [Format::ArgbHalf, Format::R8].into();
+    let card = Card { formats, is_linear: true, render_targets: 8, shader_level: 50, ..Card::default() };
     let settings = RenderSettings {
         fog: false,
         fog_mode: FogMode::ExponentialSquared,
@@ -154,11 +172,13 @@ fn new_drawing() -> Drawing {
 }
 
 impl ScreenEffects {
-    pub fn new(gpu: &Gpu, output: wgpu::TextureFormat, profile: &Stored, noise: &[Image], images: &[Image]) -> Self {
+    pub fn new(gpu: &Gpu, output: wgpu::TextureFormat, profiles: &[Stored], noise: &[Image], images: &[Image]) -> Self {
         let mut shaders = Shaders::new(gpu);
         let entries = ["prefilter", "downsample", "upsample"].map(|entry| (entry, SCENE_FORMAT));
         let bloom = shaders.material(gpu, BLOOM, &entries);
         let uber = shaders.material(gpu, UBER, &[("uber", output), ("uber", SCENE_FORMAT)]);
+        let blurs = ["circle_of_confusion", "prefilter", "bokeh", "tent"].map(|entry| (entry, SCENE_FORMAT));
+        let blurs = shaders.material(gpu, DEPTH_OF_FIELD, &blurs);
         let passes = Passes {
             prefilter: bloom[0],
             downsample: bloom[1],
@@ -168,23 +188,30 @@ impl ScreenEffects {
             uber_to_antialias: uber[1],
             fxaa: shaders.material(gpu, FXAA, &[("fxaa", output)])[0],
             turn_over: shaders.material(gpu, "", &[("turn_over", output)])[0],
+            depth_of_field: [blurs[0], blurs[1], blurs[2], blurs[3]],
         };
         let mut drawing = new_drawing();
         let mut pictures = HashMap::new();
-        let spectrum = profile.chromatic_aberration.and_then(|own| own.spectrum).map(|index| {
-            let image = &images[index];
+        let mut spectrum = |profile: &Stored| {
+            let image = &images[profile.chromatic_aberration?.spectrum?];
             let size = [image.width, image.height].map(|side| side as i32);
             let texture = drawing.enter(Surface { size, is_there: true, ..Surface::default() });
             pictures.insert(texture, upload(gpu, image).into());
-            texture
+            Some(texture)
+        };
+        let profiles = (0..).zip(profiles).map(|(instance, own)| {
+            let spectrum = spectrum(own);
+            PostProcessingProfile { instance, ..stored::profile(own, spectrum) }
         });
+        let profiles = profiles.collect();
         let on_the_screen =
             Surface { format: Format::DefaultHdr, wrap: Wrap::Clamp, is_there: true, ..Surface::default() };
         let noise_of =
             |image: &Image| gpu.texture([image.width, image.height], wgpu::TextureFormat::R8Unorm, &image.levels[0]);
         Self {
             behaviour: PostProcessingBehaviour::default(),
-            profile: stored::profile(profile, spectrum),
+            profiles,
+            shown_profile: 0,
             source: drawing.enter(on_the_screen),
             destination: drawing.enter(on_the_screen),
             drawing,
@@ -199,8 +226,12 @@ impl ScreenEffects {
         }
     }
 
+    pub fn show_with_profile(&mut self, index: usize) {
+        self.shown_profile = index;
+    }
+
     pub fn enable_antialiasing(&mut self, is_enabled: bool) {
-        self.profile.antialiasing.enabled = is_enabled;
+        self.profiles.iter_mut().for_each(|profile| profile.antialiasing.enabled = is_enabled);
     }
 
     pub fn start_noise_again(&mut self) {
@@ -226,7 +257,8 @@ impl ScreenEffects {
         offset_of_the_noise: [f32; 2],
     ) {
         self.look_at(source, destination);
-        let Self { behaviour, profile, drawing, utils, .. } = self;
+        let Self { behaviour, profiles, drawing, utils, .. } = self;
+        let profile = &mut profiles[self.shown_profile];
         let time = Time::default();
         behaviour.on_pre_cull(drawing, Some(profile), time);
         behaviour.on_pre_render(drawing, Some(profile), utils, time);
@@ -347,6 +379,7 @@ impl ScreenEffects {
         let is_last = to == self.destination;
         match (material, main) {
             (super::bloom_component::SHADER, Some(main)) => self.bloom(gpu, recording, &main, &target, pass),
+            (super::depth_of_field_component::SHADER, main) => self.blur(gpu, recording, main.as_ref(), &target, pass),
             (super::color_grading_component::SHADER, _) => self.generate_the_lut(gpu, recording, &target),
             (super::fxaa_component::SHADER, Some(main)) => self.antialias(gpu, recording, &main, &target),
             (UBER_SHADER, Some(main)) => {
@@ -370,6 +403,30 @@ impl ScreenEffects {
         let pass = [self.passes.prefilter, self.passes.downsample, self.passes.downsample, self.passes.upsample]
             [pass as usize];
         self.shaders.blit(gpu, recording, pass, &settings, &[main, &base], to);
+    }
+
+    fn blur(&mut self, gpu: &Gpu, recording: &mut Recording, main: Option<&Target>, to: &wgpu::TextureView, pass: i32) {
+        const SHADER: &str = super::depth_of_field_component::SHADER;
+        let [circle_of_confusion, prefilter, bokeh, tent] = self.passes.depth_of_field;
+        let settings = DepthOfFieldSettings {
+            main_texel: main.map_or([0.0; 2], texel_of),
+            distance: self.number(SHADER, "_Distance"),
+            lens: self.number(SHADER, "_LensCoeff"),
+            largest_circle: self.number(SHADER, "_MaxCoC"),
+            circles: self.number(SHADER, "_RcpMaxCoC"),
+            squeezed: self.number(SHADER, "_RcpAspect"),
+            padding: 0,
+        };
+        let circles = self.picture(SHADER, "_CoCTex").cloned();
+        let textures: Vec<&Target> = main.into_iter().chain(&circles).collect();
+        let (pass, textures) = match pass {
+            0 => (circle_of_confusion, &[][..]),
+            2 => (prefilter, &textures[..]),
+            6 => (bokeh, &textures[..]),
+            7 => (tent, &textures[..]),
+            _ => unreachable!("no profile of the game blurs with pass {pass}"),
+        };
+        self.shaders.blit(gpu, recording, pass, &settings, textures, to);
     }
 
     fn generate_the_lut(&mut self, gpu: &Gpu, recording: &mut Recording, to: &wgpu::TextureView) {
@@ -426,6 +483,7 @@ impl ScreenEffects {
         let (Some(glow), Some(lut)) = (picture("_BloomTex"), picture("_LogLut")) else { return };
         let has_fringes = self.has(UBER_SHADER, "CHROMATIC_ABERRATION");
         let has_vignette = self.has(UBER_SHADER, "VIGNETTE_CLASSIC");
+        let is_blurred = self.has(UBER_SHADER, "DEPTH_OF_FIELD");
         let spectrum = picture("_ChromaticAberration_Spectrum").filter(|_| has_fringes);
         let dithering = self.dithering_of(UBER_SHADER);
         let [across, up, last_row, _] = vector("_LogLut_Params");
@@ -443,13 +501,19 @@ impl ScreenEffects {
             } else {
                 0.0
             },
+            largest_circle: if is_blurred { vector("_DepthOfFieldParams")[2] } else { 0.0 },
+            edge_of_a_circle: texel_of(main)[1] * 2.0,
             has_vignette: u32::from(has_vignette),
             has_dithering: u32::from(dithering.is_some()),
-            padding: 0,
+            padding: [0; 3],
         };
         let noise = dithering.as_ref().map_or(main, |(_, noise)| noise);
         let spectrum = spectrum.as_ref().unwrap_or(main);
-        self.shaders.blit(gpu, recording, pass, &settings, &[main, &glow, &lut, noise, spectrum], to);
+        let [blurred, circles] =
+            ["_DepthOfFieldTex", "_DepthOfFieldCoCTex"].map(|name| picture(name).filter(|_| is_blurred));
+        let blurs = [blurred.as_ref().unwrap_or(main), circles.as_ref().unwrap_or(main)];
+        let textures = [main, &glow, &lut, noise, spectrum, blurs[0], blurs[1]];
+        self.shaders.blit(gpu, recording, pass, &settings, &textures, to);
     }
 }
 

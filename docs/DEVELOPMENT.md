@@ -109,7 +109,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   ready decides in which order a cast meets shapes. `mouse over` and `mouse away` say whether the mouse is over the
   window, because Unity then casts a ray of its own before every `Update`, which has a say in that order too. `random` is
   the state of `UnityEngine.Random` at the end of a frame: the next frame starts from it, and the comparison counts the
-  frames that end with the same state here. The matches are in `tools/character-recorder/matches`.
+  frames that end with the same state here. `menu FRAME Escape` presses that key, and `menu FRAME METHOD` calls a method
+  of the game's `PauseManager`, such as `Options` or `BackToPause`: the clock of a match stands still until the menu is
+  closed again. The matches are in `tools/character-recorder/matches`.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
   and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, what shots

@@ -81,6 +81,15 @@ pub struct Vignette {
     pub is_round: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DepthOfField {
+    pub focus_distance: f32,
+    pub aperture: f32,
+    pub focal_length: f32,
+    pub uses_camera_fov: bool,
+    pub kernel_size: usize,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct PostProcessingProfile {
     pub antialiasing: Option<usize>,
@@ -89,6 +98,7 @@ pub struct PostProcessingProfile {
     pub color_grading: ColorGrading,
     pub chromatic_aberration: Option<ChromaticAberration>,
     pub vignette: Option<Vignette>,
+    pub depth_of_field: Option<DepthOfField>,
 }
 
 fn inside<'a>(record: &'a Record, path: &[&str]) -> Result<&'a Record> {
@@ -196,6 +206,16 @@ fn vignette(settings: &Record) -> Result<Vignette> {
     })
 }
 
+fn depth_of_field(settings: &Record) -> Result<DepthOfField> {
+    Ok(DepthOfField {
+        focus_distance: settings.number("focusDistance")?,
+        aperture: settings.number("aperture")?,
+        focal_length: settings.number("focalLength")?,
+        uses_camera_fov: settings.flag("useCameraFov")?,
+        kernel_size: settings.integer("kernelSize")? as usize,
+    })
+}
+
 impl Art {
     pub fn main_camera_profile(&mut self) -> Result<PostProcessingProfile> {
         self.effects_of(MAIN_CAMERA)
@@ -234,6 +254,7 @@ impl Art {
             color_grading: grading(colors)?,
             chromatic_aberration,
             vignette: enabled(&profile, "vignette")?.map(vignette).transpose()?,
+            depth_of_field: enabled(&profile, "depthOfField")?.map(depth_of_field).transpose()?,
         })
     }
 }
