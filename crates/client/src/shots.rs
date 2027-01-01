@@ -250,7 +250,8 @@ impl Kind {
             if let Some(index) = self.bursts.iter().position(|burst| *burst == Some(node)) {
                 let (scale, turn, _) = placed.to_scale_rotation_translation();
                 let turn = bullets[index].burst_toward.map_or(turn, |toward| facing(flat(toward)));
-                let scale = bullets[index].collision.scale_of_its_look().map_or(scale, Vec3::splat);
+                let (own_scale, ..) = locals[node].to_scale_rotation_translation();
+                let scale = bullets[index].collision.scale_of_its_look().map_or(scale, |look| scale / own_scale * look);
                 placed.matrix3 = Mat3A::from_quat(turn) * Mat3A::from_diagonal(scale);
             }
             placed
@@ -678,9 +679,21 @@ mod tests {
         ShotAnimation { own, on_end, random_value: None, enabled: true }
     }
 
+    fn shot_of_the_gun() -> sf_characters::Shot {
+        puppet().armory[GUN].shot.clone().expect("the gun shoots")
+    }
+
     fn in_flight(scene: Scene, animations: Vec<Option<ShotAnimation>>, on_hit: ShotEvent) -> (Shots, Brawl, Burst) {
+        in_flight_as(shot_of_the_gun(), scene, animations, on_hit)
+    }
+
+    fn in_flight_as(
+        simulated: sf_characters::Shot,
+        scene: Scene,
+        animations: Vec<Option<ShotAnimation>>,
+        on_hit: ShotEvent,
+    ) -> (Shots, Brawl, Burst) {
         let mut anatomy = puppet();
-        let simulated = anatomy.armory[GUN].shot.clone().expect("the gun shoots");
         let shot = Shot {
             scene,
             flights: vec![simulated.flights[0].settings],
@@ -733,6 +746,21 @@ mod tests {
         }
         shots.follow(&brawl.volleys, &[Burst { kind: BurstKind::Neither, ..hit }], 0.0);
         assert_eq!(heights(&shots).len(), 2);
+    }
+
+    #[test]
+    fn what_bursts_from_a_bullet_that_grows_is_as_large_as_the_bullet_makes_it() {
+        let nodes = vec![node(None, [0.0; 3], 1.0), node(Some(0), [0.0; 3], 2.0), node(Some(1), [0.0; 3], 0.5)];
+        let scene = Scene { nodes, drawables: vec![drawable(2)], ..Scene::default() };
+        let hides = ShotEvent { node: 2, component: ShotComponent::Other, action: ShotEventAction::SetActive(false) };
+        let mut grows = shot_of_the_gun();
+        let flight = &mut grows.flights[0].settings;
+        flight.node = 1;
+        (flight.collision.seconds_to_reach_full_damage, flight.collision.hard_damage_scale) = (0.5, true);
+        let (mut shots, brawl, _) = in_flight_as(grows, scene, vec![], hides);
+        shots.follow(&brawl.volleys, &[], 0.0);
+        let sizes: Vec<f32> = shots.models().map(|(_, at)| at.matrix3.x_axis.length()).collect();
+        assert!(is_near(&sizes, &[2.0]), "{sizes:?}");
     }
 
     #[test]

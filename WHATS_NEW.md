@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: sparks that were missing
+
+- In the client without Unity the streaks that fly from a hit are seen for every weapon. They were missing for the lasers, the
+  lava guns, the spikes, the two strongest pistols and nearly all Halloween weapons.
+- The flash and the sparks of the Halloween weapons are as large and fly as far as in the game. They had half the size.
+
 ## 2027-01-01: the fan blows
 
 - In the client without Unity the wind of the fan is seen: white streaks, as in the game.

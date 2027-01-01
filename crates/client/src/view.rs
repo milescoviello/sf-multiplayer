@@ -29,6 +29,11 @@ impl View {
         self.center + self.shaken_by - Vec2::X * self.slid
     }
 
+    pub fn eye(&self) -> Vec3 {
+        let center = self.looks_at();
+        Vec3::new(CAMERA_AT, center.y, -center.x)
+    }
+
     pub fn clip_from_world(&self, aspect: f32) -> Mat4 {
         clip_from_world(self.looks_at(), self.half_height(aspect), aspect)
     }
