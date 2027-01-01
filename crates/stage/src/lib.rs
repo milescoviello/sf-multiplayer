@@ -9,6 +9,7 @@ mod awake_draws;
 #[path = "../../game/tests/scripts/dice.rs"]
 mod dice;
 mod guest;
+mod hierarchy;
 mod level;
 mod moment;
 mod people;
@@ -29,6 +30,7 @@ pub use scripts::{
     torque_into_the_velocity,
 };
 
+use hierarchy::{from_the_leaves, is_active, is_under, leaves_first};
 use sf_maps::{
     Collider, Combine, ConstantForce, Joint, Motion, Node, NodeId, Part, PhysicsSettings, Shape, Tree, UnityRandom,
 };
@@ -69,11 +71,12 @@ impl Making {
         self,
         nodes: &'a [Node],
         ranks: &[usize],
+        is_here: impl Fn(usize) -> bool,
         wanted: impl Fn(&'a Part) -> Option<(i64, &'a T)>,
     ) -> Vec<(usize, &'a T)> {
         let parts = nodes.iter().enumerate().flat_map(|(node, own)| own.parts.iter().map(move |part| (node, part)));
-        let mut found: Vec<(i64, usize, &T)> =
-            parts.filter_map(|(node, part)| wanted(part).map(|(order, part)| (order, node, part))).collect();
+        let found = parts.filter_map(|(node, part)| wanted(part).map(|(order, part)| (order, node, part)));
+        let mut found: Vec<(i64, usize, &T)> = found.filter(|(_, node, _)| is_here(*node)).collect();
         if self == Self::Loaded {
             found.sort_by_key(|(order, node, _)| (*order, *node));
         } else {
@@ -81,20 +84,6 @@ impl Making {
         }
         found.into_iter().map(|(_, node, part)| (node, part)).collect()
     }
-}
-
-fn leaves_first(nodes: &[Node], ranks: &[usize], node: usize) -> Vec<usize> {
-    let above = |node: &usize| nodes[*node].parent.map(|parent| parent as usize);
-    let mut path: Vec<usize> = std::iter::successors(Some(node), above).map(|node| ranks[node]).collect();
-    path.reverse();
-    path.push(usize::MAX);
-    path
-}
-
-fn from_the_leaves(nodes: &[Node], ranks: &[usize], top: usize) -> Vec<usize> {
-    let mut found: Vec<usize> = (top..nodes.len()).filter(|node| is_under(nodes, *node, top)).collect();
-    found.sort_by_cached_key(|node| leaves_first(nodes, ranks, *node));
-    found
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -340,6 +329,9 @@ impl Stage {
     }
 
     fn remove_colliders_without_a_body(&mut self, tree: &Tree, added: &mut Added, node: usize) {
+        if !added.colliders.iter().any(|collider| collider.node == node) {
+            return;
+        }
         let mut builder = Builder::of(self, tree, None, Making::SwitchedOn, std::mem::take(added));
         if builder.holder(node).is_none() {
             builder.remove_colliders(node);
@@ -635,13 +627,11 @@ impl<'a> Builder<'a> {
 
     fn raise(&mut self, is_here: impl Fn(usize) -> bool) {
         let nodes = self.nodes;
-        for (node, body) in self.making.in_order(nodes, &self.added.ranks, |part| match part {
+        for (node, body) in self.making.in_order(nodes, &self.added.ranks, &is_here, |part| match part {
             Part::Body(body) => Some((body.file_order, body)),
             _ => None,
         }) {
-            if is_here(node) {
-                self.add_body(node, body);
-            }
+            self.add_body(node, body);
         }
         for (node, own) in nodes.iter().enumerate() {
             let above = own.parent.and_then(|parent| self.added.bodies[parent as usize]);
@@ -649,7 +639,7 @@ impl<'a> Builder<'a> {
                 self.stage.scene.hangs_from.insert(body, above);
             }
         }
-        let mut colliders = self.making.in_order(nodes, &self.added.ranks, |part| match part {
+        let mut colliders = self.making.in_order(nodes, &self.added.ranks, &is_here, |part| match part {
             Part::Collider(collider) => Some((collider.file_order, collider)),
             _ => None,
         });
@@ -660,9 +650,7 @@ impl<'a> Builder<'a> {
             });
         }
         for (node, collider) in colliders {
-            if is_here(node) {
-                self.add_collider(node, collider);
-            }
+            self.add_collider(node, collider);
         }
         for _ in 0..self.making.rounds_of_weighing_at_the_end() {
             for Attached { node, .. } in self.added.colliders.clone() {
@@ -671,13 +659,11 @@ impl<'a> Builder<'a> {
                 }
             }
         }
-        for (node, joint) in self.making.in_order(nodes, &self.added.ranks, |part| match part {
+        for (node, joint) in self.making.in_order(nodes, &self.added.ranks, &is_here, |part| match part {
             Part::Joint(joint) => Some((joint.file_order, joint)),
             _ => None,
         }) {
-            if is_here(node) {
-                self.add_joint(node, joint);
-            }
+            self.add_joint(node, joint);
         }
         self.add_constant_forces(is_here);
     }
@@ -804,6 +790,9 @@ impl<'a> Builder<'a> {
     }
 
     fn remove_colliders(&mut self, node: usize) {
+        if !self.added.colliders.iter().any(|collider| collider.node == node) {
+            return;
+        }
         let (gone, left): (Vec<_>, Vec<_>) =
             std::mem::take(&mut self.added.colliders).into_iter().partition(|collider| collider.node == node);
         self.added.colliders = left;
@@ -899,10 +888,6 @@ fn hears_lasting_touches(part: &Part) -> bool {
     matches!(part, Part::Flesh { .. } | Part::Treadmill | Part::Pillar { .. })
 }
 
-fn is_active(nodes: &[Node], node: usize) -> bool {
-    nodes[node].active && nodes[node].parent.is_none_or(|parent| is_active(nodes, parent as usize))
-}
-
 /// Unity tells the parts of an object of a change in their order. Where a collider stands before the body, the body is
 /// weighed first and only then placed, which takes the rounding of the weighing away again.
 fn is_weighed_before_it_is_placed(node: &Node) -> bool {
@@ -910,11 +895,6 @@ fn is_weighed_before_it_is_placed(node: &Node) -> bool {
     let [collider, body] =
         [first(|part| matches!(part, Part::Collider(_))), first(|part| matches!(part, Part::Body(_)))];
     collider.zip(body).is_some_and(|(collider, body)| collider < body)
-}
-
-fn is_under(nodes: &[Node], node: usize, top: usize) -> bool {
-    let parent = |node: &usize| nodes[*node].parent.map(|parent| parent as usize);
-    std::iter::successors(Some(node), parent).any(|node| node == top)
 }
 
 fn local(own: &Node) -> Local {
