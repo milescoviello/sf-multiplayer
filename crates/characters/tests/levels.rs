@@ -1,7 +1,8 @@
 use sf_characters::puppet::puppet;
-use sf_characters::{Brawl, MAP, Moment};
-use sf_maps::{Body, Collider, Destructible, Explosion, Node, Part, PhysicsSettings, Shape, Surface, Tree};
-use sf_physics::math::vec3;
+use sf_characters::{Brawl, MAP, Moment, Thing};
+use sf_maps::{Body, Collider, Destructible, Explosion, Makes, Node, Part, PhysicsSettings, Shape, Surface, Tree};
+use sf_physics::Touched;
+use sf_physics::math::{Quat, Transform, vec3};
 use sf_stage::Stage;
 
 const MOMENT: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
@@ -96,4 +97,28 @@ fn an_explosion_breaks_the_ice_and_moves_it() {
     sf_characters::Explosion::new(&explosion, None).explode(&mut brawl, &mut stage, vec3(0.0, 6.0, -7.0));
     pass(&mut stage, &mut brawl, 60);
     assert!(ice(&brawl).y < 2.0, "{:?}", ice(&brawl));
+}
+
+#[test]
+fn what_goes_with_the_map_wakes_and_shrinks_from_the_newest_on() {
+    let (mut stage, mut brawl) = field();
+    let parts = vec![solid(), body(false), Part::RemovedOnLevelChange];
+    let own = Tree { name: "Crate".into(), nodes: vec![node(None, [0.0; 2], [1.0; 3], parts)] };
+    brawl.anatomy = brawl.anatomy.clone().with_makes(Makes { spawnables: vec![own], ..Makes::default() });
+    let [older, newer] = [10.0, 14.0].map(|z| {
+        let place = Transform { position: vec3(0.0, 1.0, z), rotation: Quat::IDENTITY };
+        let Some(Thing::Level(level)) = brawl.spawn(&mut stage, 0, place) else { panic!("a crate") };
+        brawl.levels[&level].bodies().next().expect("a body")
+    });
+    while [older, newer].iter().any(|body| !stage.scene.bodies[*body].sleep.asleep) {
+        pass(&mut stage, &mut brawl, 1);
+    }
+    stage.scene.shapes.iter_mut().for_each(|shape| shape.hears_lasting_touches = true);
+    brawl.shrink_what_goes_with_the_level();
+    brawl.every_frame(&mut stage, Moment { seconds: 1e-4, real_seconds: 1e-4 });
+    brawl.step(&mut stage);
+    let touch = |touch: &Touched| [touch.shapes.0, touch.shapes.1].map(|shape| stage.scene.shapes[shape].body);
+    let told = stage.scene.touches().iter().flat_map(touch).flatten();
+    let told: Vec<_> = told.filter(|body| [older, newer].contains(body)).collect();
+    assert_eq!(told, [older, newer], "who wakes first takes the number that was given back last");
 }

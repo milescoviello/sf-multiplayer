@@ -182,6 +182,11 @@ impl Scene {
         }
     }
 
+    pub fn wake_with_its_object(&mut self, body: BodyId) {
+        self.wake_the_held(body);
+        self.led_by_their_objects.insert(body);
+    }
+
     fn filtered_anew(&mut self, body: BodyId, key: Key, pair: &Pair) -> Early {
         let moves = |shape: usize| self.movable(shape).is_some_and(|other| other != body);
         let has_met_before = !pair.contacts.is_empty() && (moves(key.0) || moves(key.1));

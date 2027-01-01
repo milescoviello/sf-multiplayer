@@ -4,7 +4,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::pose_rotation;
 use sf_physics::{
     Balance, Body, BodyId, Cast, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape,
-    Shown, Sleep, Surface, Zone,
+    ShapeId, Shown, Sleep, Surface, Zone,
 };
 
 const SURFACE: Surface = Surface {
@@ -46,30 +46,25 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
     };
     body.set_balance(&Balance::of(20.0, [(&form, Transform::IDENTITY)]));
     let body = scene.add(body);
+    box_of(scene, Some(body), Transform::IDENTITY, HALF);
+    body
+}
+
+fn box_of(scene: &mut Scene, body: Option<BodyId>, place: Transform, half: Vec3) -> ShapeId {
     scene.add_shape(Shape {
-        body: Some(body),
+        body,
         layer: 0,
-        place: Transform::IDENTITY,
-        form,
+        place,
+        form: Form::Box { half },
         surface: SURFACE,
         is_trigger: false,
         hears_lasting_touches: true,
-    });
-    body
+    })
 }
 
 fn floor() -> Scene {
     let mut scene = Scene::new(Settings::default());
-    let form = Form::Box { half: vec3(20.0, 0.5, 20.0) };
-    scene.add_shape(Shape {
-        body: None,
-        layer: 0,
-        place: at(0.0, -0.5),
-        form,
-        surface: SURFACE,
-        is_trigger: false,
-        hears_lasting_touches: true,
-    });
+    box_of(&mut scene, None, at(0.0, -0.5), vec3(20.0, 0.5, 20.0));
     scene
 }
 
@@ -435,7 +430,7 @@ fn what_falls_asleep_gives_its_numbers_to_what_wakes_in_the_same_step() {
         let upper = scene.touches().iter().map(|touch| touch.shapes.0.max(touch.shapes.1));
         upper.filter(|shape| [2, 3].contains(shape)).collect::<Vec<_>>()
     };
-    assert_eq!([order_after(before), order_after(scene)], [[2, 3], [2, 3]]);
+    assert_eq!([order_after(before), order_after(scene)], [[3, 2], [3, 2]]);
 }
 
 #[test]
@@ -831,4 +826,76 @@ fn a_hit_on_a_part_of_a_body_tells_the_layer_of_the_body() {
     let ground = scene.shapes.iter().position(|shape| shape.body.is_none()).expect("the ground");
     scene.shapes[ground].layer = HOLLOW;
     assert_eq!(scene.layer_of_the_object_hit(ground), HOLLOW);
+}
+
+fn who_touches(scene: &Scene) -> Vec<usize> {
+    scene.touches().iter().map(|touch| touch.shapes.0.min(touch.shapes.1)).collect()
+}
+
+#[test]
+fn who_is_woken_first_gets_the_first_numbers() {
+    let touched_after = |turns: [usize; 2]| {
+        let mut scene = Scene::new(Settings::default());
+        let crates = [0.0, 5.0].map(|x| {
+            box_of(&mut scene, None, at(x, -0.5), HALF);
+            crate_at(&mut scene, x, 0.5)
+        });
+        while !crates.iter().all(|body| scene.bodies[*body].sleep.asleep) {
+            scene.step();
+        }
+        scene.step();
+        for turn in turns {
+            scene.bodies[crates[turn]].sleep.disturb();
+        }
+        scene.step();
+        who_touches(&scene)
+    };
+    assert_eq!([touched_after([0, 1]), touched_after([1, 0])], [[0, 2], [2, 0]]);
+}
+
+#[test]
+fn what_is_filtered_last_takes_the_turn_of_what_ends_before() {
+    let mut scene = Scene::new(Settings::default());
+    let blocks = [0.0, 2.0, 4.0, 6.0].map(|x| box_of(&mut scene, None, at(x, -0.5), HALF));
+    let long = crate_at(&mut scene, 3.0, 0.5);
+    let middle = scene.shapes_of(long)[0];
+    scene.remove_shape(middle);
+    box_of(&mut scene, Some(long), Transform::IDENTITY, vec3(4.0, 0.5, 0.5));
+    scene.set_kinematic(long, true);
+    run(&mut scene, 2);
+    let order_without = |gone: Option<usize>| {
+        let mut scene = scene.clone();
+        scene.set_kinematic(long, false);
+        if let Some(gone) = gone {
+            scene.remove_shape(blocks[gone]);
+        }
+        scene.step();
+        who_touches(&scene)
+    };
+    let all = order_without(None);
+    let gone = blocks.iter().position(|block| *block == all[0]);
+    assert_eq!(order_without(gone), [all[3], all[1], all[2]]);
+}
+
+#[test]
+fn a_held_body_pushes_with_its_own_speed() {
+    let mut scene = Scene::new(Settings::default());
+    let [low, high] = [0.5, 1.5].map(|y| crate_at(&mut scene, 0.0, y));
+    scene.set_kinematic(low, true);
+    run(&mut scene, 10);
+    scene.lead_to(low, &at(0.0, 0.51));
+    scene.step();
+    let (speed, wanted) = (scene.bodies[high].velocity.y, 0.01 / scene.settings.step_seconds);
+    assert!((speed - wanted).abs() < 0.05, "{speed} for {wanted}");
+}
+
+#[test]
+fn a_held_body_stays_on_its_locked_axes_when_it_is_led() {
+    let mut scene = Scene::new(Settings::default());
+    let own = crate_at(&mut scene, 0.0, 0.5);
+    scene.bodies[own].locks.movement = [true, false, false];
+    scene.set_kinematic(own, true);
+    scene.lead_to(own, &at(0.25, 0.75));
+    scene.step();
+    assert_eq!(scene.bodies[own].pose().position, vec3(0.0, 0.75, 0.0));
 }

@@ -339,17 +339,13 @@ impl Brawl {
         }
     }
 
-    fn shrink_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
-        let mut gone = Vec::new();
-        let loose = self.loose.iter_mut().map(|(body, own)| (*body, &mut own.shrinks, &mut own.tree, &own.added));
-        let empties = self.empties.iter_mut().map(|(body, own)| (*body, &mut own.shrinks, &mut own.tree, &own.added));
-        for (body, shrinks, tree, added) in loose.chain(empties) {
-            let Some(shrinks) = shrinks else { continue };
-            let scale = shrinks.shrink(Vec3::from_array(tree.nodes[0].scale), seconds);
-            stage.stretch(tree, Some(stage.scene.place_of_the_object(body)), added, (0, scale));
-            gone.extend(shrinks.is_gone().then_some(body));
-        }
-        for body in gone {
+    pub(crate) fn shrink_the_loose(&mut self, stage: &mut Stage, body: BodyId, seconds: f32) {
+        let loose = self.loose.get_mut(&body).map(|own| (&mut own.shrinks, &mut own.tree, &own.added));
+        let empty = self.empties.get_mut(&body).map(|own| (&mut own.shrinks, &mut own.tree, &own.added));
+        let Some((Some(shrinks), tree, added)) = loose.or(empty) else { return };
+        let scale = shrinks.shrink(Vec3::from_array(tree.nodes[0].scale), seconds);
+        stage.stretch(tree, Some(stage.scene.place_of_the_object(body)), added, (0, scale));
+        if shrinks.is_gone() {
             self.take_away(stage, body);
         }
     }
@@ -359,7 +355,6 @@ impl Brawl {
             let Empty { tree, added, leftover, .. } = empty;
             Leftover::pass(leftover, tree, added, stage, seconds);
         }
-        self.shrink_the_loose(stage, seconds);
         let is_over = |loose: &&Loose| loose.removed_after.is_some_and(|left| left < 0.0);
         let gone: Vec<BodyId> = self.loose.values().filter(is_over).map(|loose| loose.body).collect();
         for body in gone {

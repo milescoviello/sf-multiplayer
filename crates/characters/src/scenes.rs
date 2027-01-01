@@ -1,9 +1,12 @@
 use sf_maps::{NodeId, StartScene};
+use sf_physics::BodyId;
 use sf_physics::math::Vec3;
 use sf_stage::{Level, ShrinkOverTime, Stage};
+use std::cmp::Reverse;
+use std::iter;
 
 use crate::fighter::Brawl;
-use crate::levels::{MAP, News};
+use crate::levels::{MAP, News, Thing};
 
 pub const START: u64 = u64::MAX;
 
@@ -62,6 +65,35 @@ impl Brawl {
             self.volleys.push(volley);
         }
         self.levels.values_mut().for_each(Level::shrink_what_goes_with_the_level);
+    }
+
+    /// The engine finds the newest objects first and those of a scene last, and lets them shrink in that order. What lies
+    /// still wakes as it shrinks, and the numbers of its contacts follow from who wakes first.
+    pub(crate) fn go_on_shrinking(&mut self, stage: &mut Stage, seconds: f32) {
+        let first_made = |bodies: &mut dyn Iterator<Item = BodyId>| bodies.map(|body| stage.scene.made_as(body)).min();
+        let of_a_level = |level: &Level| level.is_shrinking().then(|| first_made(&mut level.bodies()));
+        let loose = self.loose.values().filter_map(|own| own.shrinks.as_ref().map(|_| own.body));
+        let empties = self.empties.iter().filter_map(|(body, own)| own.shrinks.as_ref().map(|_| *body));
+        let loose = loose.chain(empties).map(|body| (first_made(&mut iter::once(body)), Thing::Loose(body)));
+        let devices = self.devices.iter().filter_map(|(id, own)| Some((of_a_level(&own.level)?, Thing::Device(*id))));
+        let levels = self.levels.iter().filter_map(|(id, own)| Some((of_a_level(own)?, Thing::Level(*id))));
+        let mut things: Vec<(Option<usize>, Thing)> = loose.chain(devices).chain(levels).collect();
+        things.sort_by_key(|(made_as, _)| Reverse(*made_as));
+        for (_, thing) in things {
+            match thing {
+                Thing::Loose(body) => self.shrink_the_loose(stage, body, seconds),
+                Thing::Device(id) => {
+                    if let Some(device) = self.devices.get_mut(&id) {
+                        device.level.go_on_shrinking(stage, seconds);
+                    }
+                }
+                Thing::Level(id) => {
+                    if let Some(level) = self.levels.get_mut(&id) {
+                        level.go_on_shrinking(stage, seconds);
+                    }
+                }
+            }
+        }
     }
 
     pub fn lets_them_act(&self) -> bool {

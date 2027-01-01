@@ -131,16 +131,9 @@ impl<'a> TreeReader<'a> {
                 None => self.linked_part(hierarchy, at, &mut data, script)?,
             },
         };
-        let Some(mut part) = part else { return Ok(vec![]) };
+        let Some(part) = part else { return Ok(vec![]) };
         data.finish()?;
-        if let Part::TimeEvent { enabled: runs, .. } = &mut part {
-            *runs = enabled;
-        } else if let Part::PlayRandomClip { enabled: runs, .. } = &mut part {
-            *runs = enabled;
-        } else if !enabled {
-            return Ok(vec![]);
-        }
-        Ok(vec![part])
+        Ok(what_works(part, enabled).into_iter().collect())
     }
 
     fn has_a_speaker(&self, hierarchy: &Hierarchy, at: &Pointer) -> Result<bool> {
@@ -720,6 +713,18 @@ fn explosion(data: &mut Reader) -> Result<Explosion> {
     })
 }
 
+/// Unity awakes a script that is switched off like any other and only never enables, starts or updates it.
+fn what_works(mut part: Part, enabled: bool) -> Option<Part> {
+    match &mut part {
+        Part::TimeEvent { enabled: runs, .. } | Part::PlayRandomClip { enabled: runs, .. } => *runs = enabled,
+        Part::CodeAnimation(animation) => animation.play_on_awake &= enabled,
+        Part::RandomValue { .. } | Part::RandomPitch { .. } | Part::RandomSize { .. } => {}
+        _ if !enabled => return None,
+        _ => {}
+    }
+    Some(part)
+}
+
 fn synced(data: &mut Reader) -> Result<Synced> {
     let stops_when_kinematic = data.script_bool()?;
     data.pointer()?;
@@ -892,6 +897,7 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Curve;
 
     fn node(parent: Option<NodeId>, parts: Vec<Part>) -> Node {
         let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
@@ -906,6 +912,30 @@ mod tests {
             parts,
             file_orders: vec![],
         }
+    }
+
+    #[test]
+    fn a_script_that_is_switched_off_still_awakes() {
+        let animation = CodeAnimation {
+            animates: AnimationType::Scale,
+            looping: true,
+            play_on_awake: true,
+            disables_object: false,
+            in_real_time: false,
+            axes: [true; 3],
+            curve: Curve { keys: vec![] },
+            duration: 1.0,
+            random_duration: 0.5,
+            multiplier: 1.0,
+            first_delay: 0.0,
+            loops: 0,
+            on_end: vec![],
+            synced: false,
+        };
+        let kept = what_works(Part::CodeAnimation(animation), false);
+        assert!(matches!(kept, Some(Part::CodeAnimation(CodeAnimation { play_on_awake: false, .. }))));
+        assert!(what_works(Part::RandomPitch { min: 0.9, max: 1.1 }, false).is_some());
+        assert!(what_works(Part::FallingRock, false).is_none());
     }
 
     #[test]

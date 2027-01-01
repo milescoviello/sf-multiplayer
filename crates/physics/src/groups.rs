@@ -155,7 +155,7 @@ pub struct Groups {
     passing_nodes: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
     resting_joints: Vec<Link>,
-    woken_last: BTreeSet<usize>,
+    listed_last: BTreeSet<usize>,
     taken: usize,
     places: usize,
     ids_until: usize,
@@ -180,7 +180,7 @@ impl Default for Groups {
             passing_nodes: vec![],
             by_id: BTreeMap::new(),
             resting_joints: vec![],
-            woken_last: BTreeSet::new(),
+            listed_last: BTreeSet::new(),
             taken: 0,
             places: PLACES_AT_FIRST,
             ids_until: PLACES_AT_FIRST,
@@ -377,14 +377,20 @@ impl Groups {
         })
     }
 
-    /// The engine finds who touches a sleeping body only after it has listed the groups that are awake. A group that such
-    /// a touch wakes or lets grow is listed behind all others in that step.
-    pub fn note_who_woke(&mut self, bodies: impl IntoIterator<Item = usize>) {
-        self.woken_last = bodies.into_iter().filter_map(|body| self.of(body)).collect();
+    /// The engine lists the groups that are awake before it looks at the touches that wake with them. A group with such a
+    /// touch, and one that another wakes only then, is listed behind all others in that step.
+    pub fn note_who_is_listed_last(&mut self, bodies: impl IntoIterator<Item = usize>) {
+        self.listed_last = bodies.into_iter().filter_map(|body| self.of(body)).collect();
+    }
+
+    pub fn members_of_groups_with(&self, is_wanted: impl Fn(&(usize, usize)) -> bool) -> Vec<usize> {
+        let has_it =
+            |group: &&Group| group.links.iter().any(|link| matches!(&link.hold, Hold::Touch(key) if is_wanted(key)));
+        self.by_id.values().filter(has_it).flat_map(|group| &group.members).copied().collect()
     }
 
     fn rank(&self, id: usize) -> (bool, usize) {
-        (self.woken_last.contains(&id), id)
+        (self.listed_last.contains(&id), id)
     }
 
     /// The engine hands groups to its threads in packs, and four constraints solved at once always share a pack.
@@ -603,9 +609,9 @@ mod tests {
         let [woken, chained, alone] = [0, 2, FILL_A_PACK + 3].map(|body| groups.of(body).expect("a group"));
         let packed = |groups: &Groups| groups.packed(&mut vec![woken, chained, alone], &mut [woken, chained]);
         assert_eq!(packed(&groups), [vec![woken, chained], vec![alone]]);
-        groups.note_who_woke([1]);
+        groups.note_who_is_listed_last([1]);
         assert_eq!(packed(&groups), [vec![chained], vec![alone, woken]]);
-        groups.note_who_woke([]);
+        groups.note_who_is_listed_last([]);
         assert_eq!(packed(&groups), [vec![woken, chained], vec![alone]]);
     }
 

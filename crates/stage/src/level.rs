@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use sf_maps::{Call, CallAction, EffectId, Hazard, Node, Part, Tree, UnityRandom};
@@ -158,6 +158,7 @@ pub struct Level {
     scripts_at: Vec<Vec<usize>>,
     orders: Vec<(i32, i64)>,
     turns: BTreeMap<Turn, usize>,
+    shrinking: BTreeSet<usize>,
     wait_for_the_end_of_the_frame: Vec<usize>,
     pub(crate) is_loading_a_scene: bool,
     joined: usize,
@@ -259,6 +260,7 @@ impl Level {
             scripts_at: vec![vec![]; nodes],
             orders: vec![],
             turns: BTreeMap::new(),
+            shrinking: BTreeSet::new(),
             wait_for_the_end_of_the_frame: vec![],
             is_loading_a_scene: false,
             joined: 0,
@@ -409,13 +411,22 @@ impl Level {
     }
 
     pub fn shrink(&mut self) {
-        self.add_script(0, Box::new(ShrinkOverTime::default()));
+        self.shrink_from(0);
+    }
+
+    fn shrink_from(&mut self, node: usize) {
+        self.shrinking.insert(self.scripts.len());
+        self.add_script(node, Box::new(ShrinkOverTime::default()));
+    }
+
+    pub fn is_shrinking(&self) -> bool {
+        !self.shrinking.is_empty()
     }
 
     pub fn shrink_what_goes_with_the_level(&mut self) {
         let goes = self.in_the_order_of_the_file(|part| matches!(part, Part::RemovedOnLevelChange));
         for node in goes.into_iter().filter(|node| self.is_active(*node)).collect::<Vec<_>>() {
-            self.add_script(node, Box::new(ShrinkOverTime::default()));
+            self.shrink_from(node);
         }
     }
 
@@ -539,6 +550,7 @@ impl Level {
 
     pub fn update(&mut self, stage: &mut Stage, frame: Frame) {
         self.start_the_frame(stage, frame);
+        self.go_on_shrinking(stage, frame.seconds);
         self.go_on_after_the_updates(stage);
         self.end_the_frame(stage);
     }
@@ -559,7 +571,15 @@ impl Level {
         self.begin_a_frame(seconds);
         self.has_begun_the_frame = false;
         self.copies.values_mut().for_each(|copy| copy.start_the_frame(stage, frame));
-        self.run(stage, seconds, |script, moment| script.update(moment));
+        for index in self.in_turn(|script| !self.shrinking.contains(script)) {
+            self.run_one(stage, index, seconds, &|script, moment| script.update(moment));
+        }
+    }
+
+    pub fn go_on_shrinking(&mut self, stage: &mut Stage, seconds: f32) {
+        for index in self.in_turn(|script| self.shrinking.contains(script)) {
+            self.run_one(stage, index, seconds, &|script, moment| script.update(moment));
+        }
     }
 
     /// The engine first updates everyone, then goes on with the coroutines, moves what has clips and updates everyone late.
@@ -736,9 +756,13 @@ impl Level {
     }
 
     fn run(&mut self, stage: &mut Stage, seconds: f32, act: impl Fn(&mut dyn Script, &mut Moment)) {
-        for index in self.turns.values().copied().collect::<Vec<_>>() {
+        for index in self.in_turn(|_| true) {
             self.run_one(stage, index, seconds, &act);
         }
+    }
+
+    fn in_turn(&self, is_next: impl Fn(&usize) -> bool) -> Vec<usize> {
+        self.turns.values().copied().filter(is_next).collect()
     }
 
     /// The engine goes on with what waits for the end of a frame in the order in which it began to wait.

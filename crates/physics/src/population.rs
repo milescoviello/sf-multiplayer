@@ -308,19 +308,11 @@ impl Scene {
         if !std::mem::take(&mut self.are_shapes_here[shape]) {
             return;
         }
-        let is_its_own = |early: &mut Early| early.key.0 == shape || early.key.1 == shape;
-        for early in self.met_early.extract_if(.., is_its_own).collect::<Vec<_>>() {
-            if let Some(id) = early.id {
-                self.pair_ids.give_back(id);
-            }
-            if early.has_met_before {
-                self.lost.push(Hold::Touch(self.moving_first(early.key)));
-                self.disturb(early.key);
-            }
-        }
         for key in self.listed_with(shape).into_iter().rev() {
+            self.end_an_early_one(|early| [key, (key.1, key.0)].contains(&early.key));
             self.end_a_pair(self.moving_first(key));
         }
+        while self.end_an_early_one(|early| early.key.0 == shape || early.key.1 == shape) {}
         if let Some(place) = self.new_shapes.iter().position(|new| *new == shape) {
             self.new_shapes.remove(place);
             self.shape_ids.give_back(shape);
@@ -333,6 +325,20 @@ impl Scene {
             self.shapes_of_bodies[body].retain(|own| *own != shape);
         }
         self.leaving_numbers.extend(self.fixed_numbers.remove(&shape));
+    }
+
+    /// The engine keeps what it filters again in a set, and the last of it fills the gap of one that ends.
+    fn end_an_early_one(&mut self, is_it: impl Fn(&Early) -> bool) -> bool {
+        let Some(place) = self.met_early.iter().position(is_it) else { return false };
+        let early = self.met_early.swap_remove(place);
+        if let Some(id) = early.id {
+            self.pair_ids.give_back(id);
+        }
+        if early.has_met_before {
+            self.lost.push(Hold::Touch(self.moving_first(early.key)));
+            self.disturb(early.key);
+        }
+        true
     }
 
     fn end_a_pair(&mut self, key: (usize, usize)) {

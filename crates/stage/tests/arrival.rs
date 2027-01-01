@@ -199,3 +199,40 @@ fn a_copy_leaves_behind_the_fixed_colliders_of_its_map() {
     let [of_the_copy, of_the_ground] = [stage.scene.take_a_number(), stage.scene.take_a_number()];
     assert!(of_the_copy < of_the_ground, "{of_the_copy} {of_the_ground}");
 }
+
+#[test]
+fn a_copied_joint_takes_who_it_holds_to_where_its_object_is_shown() {
+    let tied = Part::Joint(Joint { connected: Some(1), ..rope() });
+    let hanging = body(false).into_iter().chain([tied]).collect();
+    let nodes = [
+        node("Map", None, [0.0; 3], vec![]),
+        node("Platform", Some(0), [0.0, 9.0, 0.0], body(false).into()),
+        node("Lamp", Some(0), [0.0, 5.0, 0.0], hanging),
+    ];
+    let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
+    let mut level = Level::new(&mut stage, &Tree { name: "Map".into(), nodes: nodes.into() }, Luck::default());
+    let platform = level.added.bodies[1].expect("a body");
+    level.hold_everything(&mut stage);
+    level.tree.nodes[1].position = [0.0, 9.25, 0.0];
+    follow(&mut stage, &mut level, Cue::SlideIn);
+    assert_eq!(stage.scene.bodies[platform].pose().position, vec3(0.0, 9.25, 0.0));
+}
+
+#[test]
+fn a_copy_of_what_hangs_from_something_switched_off_has_a_body_until_it_hangs_there_too() {
+    let next_number_when_off = |off: usize| {
+        let hanging = body(false).into_iter().chain([Part::Joint(rope())]).collect();
+        let mut nodes = vec![
+            node("Map", None, [0.0; 3], vec![]),
+            node("Chain", Some(0), [0.0; 3], vec![]),
+            node("Lamp", Some(1), [0.0, 5.0, 0.0], hanging),
+        ];
+        nodes[off].active = false;
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut level = Level::new(&mut stage, &Tree { name: "Map".into(), nodes }, Luck::default());
+        level.cues.push(Cue::SlideIn);
+        level.update(&mut stage, Frame::of(0.02));
+        stage.scene.take_a_number()
+    };
+    assert_eq!(next_number_when_off(1) + 1, next_number_when_off(2), "its number is free again");
+}

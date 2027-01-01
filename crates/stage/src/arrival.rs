@@ -66,8 +66,11 @@ impl Level {
                     self.put_copies_in_the_place_of_what_is_tied(stage, seconds);
                 }
                 Cue::LetGo => {
-                    self.put_what_is_tied_back(stage, seconds);
+                    for node in self.tied() {
+                        self.set_active(stage, node, true, seconds);
+                    }
                     self.let_go(stage);
+                    self.take_the_copies_away(stage);
                 }
             }
         }
@@ -131,23 +134,43 @@ impl Level {
     }
 
     /// While the map slides, the game puts a copy in the place of each tied object before it switches that off. A copy
-    /// loses its body at the end of the frame, and only then its colliders take the numbers of fixed ones.
+    /// loses its body at the end of the frame, and only then its colliders take the numbers of fixed ones. What hangs from
+    /// something that is off is copied too, and until its copy hangs there as well, it has no parent and is on.
     fn put_copies_in_the_place_of_what_is_tied(&mut self, stage: &mut Stage, seconds: f32) {
         let tied = self.tied();
         let copies: Vec<(usize, Tree)> = tied.into_iter().map(|node| (node, self.copy_of(node))).collect();
         let mut bodies = Vec::new();
         for (node, copy) in copies {
-            bodies.extend(self.added.bodies[node].map(|_| stage.scene.number_of_a_passing_body()));
+            let own = &self.tree.nodes[node];
+            if own.active && own.parts.iter().any(|part| matches!(part, Part::Body(_))) {
+                bodies.push(stage.scene.number_of_a_passing_body());
+            }
             let mut copy = Self::copied(stage, &copy, self.luck.clone());
             copy.distances_to_hit.clone_from(&self.distances_to_hit);
             stage.scene.put_the_numbers_off(copy.added.shapes());
             self.copies.insert(node, copy);
+            self.fetch_the_places_of_who_it_holds(stage, node);
             self.set_active(stage, node, false, seconds);
         }
         stage.scene.give_numbers_back(bodies);
         for copy in self.copies.values_mut() {
             stage.scene.number_the_fixed(copy.added.shapes());
             copy.late_update(stage, seconds);
+        }
+    }
+
+    /// The copy has the joints too until the end of the frame, and the engine takes both bodies of a new joint to where
+    /// their objects are. One that was held in slow motion stands where its object was shown.
+    fn fetch_the_places_of_who_it_holds(&self, stage: &mut Stage, tied: usize) {
+        let nodes = &self.tree.nodes;
+        let held = nodes[tied].parts.iter().filter_map(|part| match part {
+            Part::Joint(joint) => Some(joint.connected? as usize),
+            _ => None,
+        });
+        for node in held.filter(|node| self.is_active(*node) && !is_under(nodes, *node, tied)) {
+            if let Some(body) = self.added.bodies[node] {
+                stage.fetch_pose_from_transform(body, &self.object_of(node));
+            }
         }
     }
 
@@ -183,16 +206,9 @@ impl Level {
     }
 
     pub(crate) fn take_the_copies_away(&mut self, stage: &mut Stage) {
-        for copy in std::mem::take(&mut self.copies).into_values() {
+        for copy in std::mem::take(&mut self.copies).into_values().rev() {
             copy.leave(stage);
         }
-    }
-
-    fn put_what_is_tied_back(&mut self, stage: &mut Stage, seconds: f32) {
-        for node in self.tied() {
-            self.set_active(stage, node, true, seconds);
-        }
-        self.take_the_copies_away(stage);
     }
 
     fn let_go(&mut self, stage: &mut Stage) {

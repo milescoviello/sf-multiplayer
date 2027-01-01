@@ -455,6 +455,7 @@ impl Brawl {
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(stage, moment.seconds);
+        self.go_on_shrinking(stage, moment.seconds);
         self.pass_the_devices(stage, frame, made_before);
         self.pass_the_glue(stage);
         for (index, fired) in self.shots_just_fired() {

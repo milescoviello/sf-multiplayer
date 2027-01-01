@@ -1,6 +1,10 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::math::{Transform, Vec3};
 
 const FULL: f32 = 20.0 * 0.02;
+
+static WAKES: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Sleep {
@@ -8,6 +12,7 @@ pub struct Sleep {
     seconds_left: f32,
     moved: Vec3,
     turned: Vec3,
+    woken: Option<u64>,
 }
 
 pub struct Moving {
@@ -20,15 +25,24 @@ pub struct Moving {
 
 impl Default for Sleep {
     fn default() -> Self {
-        Self { asleep: false, seconds_left: FULL, moved: Vec3::ZERO, turned: Vec3::ZERO }
+        Self { asleep: false, seconds_left: FULL, moved: Vec3::ZERO, turned: Vec3::ZERO, woken: None }
     }
 }
 
 impl Sleep {
-    pub const RESTING: Self = Self { asleep: true, seconds_left: 0.0, moved: Vec3::ZERO, turned: Vec3::ZERO };
+    pub const RESTING: Self =
+        Self { asleep: true, seconds_left: 0.0, moved: Vec3::ZERO, turned: Vec3::ZERO, woken: None };
 
     pub fn disturb(&mut self) {
+        if self.asleep && self.woken.is_none() {
+            self.woken = Some(WAKES.fetch_add(1, Ordering::Relaxed));
+        }
         self.seconds_left = self.seconds_left.max(FULL);
+    }
+
+    /// The engine numbers the touches of a body when it wakes, so who was woken first counts until the next step.
+    pub(crate) fn woken_since_the_last_step(&mut self) -> Option<u64> {
+        self.woken.take()
     }
 
     pub fn is_due(&self) -> bool {

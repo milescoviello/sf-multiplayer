@@ -307,6 +307,7 @@ impl Scene {
         self.new_shapes.sort_unstable();
         let created = std::mem::take(&mut self.new_shapes);
         let early = std::mem::take(&mut self.met_early);
+        self.number_who_was_woken();
         self.find_pairs(&created, early);
         poses.extend_from_slice(self.reach.poses());
         for (shape, place) in misplaced {
@@ -316,9 +317,7 @@ impl Scene {
         let is_in_a_sleeping_group = |body: &usize| self.bodies[*body].sleep.asleep && rested[*body];
         sleepers.extend((0..self.bodies.len()).filter(is_in_a_sleeping_group));
         let idle = self.find_contacts(&poses);
-        self.give_back_ids_of_sleepers(&self.resting());
-        let resting = self.wake(idle, &poses);
-        self.groups.note_who_woke(sleepers.iter().copied().filter(|body| !resting[*body]));
+        let resting = self.wake_who_is_touched(idle, &poses, &sleepers);
         let Settings { gravity, step_seconds, .. } = self.settings;
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
@@ -375,9 +374,8 @@ impl Scene {
             self.bodies[body].velocity = self.bodies[body].locks.moving(velocity);
         }
         for (id, held) in held {
-            let body = &mut self.bodies[id];
-            if !body.sleep.asleep && !body.is_kinematic {
-                body.keep_locked(held);
+            if !self.sleeps(id) {
+                self.bodies[id].keep_locked(held);
                 self.body_was_placed(id);
             }
         }
@@ -398,6 +396,18 @@ impl Scene {
         constraints.motions = motions;
         self.workspace = Some(constraints);
         self.restore_step_work(StepWork { poses, sleepers, movers, neighbours });
+    }
+
+    fn wake_who_is_touched(&mut self, idle: Vec<Key>, poses: &[Transform], sleepers: &[BodyId]) -> Vec<bool> {
+        let resting_at_first = self.resting();
+        self.give_back_ids_of_sleepers(&resting_at_first);
+        let has_no_number = |key: &Key| self.pairs.get(key).is_some_and(|pair| pair.id.is_none());
+        let mut listed_last = self.groups.members_of_groups_with(has_no_number);
+        listed_last.retain(|body| !resting_at_first[*body]);
+        let resting = self.wake(idle, poses);
+        listed_last.extend(sleepers.iter().filter(|body| resting_at_first[**body] && !resting[**body]));
+        self.groups.note_who_is_listed_last(listed_last);
+        resting
     }
 
     fn project_joints(&mut self, frames_in_centers: &[[Transform; 2]]) {
@@ -686,6 +696,25 @@ impl Scene {
         }
     }
 
+    fn number_who_was_woken(&mut self) {
+        let bodies = self.bodies.iter_mut().enumerate();
+        let mut woken: Vec<(u64, BodyId)> =
+            bodies.filter_map(|(id, body)| Some((body.sleep.woken_since_the_last_step()?, id))).collect();
+        woken.sort_unstable();
+        self.number_what_is_shared_by(woken.into_iter().map(|(_, body)| body));
+    }
+
+    fn number_what_is_shared_by(&mut self, bodies: impl IntoIterator<Item = BodyId>) {
+        for body in bodies {
+            for key in self.lists.of(Owner::Body(body)) {
+                let key = self.moving_first(key);
+                if let Some(pair) = self.pairs.get_mut(&key).filter(|pair| pair.id.is_none()) {
+                    pair.id = Some(self.pair_ids.take());
+                }
+            }
+        }
+    }
+
     /// The engine switches a body off that falls asleep, and then goes through what the body shares with others.
     fn give_back_ids_of_sleepers(&mut self, resting: &[bool]) {
         let bodies = |key: &Key| [key.0, key.1].into_iter().filter_map(|shape| self.movable(shape));
@@ -740,6 +769,9 @@ impl Scene {
             if woken.is_empty() {
                 return resting;
             }
+            let mut who_wakes: Vec<BodyId> = self.groups.members_from_the_last().collect();
+            who_wakes.retain(|body| self.bodies[*body].sleep.asleep && !resting[*body]);
+            self.number_what_is_shared_by(who_wakes.into_iter().rev());
             self.touch(&woken, poses, false);
             idle = still;
         }

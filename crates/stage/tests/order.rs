@@ -190,13 +190,16 @@ fn goes_through_its_center_of_mass_twice(constraints: u8) {
     let through_the_center = |rotation: Quat| {
         let mut body = own;
         body.set_pose(&Transform { rotation, position: vec3(0.0, 0.0, 3.0) });
-        body.pose().rotation
+        body
     };
-    let once = through_the_center(own.pose().rotation.normalized().normalized());
-    let twice = through_the_center(once.normalized());
+    let once = through_the_center(own.pose().rotation.normalized().normalized()).pose().rotation;
+    let mut twice = through_the_center(once.normalized());
+    assert_ne!(once, twice.pose().rotation);
+    if constraints != FREE {
+        twice.keep_locked(twice.center_to_world.position);
+    }
     let found = stage.scene.bodies[body].pose();
-    assert_eq!((found.rotation, found.position.z), (twice, 3.0));
-    assert_ne!(once, twice);
+    assert_eq!((found.rotation, found.position.z), (twice.pose().rotation, 3.0));
 }
 
 #[test]

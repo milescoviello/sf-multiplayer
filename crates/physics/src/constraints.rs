@@ -192,8 +192,8 @@ impl Maker<'_> {
         let how = if is_whole { Arithmetic::FourAtOnce { most_points: &most_points } } else { Arithmetic::Alone };
         let mut constraints = Vec::with_capacity(AT_ONCE);
         let mut touches = Vec::with_capacity(AT_ONCE);
-        for (Touching { found, owners, bodies, .. }, held) in batch.into_iter().zip(held) {
-            constraints.push(Constraint::new(*bodies, sides(self.movers, owners), &held, &rates, how));
+        for (Touching { found, owners, .. }, held) in batch.into_iter().zip(held) {
+            constraints.push(Constraint::new(*owners, sides(self.movers, owners), &held, &rates, how));
             touches.push(Touch {
                 keys: self.found[found.clone()].iter().map(|found| found.key).collect(),
                 patches: held.into_iter().map(|held| held.patch).collect(),
