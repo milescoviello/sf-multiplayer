@@ -21,9 +21,11 @@ namespace CharacterRecorder
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private static readonly FieldInfo Counter = typeof(GameManager).GetField("randomWeaponCounter", Hidden);
         private static readonly Dictionary<WaitForSecondsRealtime, int> Until = new Dictionary<WaitForSecondsRealtime, int>();
+        private static Match _current;
 
         private readonly HashSet<int> _pictures = new HashSet<int>();
         private readonly HashSet<string> _maps = new HashSet<string>();
+        private readonly ILookup<int, string> _menu;
         private readonly string _output;
         private readonly bool _keepsParticles;
         private int _frames;
@@ -31,10 +33,12 @@ namespace CharacterRecorder
 
         public Match(string file, string output) : base(file, output)
         {
+            _current = this;
             _output = Path.ChangeExtension(output, null);
-            foreach (string line in File.ReadAllLines(file))
+            string[][] lines = File.ReadAllLines(file).Select(line => line.Split(' ')).ToArray();
+            _menu = lines.Where(words => words[0] == "menu").ToLookup(words => int.Parse(words[1]), words => words[2]);
+            foreach (string[] words in lines)
             {
-                string[] words = line.Split(' ');
                 if (words[0] == "particles") _keepsParticles = true;
                 if (words[0] == "maps") _maps.UnionWith(words.Skip(1));
                 if (words[0] == "pictures") foreach (string frame in words.Skip(1)) _pictures.Add(int.Parse(frame));
@@ -45,6 +49,8 @@ namespace CharacterRecorder
         {
             harmony.Patch(typeof(WaitForSecondsRealtime).GetConstructor(new[] { typeof(float) }), null, Own("CountInFrames"));
             harmony.Patch(typeof(WaitForSecondsRealtime).GetProperty("keepWaiting").GetGetMethod(), Own("KeepWaiting"));
+            harmony.Patch(typeof(Input).GetMethod("GetKeyDown", new[] { typeof(KeyCode) }), null, Own("PressEscape"));
+            harmony.Patch(AccessTools.Method(typeof(PauseManager), "Update"), null, Own("UseTheMenu"));
         }
 
         private static HarmonyMethod Own(string name)
@@ -56,6 +62,21 @@ namespace CharacterRecorder
         private static void CountInFrames(WaitForSecondsRealtime __instance, float time)
         {
             Until[__instance] = Time.frameCount + Mathf.CeilToInt(time * Recorder.FramesPerSecond - 0.01f);
+        }
+
+        private static IEnumerable<string> DoneInTheMenu()
+        {
+            return _current == null ? Enumerable.Empty<string>() : _current._menu[_current._frames + 1];
+        }
+
+        private static void PressEscape(KeyCode key, ref bool __result)
+        {
+            __result |= key == KeyCode.Escape && DoneInTheMenu().Contains("Escape");
+        }
+
+        private static void UseTheMenu(PauseManager __instance)
+        {
+            foreach (string call in DoneInTheMenu().Where(call => call != "Escape")) __instance.SendMessage(call);
         }
 
         private static bool KeepWaiting(WaitForSecondsRealtime __instance, ref bool __result)

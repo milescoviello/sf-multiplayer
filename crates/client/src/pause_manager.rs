@@ -268,6 +268,10 @@ impl PauseManager {
         }
     }
 
+    pub fn call_by_name(&mut self, method: &str) {
+        self.invoke(&Click { element: None, method: method.to_owned(), flag: false, number: 0 });
+    }
+
     fn invoke(&mut self, click: &Click) {
         let Click { element, method, flag, number } = click;
         let weapons = self.panels.weapon_selection.menu;
@@ -282,6 +286,7 @@ impl PauseManager {
             ("OpenMapSelect", _) => self.open_map_select(),
             ("CloseMapSelect", _) => self.close_map_select(),
             ("OpenWeaponScreen", _) => self.open_weapon_screen(*element),
+            ("OpenWeaponSelect", _) => self.open_weapon_select(),
             ("CloseWeaponSelect", _) => self.close_weapon_select(),
             ("SetupAction", _) => self.setup_action(*number, false),
             ("SetupActionAlt", _) => self.setup_action(*number, true),

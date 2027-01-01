@@ -8,8 +8,8 @@ parts = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading"
   "colour fringes", "vignette", "drawing order", "camera", "particles", "wind and currents", "particles against walls",
   "trails of particles", "births of particles", "smoke of explosions", "what maps bring in",
   "stick figures", "weapons in hand", "trails", "muzzle flashes", "laser sights", "dust and wounds", "screen shake",
-  "map changes", "text", "winner and crown", "chat bubbles"]
-open = ["lines", "sliced sprites", "depth of field and motion blur of the pause menu"]
+  "map changes", "text", "winner and crown", "chat bubbles", "depth of field of the pause menu"]
+open = ["lines", "sliced sprites", "motion blur of the pause menu"]
 [section.group.proofs]
 "Unlit/Color" = "crates/client/src/render/surfaces.rs#Unlit"
 "Standard" = "crates/client/src/render/surfaces.rs#Standard"
@@ -38,6 +38,7 @@ open = ["lines", "sliced sprites", "depth of field and motion blur of the pause 
 "screen shake" = "crates/characters/src/shaking.rs#fn pull_back"
 "map changes" = "crates/client/src/match_view.rs#fn map_slid_to"
 "text" = "crates/client/src/letters.rs#pub fn lay"
+"depth of field of the pause menu" = "crates/client/src/post_processing/depth_of_field_component.rs#pub fn prepare"
 "winner and crown" = "crates/client/src/show.rs#fn crown"
 "chat bubbles" = "test:players_type_and_talk_as_in_the_game"
 

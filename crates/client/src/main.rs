@@ -66,6 +66,16 @@ fn recorded(play: &Path) -> Result<Script, Box<dyn Error>> {
     Ok(Script::read(&lines?)?.with_the_frames_of(&steps?)?)
 }
 
+fn done_in_the_menu(play: &str) -> Result<Vec<(usize, String)>, Box<dyn Error>> {
+    let mut done = Vec::new();
+    for line in play.lines() {
+        if let ["menu", frame, action] = line.split_whitespace().collect::<Vec<_>>()[..] {
+            done.push((frame.parse()?, action.to_owned()));
+        }
+    }
+    Ok(done)
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let silent = arguments.iter().any(|word| word == "--silent");
@@ -102,8 +112,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             let script = recorded(Path::new(play))?;
             let frames = frames.iter().map(|frame| frame.parse()).collect::<Result<_, _>>()?;
             std::fs::create_dir_all(folder)?;
-            let shows_particles = std::fs::read_to_string(play)?.lines().any(|line| line == "particles");
-            let album = Album { recording: play.into(), folder: folder.into(), frames, shows_particles };
+            let text = std::fs::read_to_string(play)?;
+            let shows_particles = text.lines().any(|line| line == "particles");
+            let album = Album {
+                recording: play.into(),
+                folder: folder.into(),
+                frames,
+                shows_particles,
+                menu: done_in_the_menu(&text)?,
+            };
             window::go_through_a_match(Path::new(data), script, album)
         }
         [data, "--bots", folder, ref other @ ..] if other.len() < 2 => {
@@ -116,5 +133,18 @@ fn main() -> Result<(), Box<dyn Error>> {
             eprintln!("{USAGE}");
             std::process::exit(2);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::done_in_the_menu;
+
+    #[test]
+    fn a_play_says_what_is_done_in_the_menu() {
+        let done =
+            done_in_the_menu("match\nmenu 40 Escape\nat 50 0 press jump\nmenu 140 Options\n").expect("two lines");
+        assert_eq!(done, [(40, "Escape".to_owned()), (140, "Options".to_owned())]);
+        assert!(done_in_the_menu("menu soon Escape").is_err());
     }
 }

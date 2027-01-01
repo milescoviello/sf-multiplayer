@@ -2,7 +2,7 @@ use super::builtin_debug_views_model::Mode;
 use super::drawing::{Call, Drawing, Format, ReadWrite, Texture, Value};
 use super::post_processing_context::PostProcessingContext;
 
-const SHADER: &str = "Depth_Of_Field";
+pub const SHADER: &str = "Depth_Of_Field";
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DepthOfFieldComponent {

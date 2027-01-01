@@ -5,6 +5,7 @@ use super::color_grading_curve::ColorGradingCurve;
 use super::color_grading_model::{
     Basic, ColorGrading, ColorGradingModel, ColorWheelMode, ColorWheels, Curves, Tonemapper, Tonemapping,
 };
+use super::depth_of_field_model::{DepthOfField, KernelSize};
 use super::drawing::Texture;
 use super::models::{Bloom, ChromaticAberration, PostProcessingModel, PostProcessingProfile};
 use super::vignette_model::Vignette;
@@ -16,6 +17,8 @@ const FXAA_PRESETS: [FxaaPreset; 5] = [
     FxaaPreset::Quality,
     FxaaPreset::ExtremeQuality,
 ];
+
+const KERNEL_SIZES: [KernelSize; 4] = [KernelSize::Small, KernelSize::Medium, KernelSize::Large, KernelSize::VeryLarge];
 
 fn enabled<Settings>(settings: Settings) -> PostProcessingModel<Settings> {
     PostProcessingModel { enabled: true, settings }
@@ -102,5 +105,37 @@ pub fn profile(stored: &Stored, spectral_texture: Option<Texture>) -> PostProces
             ..Vignette::default()
         });
     }
+    if let Some(own) = stored.depth_of_field {
+        profile.depth_of_field = enabled(DepthOfField {
+            focus_distance: own.focus_distance,
+            aperture: own.aperture,
+            focal_length: own.focal_length,
+            use_camera_fov: own.uses_camera_fov,
+            kernel_size: KERNEL_SIZES.get(own.kernel_size).copied().unwrap_or_default(),
+        });
+    }
     profile
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::draw::DepthOfField as StoredBlur;
+
+    use super::{DepthOfField, KernelSize, Stored, profile};
+
+    #[test]
+    fn the_profile_of_the_pause_blurs_as_it_is_stored() {
+        let blur = StoredBlur {
+            focus_distance: 0.1,
+            aperture: 5.6,
+            focal_length: 50.0,
+            uses_camera_fov: false,
+            kernel_size: 3,
+        };
+        let blurred = profile(&Stored { depth_of_field: Some(blur), ..Stored::default() }, None).depth_of_field;
+        assert!(blurred.enabled);
+        let same = DepthOfField { focus_distance: 0.1, kernel_size: KernelSize::VeryLarge, ..DepthOfField::default() };
+        assert_eq!(blurred.settings, same);
+        assert!(!profile(&Stored::default(), None).depth_of_field.enabled);
+    }
 }

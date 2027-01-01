@@ -38,7 +38,8 @@ pub use particles::{
     Tint,
 };
 pub use post_processing_profile::{
-    Bloom, ChromaticAberration, ColorGrading, ColorGradingCurve, Curves, PostProcessingProfile, Tonemapping, Vignette,
+    Bloom, ChromaticAberration, ColorGrading, ColorGradingCurve, Curves, DepthOfField, PostProcessingProfile,
+    Tonemapping, Vignette,
 };
 pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook, TrailLook};
 pub use screen::{

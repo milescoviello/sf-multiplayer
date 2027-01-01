@@ -107,7 +107,6 @@ pub struct Painter {
     surfaces: Surfaces,
     finisher: Finisher,
     main_effects: ScreenEffects,
-    blurred_effects: ScreenEffects,
     menu_effects: ScreenEffects,
     random: UnityRandom,
     random_seed: Option<i32>,
@@ -147,9 +146,8 @@ impl Painter {
             menu_camera: Camera::new(&gpu, &surfaces),
             surfaces,
             finisher,
-            main_effects: ScreenEffects::new(&gpu, SCENE_FORMAT, &main, &noise, art.images()),
-            blurred_effects: ScreenEffects::new(&gpu, SCENE_FORMAT, &blurred, &noise, art.images()),
-            menu_effects: ScreenEffects::new(&gpu, output, &menu, &noise, art.images()),
+            main_effects: ScreenEffects::new(&gpu, SCENE_FORMAT, &[main, blurred], &noise, art.images()),
+            menu_effects: ScreenEffects::new(&gpu, output, &[menu], &noise, art.images()),
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
             time: 0.0,
@@ -366,8 +364,8 @@ impl Painter {
             self.draw_the_scene(drawing, players, loose, (clip_from_world, size));
         }
         if self.shown == Shown::Screen {
-            let effects = if self.is_blurred { &mut self.blurred_effects } else { &mut self.main_effects };
-            effects.on_render_image(gpu, &mut recording, scene, screen, noise.main_camera);
+            self.main_effects.show_with_profile(usize::from(self.is_blurred));
+            self.main_effects.on_render_image(gpu, &mut recording, scene, screen, noise.main_camera);
             if let Some(sheets) = self.sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
                 let clip_from_menu = turned_over(View::clip_from_menu(aspect));
                 let frame =
