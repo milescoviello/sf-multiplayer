@@ -227,11 +227,7 @@ impl Seen {
         }
     }
 
-    pub fn collide(&mut self, obstacles: &Obstacles) {
-        self.swarm.collide(obstacles);
-    }
-
-    pub fn step(&mut self, sight: &Sight, world: &[Affine3A], seconds: f32) {
+    pub fn step(&mut self, sight: &Sight, world: &[Affine3A], seconds: f32, obstacles: &Obstacles) {
         for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
             emitter.follow(world[own.node]);
             if sight.runs("MimicRotationParticle", own.node) {
@@ -240,7 +236,7 @@ impl Seen {
                 emitter.set_start_rotation_x(MimicRotationParticle::update(turn));
             }
         }
-        self.swarm.step(seconds, 0.0);
+        self.swarm.step(seconds, 0.0, obstacles);
     }
 
     pub fn lengthen_the_trails(&mut self, sight: &Sight, world: &[Affine3A], now: f32) {

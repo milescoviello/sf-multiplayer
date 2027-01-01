@@ -79,6 +79,7 @@ pub struct Emitter {
     conceived: Vec<Conceived>,
     is_on: bool,
     playing: bool,
+    is_cold: bool,
     pub particles: Vec<Particle>,
 }
 
@@ -247,6 +248,7 @@ impl Emitter {
             conceived: Vec::new(),
             is_on: true,
             playing: false,
+            is_cold: false,
             particles: Vec::new(),
         };
         emitter.follow(node);
@@ -271,7 +273,7 @@ impl Emitter {
 
     /// Whoever starts prewarmed has lived as long as its oldest particle. The engine takes that time in large steps at
     /// first, and a step as long as the whole system emits nothing.
-    fn prewarm(&mut self) {
+    fn prewarm(&mut self, obstacles: &Obstacles) {
         const A_BIT_MORE: f32 = 0.0001;
         const SLOWEST: f32 = 0.001;
         let lived = largest(&self.system.start_lifetime);
@@ -290,7 +292,7 @@ impl Emitter {
         let owed = 1.0 - self.emission.owed + A_BIT_MORE;
         self.start_over();
         (self.time, self.emission.owed, self.playing) = (begins % length, owed, true);
-        self.update(lived / self.system.speed.max(SLOWEST), Some(FIXED_STEP));
+        self.update(lived / self.system.speed.max(SLOWEST), Some(FIXED_STEP), obstacles);
     }
 
     pub fn switch(&mut self, is_on: bool) {
@@ -329,13 +331,26 @@ impl Emitter {
     fn play_from(&mut self, seed: u32) {
         self.seed = seed;
         self.start_over();
-        if self.is_prewarmed() {
-            self.particles.clear();
-            self.prewarm();
-            self.start_over();
+        self.is_cold = self.is_prewarmed();
+        if self.system.collision.is_none() {
+            self.warm_up(&Obstacles::default());
         }
-        self.waits = amount(&self.system.delay, 0.0, UnityRandom::new(self.seed.cast_signed()).value());
+        self.waits = self.delay();
         self.playing = true;
+    }
+
+    fn delay(&self) -> f32 {
+        amount(&self.system.delay, 0.0, UnityRandom::new(self.seed.cast_signed()).value())
+    }
+
+    pub fn warm_up(&mut self, obstacles: &Obstacles) {
+        if !self.is_on || !std::mem::take(&mut self.is_cold) {
+            return;
+        }
+        self.particles.clear();
+        self.prewarm(obstacles);
+        self.start_over();
+        self.waits = self.delay();
     }
 
     pub fn keep_playing(&mut self) {
@@ -349,7 +364,7 @@ impl Emitter {
     }
 
     pub fn stop(&mut self) {
-        self.playing = false;
+        (self.playing, self.is_cold) = (false, false);
         self.particles.clear();
     }
 
@@ -381,14 +396,15 @@ impl Emitter {
         self.start(Births::at_once(particles as usize, self.time));
     }
 
-    pub fn step(&mut self, seconds: f32, wind: Vec3) {
+    pub fn step(&mut self, seconds: f32, wind: Vec3, obstacles: &Obstacles) {
         self.air.wind = wind;
+        self.warm_up(obstacles);
         if self.is_on {
-            self.update(seconds, None);
+            self.update(seconds, None, obstacles);
         }
     }
 
-    fn update(&mut self, seconds: f32, usual_step: Option<f32>) {
+    fn update(&mut self, seconds: f32, usual_step: Option<f32>, obstacles: &Obstacles) {
         const HARDLY_ANY: f32 = 0.0001;
         const TOO_SHORT: f32 = 1e-5;
         let now = Vec3::from(self.world.translation);
@@ -411,10 +427,10 @@ impl Emitter {
             let births = self.emission.along_the_way(&self.system, self.moves.length(), [time, seconds, length]);
             self.start(births);
         }
-        self.go_on(usual_step);
+        self.go_on(usual_step, obstacles);
     }
 
-    pub fn collide(&mut self, obstacles: &Obstacles) {
+    fn collide(&mut self, obstacles: &Obstacles) {
         const A_BIT_AWAY: f32 = 1e-6;
         let Some(collision) = self.system.collision.clone() else { return };
         let there = self.placed();
@@ -480,7 +496,7 @@ impl Emitter {
         if self.system.in_world { Affine3A::IDENTITY } else { self.world }
     }
 
-    fn go_on(&mut self, usual_step: f32) {
+    fn go_on(&mut self, usual_step: f32, obstacles: &Obstacles) {
         const FAR_BEHIND: f32 = 10.0;
         const BEHIND: f32 = 5.0;
         const LARGE_STEP: f32 = 0.2;
@@ -501,6 +517,7 @@ impl Emitter {
             let steps_left = (self.waits_for_a_step / step - 1.0).max(0.0);
             self.advance(0, step);
             self.conceive(0, |_| step);
+            self.collide(obstacles);
             self.leave_strips(step);
             let mut emits_for = step;
             if before == 0.0 && self.waits > 0.0 {

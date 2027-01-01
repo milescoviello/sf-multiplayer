@@ -269,10 +269,6 @@ impl Kind {
 }
 
 impl Shots {
-    pub fn collide(&mut self, obstacles: &Obstacles) {
-        self.flying.iter_mut().for_each(|flying| flying.seen.collide(obstacles));
-    }
-
     pub fn new(shots: &[Option<Shot>], pictures: &Pictures, gravity: f32) -> Self {
         let mut sparks = 0;
         let kinds = volleys(shots, pictures).map(|(source, shot)| {
@@ -340,7 +336,7 @@ impl Shots {
         self.flying.push(flying);
     }
 
-    pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], seconds: f32, now: f32) {
+    pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], [seconds, now]: [f32; 2], obstacles: &Obstacles) {
         self.flying.retain_mut(|flying| {
             flying.age += seconds;
             if let Some(own) = volleys.iter().find(|volley| volley.id == flying.volley) {
@@ -370,7 +366,7 @@ impl Shots {
         }
         for flying in &mut self.flying {
             let Some(kind) = self.kinds.get(&flying.source) else { continue };
-            flying.step(kind, frame);
+            flying.step(kind, frame, obstacles);
             flying.seen.lengthen_the_trails(&kind.sight, &flying.world, now);
         }
     }
@@ -599,7 +595,7 @@ impl Flying {
         self.freed_for = SECONDS;
     }
 
-    fn step(&mut self, kind: &Kind, frame: Frame) {
+    fn step(&mut self, kind: &Kind, frame: Frame, obstacles: &Obstacles) {
         self.freed_for -= frame.seconds;
         for index in 0..self.animations.len() {
             self.with_animation(kind, index, frame, |animation, target| {
@@ -610,7 +606,7 @@ impl Flying {
         }
         let mut world = kind.world((self.root, self.size), &self.bullets, &self.locals);
         self.freed.iter().for_each(|(node, place)| world[*node] = *place);
-        self.seen.step(&kind.sight, &world, frame.seconds);
+        self.seen.step(&kind.sight, &world, frame.seconds, obstacles);
         self.world = world;
     }
 }
@@ -631,6 +627,7 @@ mod tests {
     use sf_stage::Stage;
 
     use super::{Shots, place};
+    use crate::particles::Obstacles;
     use crate::particles::tests::{billboard, rain};
 
     #[test]
@@ -755,16 +752,16 @@ mod tests {
             |on| ShotEvent { node: 2, component: ShotComponent::Other, action: ShotEventAction::SetActive(on) };
         let animations = vec![None, Some(rises(true, vec![switches(false)])), None];
         let (mut shots, brawl, hit) = in_flight(scene, animations, switches(true));
-        shots.follow(&brawl.volleys, &[], 0.5, 0.0);
+        shots.follow(&brawl.volleys, &[], [0.5, 0.0], &Obstacles::default());
         assert!(is_near(&heights(&shots), &[4.0 + 2.0 * (1.0 + 3.0 * 0.5), 4.0]), "{:?}", heights(&shots));
         for _ in 0..2 {
-            shots.follow(&brawl.volleys, &[], 0.5, 0.0);
-            shots.follow(&brawl.volleys, &[], 0.5, 0.0);
+            shots.follow(&brawl.volleys, &[], [0.5, 0.0], &Obstacles::default());
+            shots.follow(&brawl.volleys, &[], [0.5, 0.0], &Obstacles::default());
             assert_eq!(heights(&shots).len(), 1, "the end of the animation hides the other part");
-            shots.follow(&brawl.volleys, &[hit], 0.0, 0.0);
+            shots.follow(&brawl.volleys, &[hit], [0.0, 0.0], &Obstacles::default());
             assert_eq!(heights(&shots).len(), 2, "the hit shows it again");
         }
-        shots.follow(&brawl.volleys, &[Burst { kind: BurstKind::Neither, ..hit }], 0.0, 0.0);
+        shots.follow(&brawl.volleys, &[Burst { kind: BurstKind::Neither, ..hit }], [0.0, 0.0], &Obstacles::default());
         assert_eq!(heights(&shots).len(), 2);
     }
 
@@ -778,7 +775,7 @@ mod tests {
         flight.node = 1;
         (flight.collision.seconds_to_reach_full_damage, flight.collision.hard_damage_scale) = (0.5, true);
         let (mut shots, brawl, _) = in_flight_as(grows, scene, vec![], vec![hides]);
-        shots.follow(&brawl.volleys, &[], 0.0, 0.0);
+        shots.follow(&brawl.volleys, &[], [0.0, 0.0], &Obstacles::default());
         assert!(is_near(&sizes(&shots), &[2.0]), "{:?}", sizes(&shots));
     }
 
@@ -793,7 +790,7 @@ mod tests {
             let hit = if is_in_parts { vec![shakes] } else { vec![] };
             let (mut shots, mut brawl, _) = in_flight_as(needle, scene, vec![], hit);
             brawl.volleys[0].size = vec3(0.5, 0.5, 0.5);
-            shots.follow(&brawl.volleys, &[], 0.0, 0.0);
+            shots.follow(&brawl.volleys, &[], [0.0, 0.0], &Obstacles::default());
             let wanted = if is_in_parts { 2.0 * 0.5 } else { 0.5 };
             assert!(is_near(&sizes(&shots), &[wanted]), "{:?}", sizes(&shots));
         }
@@ -807,10 +804,10 @@ mod tests {
         let plays = ShotEvent { node: 2, component: ShotComponent::PlayMoves, action: ShotEventAction::Go };
         let animations = vec![None, Some(rises(false, vec![])), None, Some(rises(false, vec![]))];
         let (mut shots, brawl, hit) = in_flight(scene, animations, plays);
-        shots.follow(&brawl.volleys, &[], 0.25, 0.0);
+        shots.follow(&brawl.volleys, &[], [0.25, 0.0], &Obstacles::default());
         assert!(is_near(&heights(&shots), &[4.0, 4.0]), "{:?}", heights(&shots));
-        shots.follow(&brawl.volleys, &[hit], 0.0, 0.0);
-        shots.follow(&brawl.volleys, &[], 0.25, 0.0);
+        shots.follow(&brawl.volleys, &[hit], [0.0, 0.0], &Obstacles::default());
+        shots.follow(&brawl.volleys, &[], [0.25, 0.0], &Obstacles::default());
         let [above, below] = heights(&shots)[..] else { panic!("two parts are drawn") };
         assert!(is_near(&[above], &[4.0]) && below > 4.5, "{above} {below}");
     }
@@ -822,10 +819,10 @@ mod tests {
         let frees = ShotEvent { node: 0, component: ShotComponent::SetParticlesFree, action: ShotEventAction::Go };
         let (mut shots, brawl, hit) = in_flight(Scene { nodes, particles, ..Scene::default() }, vec![], frees);
         let sparks = |shots: &Shots| shots.emitters().map(|(spark, _)| spark).collect::<Vec<_>>();
-        shots.follow(&brawl.volleys, &[], 0.1, 0.0);
+        shots.follow(&brawl.volleys, &[], [0.1, 0.0], &Obstacles::default());
         assert_eq!(sparks(&shots), [0, 1]);
-        shots.follow(&brawl.volleys, &[hit], 0.1, 0.0);
-        shots.follow(&[], &[], 0.1, 0.0);
+        shots.follow(&brawl.volleys, &[hit], [0.1, 0.0], &Obstacles::default());
+        shots.follow(&[], &[], [0.1, 0.0], &Obstacles::default());
         assert_eq!(sparks(&shots), [0]);
     }
 }

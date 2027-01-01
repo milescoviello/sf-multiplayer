@@ -196,11 +196,12 @@ impl Show {
 
     pub fn follow(&mut self, fight: &Fight, bursts: &[Burst], lit: &[Lit], [seconds, now]: [f32; 2]) {
         self.fade_the_copies(seconds);
-        self.props.shots.follow(&fight.brawl.volleys, bursts, seconds, now);
+        let obstacles = Obstacles::of(&fight.stage.scene);
+        self.props.shots.follow(&fight.brawl.volleys, bursts, [seconds, now], &obstacles);
         let hits = std::mem::take(&mut self.saw_hits);
         let things: Vec<_> =
             fight.made().chain(fight.spawned()).chain(fight.in_hands(&hits)).chain(fight.wings()).collect();
-        self.props.devices.follow(&things, lit, seconds);
+        self.props.devices.follow(&things, lit, seconds, &obstacles);
         let is_new = self.props.devices.take_new_fire();
         if let Some(Fire { handler, .. }) = &mut self.props.fire {
             if is_new {
@@ -215,11 +216,7 @@ impl Show {
             let color = self.color(seat.slot);
             self.props.gestures.melt(seat.slot, color, fight.beam_end(seat.slot));
         }
-        self.props.gestures.step(seconds);
-        let obstacles = Obstacles::of(&fight.stage.scene);
-        self.props.shots.collide(&obstacles);
-        self.props.devices.collide(&obstacles);
-        self.props.gestures.collide(&obstacles);
+        self.props.gestures.step(seconds, &obstacles);
         self.noises.extend(self.props.shots.take_noises());
     }
 

@@ -2,11 +2,13 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use glam::{Affine3A, Quat, Vec3};
 use sf_maps::draw::{
-    Amount, Burst, Noise, ParticleLook, ParticleShape, ParticleSystem, PerAxis, Shape, ShapeKind, Tint,
+    Amount, Burst, Collision, Noise, ParticleLook, ParticleShape, ParticleSystem, PerAxis, Shape, ShapeKind, Tint,
 };
 use sf_maps::{Curve, Key};
+use sf_physics::Form;
+use sf_physics::math::{self, Transform};
 
-use super::{Air, Emitter, across};
+use super::{Air, Emitter, Obstacles, Particle, across};
 
 const GRAVITY: f32 = -20.0;
 pub(super) const AIR: Air = Air { gravity: GRAVITY, wind: Vec3::ZERO };
@@ -69,7 +71,7 @@ pub(crate) fn rain() -> ParticleSystem {
 fn run(seed: u32, seconds: f32) -> Emitter {
     let mut emitter = Emitter::new(rain(), Affine3A::IDENTITY, Vec3::ONE, AIR, seed);
     for _ in 0..(seconds * 60.0) as usize {
-        emitter.step(1.0 / 60.0, Vec3::ZERO);
+        emitter.step(1.0 / 60.0, Vec3::ZERO, &Obstacles::default());
     }
     emitter
 }
@@ -99,7 +101,7 @@ fn a_moving_one_leaves_as_many_behind_as_its_way_is_long() {
     let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
     for step in 1..=20_u8 {
         emitter.follow(Affine3A::from_translation(Vec3::Z * f32::from(step)));
-        emitter.step(0.02, Vec3::ZERO);
+        emitter.step(0.02, Vec3::ZERO, &Obstacles::default());
     }
     assert_eq!(emitter.particles.len(), 19 * 3, "the delay only holds back what comes with time");
     let mut places: Vec<f32> = emitter.particles.iter().map(|particle| particle.position.z).collect();
@@ -117,7 +119,7 @@ fn a_switched_off_one_loses_its_particles_and_starts_again_where_it_is_switched_
     for scale in [0.0, 1.0] {
         let away = Affine3A::from_translation(Vec3::Z * 50.0) * Affine3A::from_scale(Vec3::splat(scale));
         emitter.follow(away);
-        emitter.step(1.0, Vec3::ZERO);
+        emitter.step(1.0, Vec3::ZERO, &Obstacles::default());
     }
     emitter.keep_playing();
     assert!(emitter.particles.is_empty());
@@ -134,6 +136,50 @@ fn a_prewarmed_one_ends_its_first_life_at_the_start_of_a_turn() {
     let system = ParticleSystem { prewarmed: true, seconds: 4.0, per_second, ..rain() };
     let emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
     assert!(emitter.particles.len().abs_diff(100) <= 3, "{}", emitter.particles.len());
+}
+
+fn floor() -> Obstacles {
+    let half = math::Vec3::from_array([100.0, 0.5, 100.0]);
+    let place = Transform { rotation: math::Quat::IDENTITY, position: math::Vec3::from_array([0.0, -5.0, 0.0]) };
+    Obstacles::from_iter([(Form::Box { half }, place)])
+}
+
+fn melts() -> Collision {
+    let [all, nothing] = [1.0, 0.0].map(Amount::Constant);
+    Collision {
+        dampen: all.clone(),
+        bounce: nothing,
+        energy_loss: all,
+        slowest: 0.0,
+        fastest: 10_000.0,
+        radius_scale: 0.1,
+        layers: u32::MAX,
+        from_inside: true,
+    }
+}
+
+#[test]
+fn flakes_melt_on_the_floor_while_the_snow_warms_up() {
+    let falls = |collision| {
+        let system = ParticleSystem { prewarmed: true, collision, ..rain() };
+        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
+        emitter.step(0.0, Vec3::ZERO, &floor());
+        emitter.particles
+    };
+    let is_above = |particle: &Particle| particle.position.y > -4.5;
+    let (falling, melting) = (falls(None), falls(Some(melts())));
+    assert!(falling.iter().any(|particle| !is_above(particle)));
+    assert!(melting.iter().all(is_above));
+    assert_eq!(melting.len(), falling.iter().filter(|particle| is_above(particle)).count());
+}
+
+#[test]
+fn a_long_frame_lets_flakes_melt_in_each_of_its_steps() {
+    let system = ParticleSystem { collision: Some(melts()), ..rain() };
+    let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
+    emitter.step(2.0, Vec3::ZERO, &floor());
+    assert!(!emitter.particles.is_empty());
+    assert!(emitter.particles.iter().all(|particle| particle.position.y > -4.5));
 }
 
 #[test]
@@ -165,7 +211,7 @@ fn who_plays_again_starts_over_and_keeps_its_particles() {
     let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
     for flames in 1..=3 {
         emitter.play();
-        emitter.step(0.05, Vec3::ZERO);
+        emitter.step(0.05, Vec3::ZERO, &Obstacles::default());
         assert_eq!(emitter.particles.len(), flames);
     }
 }
@@ -219,7 +265,7 @@ fn a_flame_has_the_particles_of_the_game() {
     let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
     emitter.play_from(3);
     for _ in 0..15 {
-        emitter.step(FRAME, Vec3::ZERO);
+        emitter.step(FRAME, Vec3::ZERO, &Obstacles::default());
     }
     assert_eq!(emitter.particles.len(), 11);
     for (number, seed, wanted) in RECORDED {
@@ -250,7 +296,7 @@ fn a_prewarmed_one_has_the_particles_of_the_game_in_their_order() {
     let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
     emitter.play_from(3);
     for _ in 0..20 {
-        emitter.step(FRAME, Vec3::ZERO);
+        emitter.step(FRAME, Vec3::ZERO, &Obstacles::default());
     }
     let found = emitter.particles.iter().map(|particle| (particle.seed, particle.lifetime() - particle.age()));
     for ((seed, left), wanted) in found.zip(SEEDS.into_iter().zip(LEFT.map(f32::from_bits))) {

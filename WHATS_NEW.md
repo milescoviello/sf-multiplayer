@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: snow melts
+
+- In the client without Unity, the snow on the winter and christmas maps melts on the ground from the first moment on, as in
+  the game. Up to a third too many flakes were in the air when a map came in. These maps are also drawn faster.
+
 ## 2027-01-01: maps with many chains arrive smoothly
 
 - The maps with many hanging platforms no longer stop the picture for a moment when they slide in. The worst frame of Lava9 is
