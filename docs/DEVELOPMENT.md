@@ -125,6 +125,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `cargo run --release -p sf-game --example random_plays -- "<game folder>/StickFight_Data" FOLDER FIRST_SEED COUNT
   [--weapons]` writes COUNT plays for the recorder: two players that act at random for 1,100 steps on six maps each. They
   find what the kept matches do not show.
+  `cargo run --release -p sf-game --example plays_on_every_map -- "<game folder>/StickFight_Data" FOLDER` writes the
+  same short fight for each of the 120 maps, with four pictures of it. Their recordings lie beside those of the kept
+  matches, and the progress map counts a map only when they are the same.
   `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` plays 16 fixed
   matches of 20,000 frames with players that move at random and prints a fingerprint of each, then how long a frame
   takes on one core and how many frames a second one match on each core makes. With `fingerprints` behind the folder it
@@ -242,7 +245,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   draw on the same graphics card: another one rounds differently.
   Frames of a running match are compared as well. A match of `character-recorder` with the line `pictures FRAME...` saves
   `NAME-FRAME.png` and the engine's numbers beside its `.steps`, the places in the list of renderers for each picture
-  (`NAME-LEVEL-places-FRAME.tsv`, `NAME-hands-places-FRAME.tsv` for the pieces of weapons in hand), with the noise
+  (`NAME-LEVEL-places-FRAME.tsv`, `NAME-LEVEL-places-FRAME-next.tsv` for a second copy of the map that comes next,
+  `NAME-hands-places-FRAME.tsv` for the pieces of weapons in hand), with the noise
   that the match draws and again without particles, unless the match has the line `particles`: those are only good to
   look at, as they fly by chance. With the `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the
   same frames, and `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME`
@@ -258,6 +262,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     when a proof is gone;
   - game parts turn green through `plays.toml`, `maps.toml` and `matches.toml` in `docs/compared`, and what can be seen
     through `pictures.toml` and `frames.toml`.
+    A map needs more than its first moment: `compared_in_play_as` names the recorded match on it, a `.play` named after
+    the map such as `lava7.play`. All its rows in `matches.toml` count for the map, and all its frames in `frames.toml`
+    for the picture of it.
     Only the comparing tools write those files, and their results count for the code they were made with: after a change
     to it the parts are orange until the comparison ran again;
   - the rest is green when its test passes;

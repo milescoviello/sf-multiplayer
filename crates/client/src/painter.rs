@@ -19,8 +19,9 @@ use crate::particles::{Emitter, Obstacles};
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
 use crate::render::{
-    Camera, DEPTH_FORMAT, Draw, Drawing, Figures, Finisher, Frame, Gpu, Overlay, Player, Props, Recording,
-    RenderObjectData, Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
+    Camera, DEPTH_FORMAT, Draw, Drawing, Figures, Finisher, Frame, Gpu, Overlay, PictureOfAMap, Player, Props,
+    Recording, RenderObjectData, Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target,
+    view_of,
 };
 use crate::shots::{shot_part_models, volleys};
 use crate::swarm::{Cue, Cued, Swarm};
@@ -220,8 +221,11 @@ impl Painter {
     }
 
     pub fn draw_in_the_order_of_picture(&mut self, picture: usize) {
-        let maps = self.map.iter_mut().chain(&mut self.next_map);
-        maps.for_each(|map| map.stage.draw_in_the_order_of_picture(picture));
+        for (map, is_next) in [(&mut self.map, false), (&mut self.next_map, true)] {
+            if let Some(map) = map {
+                map.stage.draw_in_the_order_of_picture(PictureOfAMap { picture, is_next });
+            }
+        }
     }
 
     pub fn let_the_map_leave(&mut self) {

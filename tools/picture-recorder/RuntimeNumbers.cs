@@ -19,12 +19,16 @@ namespace PictureRecorder
             File.WriteAllLines(path, Known[level].Values.ToArray());
         }
 
-        // The place of an object in the engine's list changes whenever something before it goes.
+        // The place of an object in the engine's list changes whenever something before it goes. A map that leaves in
+        // the frame of a picture is out of the list by now, but was drawn by its last places.
         public static void WritePlaces(string path, Scene level)
         {
             Note(level);
-            File.WriteAllLines(path, Known[level].Values.Select(line => line.Substring(line.LastIndexOf('\t') + 1)).ToArray());
+            int place;
+            File.WriteAllLines(path, Known[level].Keys.Select(id => (LastPlaces.TryGetValue(id, out place) ? place : -1).ToString()).ToArray());
         }
+
+        private static readonly Dictionary<int, int> LastPlaces = new Dictionary<int, int>();
 
         private static readonly Dictionary<Scene, SortedDictionary<int, string>> Known =
             new Dictionary<Scene, SortedDictionary<int, string>>();
@@ -39,7 +43,10 @@ namespace PictureRecorder
                 foreach (Renderer part in root.GetComponentsInChildren<Renderer>(true))
                 {
                     bool isFromTheFile = part.GetInstanceID() > 0;
-                    if (isFromTheFile && (part is MeshRenderer || part is SpriteRenderer)) known[part.GetInstanceID()] = NumbersOf(part);
+                    if (!isFromTheFile || !(part is MeshRenderer || part is SpriteRenderer)) continue;
+                    known[part.GetInstanceID()] = NumbersOf(part);
+                    int place = Place(part);
+                    if (place >= 0) LastPlaces[part.GetInstanceID()] = place;
                 }
             }
         }
