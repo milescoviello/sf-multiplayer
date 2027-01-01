@@ -131,6 +131,7 @@ impl Foresight {
         let mut ideas = self.ideas(arena, seat, network, mind, random);
         let mut now = arena.clone();
         now.eyes.routes.keep_the_ways();
+        now.eyes.guess_the_choices_of_others(&arena.game, seat, arena.seconds_per_decision());
         now.pass_at_most(self.most_frames_a_second);
         let situation = Situation { now, seat, network };
         self.try_out(&mut ideas, situation, random);

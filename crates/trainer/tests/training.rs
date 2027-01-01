@@ -154,6 +154,22 @@ fn distance_after_a_second_of(drive: Drive) -> f32 {
 }
 
 #[test]
+fn a_fight_that_is_passed_through_goes_on_like_one_that_was_played() {
+    let mut played = a_fight_with_a_gun_in_the_hand_of(0, 2);
+    let mut passed = played.clone();
+    let (choices, sight) = ([Choice([1, 0, 1, 0, 0, 0, 0, 0]), Choice([2, 0, 0, 1, 0, 0, 0, 0])], no_aims(2));
+    played.step(&choices, &sight);
+    assert!(passed.pass(&choices, &sight, passed.seconds_per_decision(), true));
+    passed.note(&choices);
+    for _ in 0..3 {
+        played.step(&choices, &sight);
+        passed.step(&choices, &sight);
+        assert_eq!(played.frames, passed.frames, "the next decision is as long as every other");
+        assert_eq!(hip(&played.game, 0), hip(&passed.game, 0));
+    }
+}
+
+#[test]
 fn a_plan_leads_to_the_enemy_or_away_from_it() {
     let (near, far) =
         (distance_after_a_second_of(Drive::ToTheEnemy), distance_after_a_second_of(Drive::AwayFromTheEnemy));

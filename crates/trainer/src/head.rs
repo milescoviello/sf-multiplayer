@@ -89,10 +89,14 @@ impl Head {
     ) {
         let Self::ThinkingLate(bot, mind, foresight, lead, next) = self else { return };
         let mut ahead = arena.clone();
-        let passes = ahead.pass(choices, aims, arena.seconds_per_decision() - *lead, true);
-        *next = Some(()).filter(|()| passes).and_then(|()| {
-            think_about(ahead.moment(choices, seat, *lead), seat, &bot.network, foresight, mind, random)
-        });
+        let first = arena.whole_frames_in(arena.seconds_per_decision() - *lead);
+        let passes = ahead.pass(choices, aims, first, true);
+        *next = None;
+        if passes {
+            let rest = arena.seconds_per_decision() - first;
+            let moment = Moment { is_new: first <= 0.0, ..ahead.moment((choices, aims), seat, rest) };
+            *next = think_about(moment, seat, &bot.network, foresight, mind, random);
+        }
     }
 
     pub fn is_time_to_begin(&self, seconds_left_in_the_next_frame: f32) -> bool {

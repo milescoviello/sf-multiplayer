@@ -56,7 +56,7 @@ pub fn think_about(
 }
 
 // An answer that comes after the next decision is worth nothing, and one thought up early starts from a guess: planning a whole
-// decision ahead won 78 % where planning from the real state won 94 %. How long it takes depends on the machine, the map and the
+// decision ahead lost 34 to 86 against planning from what happens now, 12 ms ahead 44 to 55. How long it takes depends on the machine, the map and the
 // count of fighters, 9 to 65 ms on the same one.
 #[derive(Clone, Copy, Debug)]
 struct Patience {
@@ -155,7 +155,7 @@ mod tests {
 
     use super::{Patience, Thinker};
     use crate::actions::Choice;
-    use crate::arena::Arena;
+    use crate::arena::{Arena, no_aims};
     use crate::bot::{About, Bot, shape};
     use crate::eyes::Eyes;
     use crate::foresight::Foresight;
@@ -181,8 +181,9 @@ mod tests {
             ..Foresight::default()
         };
         let mut thinker = Thinker::new(Arc::new(bot), short, 1);
-        let begin =
-            |thinker: &mut Thinker| thinker.begin(arena.clone().moment(&[Choice::default(); 2], 0, 1.0 / 60.0), 0);
+        let begin = |thinker: &mut Thinker| {
+            thinker.begin(arena.clone().moment((&[Choice::default(); 2], &no_aims(2)), 0, 1.0 / 60.0), 0);
+        };
         begin(&mut thinker);
         assert!(thinker.answer().is_none(), "nobody is that fast");
         for _ in 0..3 {

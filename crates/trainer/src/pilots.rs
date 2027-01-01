@@ -91,7 +91,7 @@ impl Pilots {
             return;
         }
         let arena = self.arena_around(game);
-        let moment = Moment { is_new, ..arena.moment(&self.choices, seat, seconds) };
+        let moment = Moment { is_new, ..arena.moment((&self.choices, &self.aims), seat, seconds) };
         self.heads[head].begin(moment, seat);
     }
 

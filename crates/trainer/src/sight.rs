@@ -96,6 +96,12 @@ impl Memory {
         }
     }
 
+    pub fn guess(&mut self, seat: usize, choice: Choice) {
+        if let Some(last) = self.choices[seat].front_mut() {
+            *last = choice;
+        }
+    }
+
     pub fn last_choice(&self, seat: usize) -> Choice {
         self.choices[seat].front().copied().unwrap_or_default()
     }

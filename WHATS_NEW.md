@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: bots that see what their moves lead to
+
+- A bot in the window judged each of its moves by a single frame of it. Now it sees the whole move, and plays almost as well as
+  one that has no delay at all.
+- It reads what others do from the way they run and where they aim. Before, somebody who flew from a punch seemed to run.
+
 ## 2027-01-01: things lie and hang on maps as in the game
 
 - Weapons, crates and fighters on chains, wheels and hanging platforms end up exactly where the game puts them, also
