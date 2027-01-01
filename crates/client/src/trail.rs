@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 use sf_maps::draw::TrailLook;
 use sf_maps::evaluate;
 
@@ -8,43 +8,29 @@ use crate::figure::Outline;
 use crate::line::Line;
 
 struct Place {
-    at: Vec2,
-    age: f32,
+    at: Vec3,
+    since: f32,
 }
 
 pub struct Trail {
     look: TrailLook,
-    head: Vec2,
-    newest: Vec2,
+    head: Option<Vec3>,
     behind: VecDeque<Place>,
-    is_new: bool,
-}
-
-fn flat(at: Vec3) -> Vec2 {
-    Vec2::new(at.z, at.y)
 }
 
 impl Trail {
-    pub fn new(look: TrailLook, at: Vec3) -> Self {
-        let head = flat(at);
-        Self { look, head, newest: head, behind: VecDeque::from([Place { at: head, age: 0.0 }]), is_new: true }
+    pub fn new(look: TrailLook) -> Self {
+        Self { look, head: None, behind: VecDeque::new() }
     }
 
-    /// The engine lets a trail grow old only from the frame after the one in which it was made.
-    pub fn step(&mut self, seconds: f32, at: Vec3) {
-        self.head = flat(at);
-        if std::mem::take(&mut self.is_new) {
-            return;
+    pub fn add_point(&mut self, at: Vec3, now: f32) {
+        let has_moved = self.head.replace(at) != Some(at);
+        let least = self.look.least_step * self.look.least_step;
+        if has_moved && self.behind.back().is_none_or(|newest| newest.at.distance_squared(at) > least) {
+            self.behind.push_back(Place { at, since: now });
         }
-        for place in &mut self.behind {
-            place.age += seconds;
-        }
-        while self.behind.get(1).or(self.behind.front()).is_some_and(|next| next.age >= self.look.seconds) {
+        while self.behind.front().is_some_and(|oldest| now > self.look.seconds + oldest.since) {
             self.behind.pop_front();
-        }
-        if self.newest.distance(self.head) >= self.look.least_step {
-            self.newest = self.head;
-            self.behind.push_back(Place { at: self.head, age: 0.0 });
         }
     }
 
@@ -52,31 +38,21 @@ impl Trail {
         self.look.material.filter(|_| self.look.enabled)
     }
 
-    fn points(&self) -> Vec<Vec2> {
-        let mut points = vec![self.head];
-        points.extend(self.behind.iter().skip(1).rev().map(|place| place.at).filter(|at| *at != self.head));
-        if let Some(oldest) = self.behind.front() {
-            let next = self.behind.get(1).map_or((self.head, 0.0), |next| (next.at, next.age));
-            let left = (self.look.seconds - next.1) / (oldest.age - next.1).max(f32::EPSILON);
-            points.push(next.0.lerp(oldest.at, left.clamp(0.0, 1.0)));
-        }
-        points
+    fn points(&self) -> Vec<Vec3> {
+        let places = self.behind.iter().rev().map(|place| place.at);
+        self.head.filter(|_| !self.behind.is_empty()).into_iter().chain(places).collect()
     }
 
     pub fn outline(&self) -> Outline {
         let TrailLook { width, width_along, corner_vertices, cap_vertices, .. } = &self.look;
-        let points = self.points();
-        if points.windows(2).all(|pair| pair[0] == pair[1]) {
-            return Outline::default();
-        }
-        let line = Line { points: &points, corner_vertices: *corner_vertices, cap_vertices: *cap_vertices };
+        let line = Line { points: &self.points(), corner_vertices: *corner_vertices, cap_vertices: *cap_vertices };
         line.outline(|way| width * evaluate(width_along, way) / 2.0)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use glam::{Vec2, Vec3};
+    use glam::Vec3;
     use sf_maps::draw::{Gradient, TrailLook};
     use sf_maps::{Curve, Key};
 
@@ -98,32 +74,43 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_trail_reaches_back_as_far_as_the_bullet_flew_in_its_time() {
-        let mut trail = Trail::new(look(), Vec3::ZERO);
-        trail.step(0.01, Vec3::ZERO);
-        for step in 1..=30_u8 {
-            trail.step(0.01, Vec3::Z * f32::from(step));
-        }
-        let points = trail.points();
-        assert_eq!(points[0], Vec2::X * 30.0);
-        assert!(points[points.len() - 1].distance(Vec2::X * 25.0) < 1e-3, "{points:?}");
-        for _ in 0..6 {
-            trail.step(0.01, Vec3::Z * 30.0);
-        }
-        assert!(trail.outline().corners.is_empty(), "a bullet that stopped has none");
+    const FRAME: f32 = 0.02;
+
+    fn points_of(trail: &Trail) -> Vec<f32> {
+        trail.points().iter().map(|point| point.z).collect()
     }
 
     #[test]
-    fn a_trail_begins_at_the_muzzle_and_is_gone_when_its_bullet_has_stopped_between_two_places() {
-        const FRAME: f32 = 1.0 / 60.0;
-        let mut trail = Trail::new(look(), Vec3::ZERO);
-        trail.step(FRAME, Vec3::ZERO);
-        (1..=3_u8).for_each(|step| trail.step(FRAME, Vec3::Z * f32::from(step)));
-        let points = trail.points();
-        assert!(points[points.len() - 1].length() < 1e-3, "{points:?}");
-        (0..30).for_each(|_| trail.step(FRAME, Vec3::Z * 3.05));
-        assert_eq!(trail.points(), [Vec2::X * 3.05]);
+    fn a_trail_goes_through_the_places_of_its_time_and_drops_them_whole() {
+        let mut trail = Trail::new(look());
+        for frame in 0..=6_u8 {
+            trail.add_point(Vec3::Z * f32::from(frame), f32::from(frame) * FRAME);
+        }
+        assert_eq!(points_of(&trail), [6.0, 6.0, 5.0, 4.0]);
+        trail.add_point(Vec3::Z * 6.05, 6.3 * FRAME);
+        assert_eq!(points_of(&trail), [6.05, 6.0, 5.0, 4.0], "a step that is too short leaves no place");
+        trail.add_point(Vec3::Z * 6.05, 7.3 * FRAME);
+        assert_eq!(points_of(&trail), [6.05, 6.0, 5.0]);
+    }
+
+    #[test]
+    fn a_trail_that_lost_every_place_comes_back_when_its_bullet_moves() {
+        let mut trail = Trail::new(look());
+        trail.add_point(Vec3::Z, 1.0);
+        trail.add_point(Vec3::Z, 2.0);
+        assert_eq!(points_of(&trail), [0.0; 0]);
         assert_eq!(trail.outline().corners, []);
+        trail.add_point(Vec3::Z, 2.1);
+        assert_eq!(points_of(&trail), [0.0; 0]);
+        trail.add_point(Vec3::Z * 1.01, 2.2);
+        assert_eq!(points_of(&trail), [1.01, 1.01]);
+    }
+    #[test]
+    fn the_way_from_the_muzzle_into_the_plane_of_the_fight_is_a_part_of_the_trail() {
+        let mut trail = Trail::new(look());
+        trail.add_point(Vec3::X * 0.5, 0.0);
+        trail.add_point(Vec3::ZERO, 0.0);
+        trail.add_point(Vec3::Z, FRAME);
+        assert_eq!(trail.points(), [Vec3::Z, Vec3::Z, Vec3::ZERO, Vec3::X * 0.5]);
     }
 }

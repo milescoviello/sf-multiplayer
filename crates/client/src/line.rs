@@ -1,6 +1,6 @@
 use std::f32::consts::{PI, TAU};
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 use crate::figure::Outline;
 
@@ -8,7 +8,7 @@ const POINTS_ARE_ONE_WITHIN_SQUARED: f32 = 1e-6;
 
 /// `LineRenderer` and `TrailRenderer` build their strips like this, seen from the camera, whose right is against z.
 pub struct Line<'a> {
-    pub points: &'a [Vec2],
+    pub points: &'a [Vec3],
     pub corner_vertices: i32,
     pub cap_vertices: i32,
 }
@@ -30,7 +30,10 @@ fn crossing(first: Vec2, second: Vec2) -> Vec2 {
     const PARALLEL_WITHIN: f32 = 1e-5;
     const COUNTS_FULLY_FROM: f32 = 1.0 / 50.0;
     const LONGEST: f32 = 4.0;
-    let slope = |side: Vec2| (side.x / -side.y).clamp(-STEEPEST, STEEPEST);
+    let slope = |side: Vec2| match side.x / -side.y {
+        nowhere if nowhere.is_nan() => -STEEPEST,
+        slope => slope.clamp(-STEEPEST, STEEPEST),
+    };
     let slopes = [slope(first), slope(second)];
     let heights = [first.y - slopes[0] * first.x, second.y - slopes[1] * second.x];
     if (slopes[0] - slopes[1]).abs() < PARALLEL_WITHIN {
@@ -44,21 +47,22 @@ fn crossing(first: Vec2, second: Vec2) -> Vec2 {
 }
 
 impl Shape {
-    fn of(points: &[Vec2]) -> Self {
-        let points: Vec<Vec2> = points.iter().map(|point| Vec2::new(-point.x, point.y)).collect();
-        let is_long = |way: Vec2| way.length_squared() >= POINTS_ARE_ONE_WITHIN_SQUARED;
+    fn of(points: &[Vec3]) -> Self {
+        let points: Vec<Vec3> = points.iter().map(|point| Vec3::new(-point.z, point.y, point.x)).collect();
+        let is_long = |way: Vec3| way.length_squared() >= POINTS_ARE_ONE_WITHIN_SQUARED;
         let (mut distances, mut sides) = (Vec::with_capacity(points.len()), Vec::with_capacity(points.len()));
-        let mut last = Vec2::X;
+        let mut last = Vec3::X;
         for index in 0..points.len() {
             let to = index.max(1);
             let way = points[to - 1] - points[to];
             distances.push(if index > 0 { way.length() } else { 0.0 });
-            let next = points.get(to + 1).map_or(Vec2::ZERO, |next| points[to] - *next);
+            let next = points.get(to + 1).map_or(Vec3::ZERO, |next| points[to] - *next);
             last = [way, next].into_iter().find(|way| is_long(*way)).unwrap_or(last);
-            sides.push(Vec2::new(-last.y, last.x).normalize());
+            sides.push(Vec2::new(-last.y, last.x).normalize_or_zero());
         }
         let miters = sides[1..].windows(2).map(|pair| crossing(-pair[0], -pair[1])).collect();
         let whole = distances.iter().sum::<f32>().max(POINTS_ARE_ONE_WITHIN_SQUARED);
+        let points = points.into_iter().map(Vec3::truncate).collect();
         Self { points, distances, sides, miters, whole }
     }
 
@@ -141,15 +145,16 @@ impl Line<'_> {
         let facing_one_way =
             |last: u32| if last.is_multiple_of(2) { [last - 1, last - 2, last] } else { [last - 2, last - 1, last] };
         let triangles = (2..corners.len() as u32).map(facing_one_way).collect();
-        let low = self.points.iter().copied().fold(Vec2::INFINITY, Vec2::min);
-        let high = self.points.iter().copied().fold(Vec2::NEG_INFINITY, Vec2::max);
-        Outline { corners, places_in_the_texture, triangles, middle: (low + high) / 2.0 }
+        let low = self.points.iter().copied().fold(Vec3::INFINITY, Vec3::min);
+        let high = self.points.iter().copied().fold(Vec3::NEG_INFINITY, Vec3::max);
+        let middle = (low + high) / 2.0;
+        Outline { corners, places_in_the_texture, triangles, middle: Vec2::new(middle.z, middle.y) }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use glam::Vec2;
+    use glam::{Vec2, Vec3};
 
     use super::Line;
     use crate::figure::Outline;
@@ -159,6 +164,10 @@ mod tests {
             let [a, b, c] = triangle.map(|corner| outline.corners[corner as usize]);
             (b - a).perp_dot(c - a) / 2.0
         })
+    }
+
+    fn flat<const N: usize>(points: [Vec2; N]) -> [Vec3; N] {
+        points.map(|point| Vec3::new(0.0, point.y, point.x))
     }
 
     fn area(outline: &Outline) -> f32 {
@@ -171,7 +180,7 @@ mod tests {
 
     #[test]
     fn a_straight_line_is_as_wide_as_its_curve_and_has_round_ends() {
-        let points = [Vec2::ZERO, Vec2::X * 4.0];
+        let points = flat([Vec2::ZERO, Vec2::X * 4.0]);
         let flat = Line { points: &points, corner_vertices: 0, cap_vertices: 0 }.outline(|way| 0.5 + way / 2.0);
         assert!((area(&flat) - 6.0).abs() < 1e-4, "{}", area(&flat));
         assert!((reach(&flat, Vec2::X) - 4.0).abs() < 1e-5 && (reach(&flat, Vec2::Y) - 1.0).abs() < 1e-5);
@@ -181,7 +190,7 @@ mod tests {
 
     #[test]
     fn a_picture_runs_along_the_whole_line_and_from_one_side_to_the_other() {
-        let points = [Vec2::ZERO, Vec2::X, Vec2::X * 4.0];
+        let points = flat([Vec2::ZERO, Vec2::X, Vec2::X * 4.0]);
         let places = |cap_vertices| {
             let line = Line { points: &points, corner_vertices: 0, cap_vertices }.outline(|_| 0.5);
             assert_eq!(line.corners.len(), line.places_in_the_texture.len());
@@ -195,7 +204,7 @@ mod tests {
 
     #[test]
     fn a_bend_turns_around_its_inner_corner() {
-        let points = [Vec2::ZERO, Vec2::X * 4.0, Vec2::new(4.0, 4.0)];
+        let points = flat([Vec2::ZERO, Vec2::X * 4.0, Vec2::new(4.0, 4.0)]);
         let bent = |corner_vertices| Line { points: &points, corner_vertices, cap_vertices: 0 }.outline(|_| 0.5);
         let (sharp, smooth) = (bent(0), bent(8));
         assert!((reach(&sharp, Vec2::new(1.0, -1.0)) - 5.0).abs() < 1e-4, "a miter reaches the outer corner");
@@ -206,15 +215,27 @@ mod tests {
 
     #[test]
     fn a_material_that_shows_one_side_shows_the_whole_line() {
-        let points = [Vec2::ZERO, Vec2::X * 4.0, Vec2::new(8.0, 1.0), Vec2::new(12.0, -1.0)];
+        let points = flat([Vec2::ZERO, Vec2::X * 4.0, Vec2::new(8.0, 1.0), Vec2::new(12.0, -1.0)]);
         let line = Line { points: &points, corner_vertices: 4, cap_vertices: 9 }.outline(|_| 0.5);
         assert!(turned_areas(&line).all(|area| area > -1e-6), "{:?}", turned_areas(&line).collect::<Vec<_>>());
     }
 
     #[test]
     fn points_at_one_place_do_no_harm() {
-        let points = [Vec2::ONE; 3];
+        let points = flat([Vec2::ONE; 3]);
         let outline = Line { points: &points, corner_vertices: 4, cap_vertices: 4 }.outline(|_| 0.1);
         assert!(outline.corners.iter().all(|corner| corner.is_finite()));
+    }
+    #[test]
+    fn a_stretch_into_the_depth_counts_for_the_width_and_has_none_itself() {
+        let points = [Vec3::ZERO, Vec3::Z * 3.0, Vec3::Z * 3.0 + Vec3::X];
+        for corner_vertices in [0, 3] {
+            let outline = Line { points: &points, corner_vertices, cap_vertices: 3 }.outline(|way| 1.0 - way);
+            assert!(outline.corners.iter().all(|corner| corner.is_finite()));
+            assert!((reach(&outline, Vec2::Y) - 1.0).abs() < 1e-5);
+            let before_the_depth = outline.corners.iter().filter(|corner| (corner.x - 3.0).abs() < 1e-5);
+            let widest = before_the_depth.map(|corner| corner.y.abs()).fold(0.0, f32::max);
+            assert!((0.2..0.6).contains(&widest), "{widest}");
+        }
     }
 }

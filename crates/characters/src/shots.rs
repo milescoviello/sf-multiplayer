@@ -128,6 +128,7 @@ pub struct Volley {
     pub source: Source,
     pub shooter: Option<usize>,
     pub root: Transform,
+    pub made_at: Vec3,
     pub age: f32,
     seconds_left: f32,
     pub bullets: Vec<Bullet>,
@@ -359,6 +360,7 @@ impl Brawl {
         self.throw_out_shells(Source::Shot(weapon));
         if self.anatomy.armory.get(weapon)?.shot.as_ref().is_some_and(|shot| !shot.flights.is_empty()) {
             self.fire_bullets(stage, Source::Shot(weapon), root, (Some(shooter), Some(shooter)), awakes);
+            self.volleys.last_mut()?.made_at = from;
             return None;
         }
         self.make_from(stage, Source::Shot(weapon), (from, root), Some(shooter), Birth { awakes, sticky: None })
@@ -434,6 +436,7 @@ impl Brawl {
             source,
             shooter,
             root,
+            made_at: root.position,
             age,
             seconds_left,
             bullets,

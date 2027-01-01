@@ -460,9 +460,8 @@ impl Devices {
                 let at = |node: usize| shown.world[node].translation.into();
                 let LineRenderer { positions, shared_material } =
                     SetLinePositions::from(look).update(look.material, shown.is_hurting, at);
-                let points: Vec<Vec2> = positions.iter().map(|at| Vec2::new(at.z, at.y)).collect();
                 let LineLook { corner_vertices, cap_vertices, .. } = *look;
-                let line = Line { points: &points, corner_vertices, cap_vertices };
+                let line = Line { points: &positions, corner_vertices, cap_vertices };
                 let outline = line.outline(|way| look.width * evaluate(&look.width_along, way) / 2.0);
                 (shared_material, outline)
             });

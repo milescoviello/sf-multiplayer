@@ -186,9 +186,9 @@ impl Show {
         }
     }
 
-    pub fn follow(&mut self, fight: &Fight, bursts: &[Burst], lit: &[Lit], seconds: f32) {
+    pub fn follow(&mut self, fight: &Fight, bursts: &[Burst], lit: &[Lit], [seconds, now]: [f32; 2]) {
         self.fade_the_copies(seconds);
-        self.props.shots.follow(&fight.brawl.volleys, bursts, seconds);
+        self.props.shots.follow(&fight.brawl.volleys, bursts, seconds, now);
         let hits = std::mem::take(&mut self.saw_hits);
         let things: Vec<_> =
             fight.made().chain(fight.spawned()).chain(fight.in_hands(&hits)).chain(fight.wings()).collect();
