@@ -206,13 +206,13 @@ impl PauseManager {
     }
 
     pub fn end_of_frame(&mut self) {
+        self.board.end_of_frame();
         for selection in std::mem::take(&mut self.selections) {
             match selection {
                 Selection::SelectMe(element) => set_selected(self, Some(element)),
                 Selection::Arrow(index) => self.go_back_from_the_arrow(index),
             }
         }
-        self.board.end_of_frame();
     }
 
     pub fn take_requests(&mut self) -> Vec<Request> {
