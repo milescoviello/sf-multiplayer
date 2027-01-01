@@ -1,8 +1,9 @@
-use sf_maps::UnityRandom;
+use sf_maps::{CallAction, Node, Part, PhysicsSettings, Tree, UnityRandom};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
+use sf_stage::{Frame, Happening, Level, Luck, Stage};
 use sf_unused_scripts::camera_color::CameraColor;
-use sf_unused_scripts::switched_off::{DisableIfPlayed, LaserSpecialBehaviour, ScaleRandomGameObjects};
+use sf_unused_scripts::switched_off::{LaserSpecialBehaviour, ScaleRandomGameObjects};
 
 use crate::answers::{compare, yes};
 use crate::bosses::{share, word, words};
@@ -58,11 +59,29 @@ fn parts_of_a_map_grow_and_spin_by_chance() {
 fn an_intro_plays_only_once() {
     compare("DisableIfPlayed", |dice, told| {
         dice.roll(1_000_000);
-        let intro = DisableIfPlayed { has_played: dice.chance() }.start();
-        if intro.starts_the_music {
-            told.say("music");
+        let settings = PhysicsSettings { gravity: -20.0, step_seconds: 1.0 / 60.0, layer_masks: vec![u32::MAX; 32] };
+        let mut stage = Stage::new(&settings);
+        stage.has_played = dice.chance();
+        let intro = Node {
+            name: "Intro".into(),
+            parent: None,
+            active: true,
+            layer: 0,
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            parts: vec![Part::DisableIfPlayed],
+            file_orders: vec![],
+        };
+        let tree = Tree { name: "Menu".into(), nodes: vec![intro] };
+        let mut level = Level::new(&mut stage, &tree, Luck::of(|_, [least, _]| least));
+        level.update(&mut stage, Frame::of(1.0 / 60.0));
+        for happening in &level.happened {
+            if matches!(happening, Happening::Called { action: CallAction::StartMusic, .. }) {
+                told.say("music");
+            }
         }
-        told.say(yes(intro.is_on));
+        told.say(yes(level.is_active(0)));
     });
 }
 

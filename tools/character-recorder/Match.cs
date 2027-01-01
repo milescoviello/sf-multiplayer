@@ -96,6 +96,7 @@ namespace CharacterRecorder
             if (_maps.Count > 0) ChooseTheMaps();
             NoteTheClock();
             NoteTheTree();
+            NoteTheIntro();
             NoteTheGenerator();
             // The game sets this right after it asks Steam for the player's number, which fails without Steam.
             typeof(GameManager).GetField("m_AnalyticsTrigger", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, AnalytcisTrigger.Instance);
@@ -124,6 +125,15 @@ namespace CharacterRecorder
             IntPtr body = RuntimeNumbers.EngineObject(UnityEngine.Object.FindObjectOfType<Rigidbody>());
             IntPtr scene = Marshal.ReadIntPtr(Marshal.ReadIntPtr(body, Actor), Scene);
             Out.WriteLine("tree " + Marshal.ReadInt32(Marshal.ReadIntPtr(scene, TreeOfMovingShapes), Steps));
+        }
+
+        private void NoteTheIntro()
+        {
+            GameObject intro = GameObject.Find("GameManagement/Intro");
+            if (intro == null) return;
+            FieldInfo counter = typeof(TimeEvent).GetField("counter", Hidden);
+            // An event that has fired no longer counts, so the one that fires last knows how long the intro runs.
+            Out.WriteLine("intro " + Bits.Of(intro.GetComponentsInChildren<TimeEvent>(true).Max(own => (float)counter.GetValue(own))));
         }
 
         private void NoteTheUnscaledTime()

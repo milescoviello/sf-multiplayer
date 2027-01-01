@@ -180,6 +180,7 @@ pub fn go_replay(game_data: &Path, path: &Path, speaker: Option<Speaker>) -> Res
 pub fn go_local(game_data: &Path, speaker: Option<Speaker>, bots: Option<Bots>) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
     let mut local_match = LocalMatch::open(&mut art, game_data)?;
+    local_match.game.stage.has_played = bots.is_some();
     if let Some(bots) = bots {
         local_match.let_bots_play(bots);
     }
@@ -395,8 +396,8 @@ impl Viewer {
                 open.painter.recorded_numbers = Some(recorded_numbers(&numbers, &self.art, &scene)?);
             }
         }
-        if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
-            view.map_sounds.enter(&scene);
+        if let Some((view, game)) = played(&mut self.online, &mut self.local_match) {
+            view.enter(&scene, game);
             let sounds = view.map_sounds.sounds();
             self.speaker.iter().for_each(|speaker| speaker.prepare(sounds.clone()));
         }
@@ -426,6 +427,8 @@ impl Viewer {
 
     fn update_the_music(&mut self, times: &Passed, is_quieted: bool) {
         let Some(speaker) = &self.speaker else { return };
+        let view = played(&mut self.online, &mut self.local_match).map(|(view, _)| view);
+        let starts = view.is_none_or(|view| view.starts_the_music);
         let random = match (&mut self.online, &mut self.local_match) {
             (Some(online), _) => &mut online.game.stage.random,
             (None, Some(local_match)) => &mut local_match.game.stage.random,
@@ -434,6 +437,9 @@ impl Viewer {
         if self.soundtrack.is_none() {
             self.soundtrack = speaker.take_the_music().map(|(music, curve)| Soundtrack::new(music, curve, random));
             self.soundtrack.iter_mut().for_each(|own| own.set_volumes(self.options.volumes()));
+        }
+        if let Some(own) = self.soundtrack.as_mut().filter(|own| starts && !own.music.has_started()) {
+            own.music.start_music();
         }
         let seconds = Seconds { delta: times.seconds, unscaled: times.unscaled_seconds };
         self.soundtrack.iter_mut().for_each(|own| own.update(speaker, seconds, is_quieted, random));

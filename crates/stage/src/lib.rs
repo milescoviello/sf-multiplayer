@@ -23,9 +23,9 @@ pub use moment::Moment;
 pub use people::People;
 pub use picture_noise::PictureNoise;
 pub use scripts::{
-    AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, Hand, IceDestructionAudio, PhysicsAnimation,
-    PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble, ShrinkOverTime, Spin, Surroundings, Wobble,
-    WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava, torque_into_the_velocity,
+    AnimationTarget, AnyInputEvent, CodeAnimation, CodeStateAnimation, Coroutines, Hand, IceDestructionAudio,
+    PhysicsAnimation, PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble, ShrinkOverTime, Spin,
+    Surroundings, Wobble, WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava, torque_into_the_velocity,
 };
 
 use sf_maps::{
@@ -128,6 +128,8 @@ pub struct Stage {
     pub random: UnityRandom,
     pub side: Side,
     pub left_out: Vec<String>,
+    pub any_input: bool,
+    pub has_played: bool,
     constant_forces: Vec<(BodyId, ConstantForce)>,
     switched_on: u64,
 }
@@ -210,6 +212,8 @@ impl Stage {
             random: UnityRandom::new(0),
             side: Side::default(),
             left_out: vec![],
+            any_input: false,
+            has_played: false,
             constant_forces: vec![],
             switched_on: 0,
         }

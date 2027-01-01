@@ -54,6 +54,10 @@ impl MusicHandler {
         }
     }
 
+    pub fn has_started(&self) -> bool {
+        self.has_started
+    }
+
     pub fn start_music(&mut self) {
         self.has_started = true;
         self.au.play();

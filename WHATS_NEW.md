@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: the game's intro
+
+- The client without Unity begins with the intro of the game: both logos with their sounds, then the curtain rises and the
+  music starts. Any key or button skips it, as in the game. After a match it does not come again.
+
 ## 2026-12-31: old shots go with their map
 
 - Arrows, spears and the blocks of the boss that a fight leaves behind shrink and are gone a second after the map changed,

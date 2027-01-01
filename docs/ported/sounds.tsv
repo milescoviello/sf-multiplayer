@@ -38,4 +38,4 @@ SoundPan..ctor	inline	crates/client/src/sound_pan.rs#update	nothing to set	recor
 SoundPan.Start	inline	crates/client/src/map_sounds.rs#source_of	finds its source	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 SoundPan.Update	port	crates/client/src/sound_pan.rs#update		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 MapInfo.Start	port	crates/client/src/map_info.rs#start	with GameMap::can_spawn_bots	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
-DisableIfPlayed.Start	port	crates/unused-scripts/src/switched_off.rs::DisableIfPlayed::start	the game's intro, which the client does not show yet (#690)	recorded in crates/game/tests/scripts/answers.tsv#DisableIfPlayed
+DisableIfPlayed.Start	port	crates/stage/src/scripts/disable_if_played.rs::DisableIfPlayed::start		recorded in crates/game/tests/scripts/answers.tsv#DisableIfPlayed

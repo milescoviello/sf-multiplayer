@@ -295,9 +295,9 @@ EnableIfAttacking.Start	inline	crates/unused-scripts/src/switches.rs::EnableIfAt
 EnableIfAttacking.Update	port	crates/unused-scripts/src/switches.rs::EnableIfAttacking::update		recorded in crates/game/tests/scripts/answers.tsv#EnableIfAttacking
 EnableParticlesByRaycast.Start	inline	crates/unused-scripts/src/switches.rs::EnableParticlesByRaycast::update	the particles are handed in	recorded in crates/game/tests/scripts/answers.tsv#EnableParticlesByRaycast
 EnableParticlesByRaycast.Update	port	crates/unused-scripts/src/switches.rs::EnableParticlesByRaycast::update		recorded in crates/game/tests/scripts/answers.tsv#EnableParticlesByRaycast
-AnyInputEvent..ctor	inline	crates/unused-scripts/src/switches.rs::AnyInputEvent::update	has no values	recorded in crates/game/tests/scripts/answers.tsv#AnyInputEvent
-AnyInputEvent.Start	inline	crates/unused-scripts/src/switches.rs::AnyInputEvent::update	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#AnyInputEvent
-AnyInputEvent.Update	port	crates/unused-scripts/src/switches.rs::AnyInputEvent::update		recorded in crates/game/tests/scripts/answers.tsv#AnyInputEvent
+AnyInputEvent..ctor	inline	crates/stage/src/scripts/any_input_event.rs::AnyInputEvent::is_invoked	has no values	recorded in crates/game/tests/scripts/answers.tsv#AnyInputEvent
+AnyInputEvent.Start	inline	crates/stage/src/scripts/any_input_event.rs::AnyInputEvent::is_invoked	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#AnyInputEvent
+AnyInputEvent.Update	port	crates/stage/src/scripts/any_input_event.rs::AnyInputEvent::is_invoked		recorded in crates/game/tests/scripts/answers.tsv#AnyInputEvent
 DirectoryExtensions.Merge	port	crates/unused-scripts/src/extensions.rs#merge		recorded in crates/game/tests/scripts/answers.tsv#DirectoryExtensions.Merge
 ObjectExtensions.FetchComponent	port	crates/unused-scripts/src/extensions.rs#fetch_component		recorded in crates/game/tests/scripts/answers.tsv#ObjectExtensions.FetchComponent
 ObjectExtensions.SetRectWidth	port	crates/unused-scripts/src/extensions.rs::RectTransform::set_rect_width		recorded in crates/game/tests/scripts/answers.tsv#ObjectExtensions.SetRectWidth

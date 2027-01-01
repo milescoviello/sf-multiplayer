@@ -20,6 +20,7 @@ struct InTheScene {
 struct Canvas {
     board: Board,
     name: &'static str,
+    is_moved_by_the_scene: bool,
     in_the_scene: Vec<InTheScene>,
 }
 
@@ -28,7 +29,7 @@ impl Canvas {
         let screen = art.screen(name)?;
         let mut board = Board::new(art, screen);
         board.show(0, false);
-        Ok(Self { board, name, in_the_scene: vec![] })
+        Ok(Self { board, name, is_moved_by_the_scene: false, in_the_scene: vec![] })
     }
 
     fn find(&self, text: &str) -> Result<usize, Box<dyn Error>> {
@@ -50,7 +51,7 @@ impl Canvas {
             let is_gone = own.has_a_body && scene.added.bodies[own.node].is_none();
             self.board.show(own.element, scene.tree.nodes[own.node].active && !is_gone);
             let place = scene.place_of(own.node).position;
-            if own.has_a_body && place != own.start {
+            if (own.has_a_body || self.is_moved_by_the_scene) && place != own.start {
                 self.board.hold_at(own.element, drawn(place));
             }
         }
@@ -76,6 +77,7 @@ impl Canvas {
 
 pub struct OnlineRoom {
     counters: [(Canvas, usize); 2],
+    intro: Canvas,
     signs_on_the_boxes: Canvas,
     server: Canvas,
     wait: usize,
@@ -84,6 +86,7 @@ pub struct OnlineRoom {
 impl OnlineRoom {
     pub fn new(art: &mut Art) -> Result<Self, Box<dyn Error>> {
         let signs_on_the_boxes = Canvas::new(art, "Map")?;
+        let intro = Canvas { is_moved_by_the_scene: true, ..Canvas::new(art, "Intro")? };
         let mut counter = |canvas: &'static str, text: &str| -> Result<(Canvas, usize), Box<dyn Error>> {
             let canvas = Canvas::new(art, canvas)?;
             let text = canvas.find(text)?;
@@ -91,15 +94,16 @@ impl OnlineRoom {
         };
         let counters = [counter("LocalCanvas", "Nr")?, counter("OnlineCanvas", "LocalNR")?];
         let (server, wait) = counter("ServerCanvas", "Wait")?;
-        Ok(Self { counters, signs_on_the_boxes, server, wait })
+        Ok(Self { counters, intro, signs_on_the_boxes, server, wait })
     }
 
     fn canvases(&self) -> impl Iterator<Item = &Canvas> {
-        self.counters.iter().map(|(canvas, _)| canvas).chain([&self.signs_on_the_boxes, &self.server])
+        self.counters.iter().map(|(canvas, _)| canvas).chain([&self.signs_on_the_boxes, &self.server, &self.intro])
     }
 
     fn canvases_mut(&mut self) -> impl Iterator<Item = &mut Canvas> {
-        self.counters.iter_mut().map(|(canvas, _)| canvas).chain([&mut self.signs_on_the_boxes, &mut self.server])
+        let others = [&mut self.signs_on_the_boxes, &mut self.server, &mut self.intro];
+        self.counters.iter_mut().map(|(canvas, _)| canvas).chain(others)
     }
 
     pub fn boards(&self) -> impl Iterator<Item = &Board> {
@@ -114,6 +118,7 @@ impl OnlineRoom {
             canvas.step(frame, scene);
         }
         self.signs_on_the_boxes.step(frame, scene);
+        self.intro.step(frame, scene);
         if self.server.step(frame, scene) {
             const NOBODY_TO_INVITE_THROUGH_STEAM: LobbyType = LobbyType::Public;
             server_lobby_text_ui::on_enable(&mut self.server.board, self.wait, NOBODY_TO_INVITE_THROUGH_STEAM);

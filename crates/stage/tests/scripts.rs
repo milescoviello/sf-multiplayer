@@ -49,9 +49,15 @@ fn block(size: [f32; 3], enabled: bool) -> Part {
     Part::Collider(Collider { file_order: 0, shape, trigger: false, enabled, surface, hazard: None })
 }
 
+fn empty_stage() -> Stage {
+    Stage::new(&PhysicsSettings { gravity: -20.0, step_seconds: 0.01666, layer_masks: vec![u32::MAX; 32] })
+}
+
 fn level(nodes: Vec<Node>) -> (Stage, Level) {
-    let settings = PhysicsSettings { gravity: -20.0, step_seconds: 0.01666, layer_masks: vec![u32::MAX; 32] };
-    let mut stage = Stage::new(&settings);
+    level_on(empty_stage(), nodes)
+}
+
+fn level_on(mut stage: Stage, nodes: Vec<Node>) -> (Stage, Level) {
     let level = Level::new(&mut stage, &Tree { name: "Level".into(), nodes }, Luck::of(|_, [least, _]| least));
     (stage, level)
 }
@@ -576,4 +582,49 @@ fn a_treadmill_pushes_a_person_the_way_of_the_side_on_which_the_first_limb_is() 
         stage.scene.bodies[level.added.bodies[2].expect("a head")].velocity.z
     };
     assert!(pushed([1, 2]) > 0.1 && pushed([2, 1]) < -0.1, "{} {}", pushed([1, 2]), pushed([2, 1]));
+}
+
+#[test]
+fn any_button_hides_the_intro_and_starts_the_music_after_the_first_frames() {
+    const FRAMES_AFTER_THE_FIRST: usize = 5;
+    let call = |action| Call { node: 0, action };
+    let seconds = 1.5;
+    let event = Part::TimeEvent {
+        seconds,
+        calls: vec![Call { node: 1, action: CallAction::SetActive { on: true } }],
+        repeat: false,
+        disable_after: f32::MAX,
+        once: false,
+        enabled: true,
+    };
+    let any_input = Part::AnyInputEvent {
+        calls: vec![
+            call(CallAction::StopAndHideTimeEvent),
+            call(CallAction::PlayOneShot { clip: 7 }),
+            call(CallAction::StartMusic),
+        ],
+    };
+    let logo = Node { parent: Some(0), active: false, ..node("Logo", [0.0; 3], vec![]) };
+    let nodes = vec![node("Intro", [0.0; 3], vec![event, any_input, Part::DisableIfPlayed]), logo];
+
+    let (mut stage, mut watched) = level(nodes.clone());
+    play(&mut stage, &mut watched, (seconds / FRAME_SECONDS) as usize + 2);
+    assert!(
+        watched.is_active(1) && watched.happened.is_empty(),
+        "the logo shows, and the music waits for the last event"
+    );
+
+    let (mut stage, mut skipped) = level(nodes.clone());
+    stage.any_input = true;
+    play(&mut stage, &mut skipped, FRAMES_AFTER_THE_FIRST);
+    assert!(skipped.is_active(0), "a button that was still down when the game started is no wish to skip it");
+    play(&mut stage, &mut skipped, 1);
+    let heard =
+        skipped.happened.iter().map(|what| matches!(what, Happening::Called { action: CallAction::StartMusic, .. }));
+    assert_eq!((skipped.is_active(0), heard.collect::<Vec<_>>()), (false, vec![true]), "what is hidden makes no sound");
+
+    let mut after_a_match = empty_stage();
+    after_a_match.has_played = true;
+    let (_, again) = level_on(after_a_match, nodes);
+    assert!(!again.is_active(0), "it does not come again after a match");
 }

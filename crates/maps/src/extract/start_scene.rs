@@ -9,8 +9,8 @@ use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 use crate::weapon_tiers::WeaponTiers;
 
 const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
-const UNDER_THE_MANAGER: [&str; 5] = ["LocalCanvas", "OnlineCanvas", "ServerCanvas", "blocks", "Map"];
-pub(crate) const DRAWN_WITH_THE_ROOM: [&str; 2] = ["Map", "ServerCanvas"];
+const UNDER_THE_MANAGER: [&str; 6] = ["Intro", "LocalCanvas", "OnlineCanvas", "ServerCanvas", "blocks", "Map"];
+pub(crate) const DRAWN_WITH_THE_ROOM: [&str; 3] = ["Map", "ServerCanvas", "Intro"];
 const SWITCHES_THE_ROOM_ON: &str = "EnableObjects";
 pub(crate) const STATISTICS_SCENE: u32 = 102;
 

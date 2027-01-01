@@ -5,6 +5,7 @@ mod add_shake;
 mod animation_events;
 mod animation_target;
 mod animator;
+mod any_input_event;
 mod billboard;
 mod blink_object;
 mod code_animation;
@@ -14,6 +15,7 @@ mod coroutines;
 mod count_down;
 mod destructible_piece;
 mod destruction_group;
+mod disable_if_played;
 mod enable_after_frame;
 mod enable_object;
 mod enable_objects_per_player;
@@ -66,12 +68,14 @@ use add_force_to_all_rigidbody_children::AddForceToAllRigidbodyChildren;
 use add_shake::AddShake;
 use animation_events::AnimationEvents;
 use animator::Animator;
+pub use any_input_event::AnyInputEvent;
 use billboard::Billboard;
 use blink_object::BlinkObject;
 use collision_event::CollisionEvent;
 use count_down::CountDown;
 use destructible_piece::DestructiblePiece;
 use destruction_group::DestructionGroup;
+use disable_if_played::DisableIfPlayed;
 use enable_after_frame::EnableAfterFrame;
 use enable_object::EnableObject;
 use falling_rock::FallingRock;
@@ -182,6 +186,7 @@ pub trait Script: Copied + Send {
     fn set_state1(&mut self, _: bool) {}
     fn set_flag(&mut self, _: bool) {}
     fn set_new_position_index(&mut self, _: usize) {}
+    fn set_counter(&mut self, _: f32) {}
     fn weapon_pick_up(&mut self) -> Option<&mut WeaponPickUp> {
         None
     }
@@ -319,6 +324,13 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             called: false,
             enabled: *enabled,
         }),
+        Part::AnyInputEvent { calls } => {
+            Box::new(AnyInputEvent { any_input_event: calls.clone(), frames: 0, enabled: true })
+        }
+        Part::DisableIfPlayed => {
+            DisableIfPlayed::start(moment);
+            return None;
+        }
         Part::OutOfBoundsEvent { calls, min, max } => {
             Box::new(OutOfBoundsEvent { event: calls.clone(), min: *min, max: *max, has_called_event: false })
         }
@@ -390,7 +402,10 @@ pub fn act_on_an_object(action: CallAction, moment: &mut Moment) {
         CallAction::EnableCollider { on } => moment.switch_colliders(on),
         CallAction::PlayParticles => moment.play_particles(moment.node),
         CallAction::StopParticles => moment.happened.push(Happening::StoppedParticles { node: moment.node }),
-        CallAction::Explode { .. }
+        CallAction::PlayOneShot { .. } if !moment.is_active() => {}
+        CallAction::PlayOneShot { .. }
+        | CallAction::StartMusic
+        | CallAction::Explode { .. }
         | CallAction::Shake { .. }
         | CallAction::DamageEvent
         | CallAction::ForceEvent

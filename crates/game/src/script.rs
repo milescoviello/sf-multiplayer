@@ -5,6 +5,7 @@ use sf_maps::UnityRandom;
 
 use crate::controller_handler::Device;
 use crate::game::{Controls, Game, Passed};
+use crate::time_manager::TimeManager;
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 const BODIES_OF_THE_RECORDER: usize = 400;
@@ -27,6 +28,7 @@ pub struct Script {
     acts: Vec<Act>,
     maps: Vec<String>,
     clock: Option<[f64; 2]>,
+    seconds_of_the_intro: Option<f32>,
     steps_of_the_tree: usize,
     recorded: Vec<Recorded>,
     frame: usize,
@@ -91,6 +93,7 @@ impl Script {
             acts,
             maps,
             clock: None,
+            seconds_of_the_intro: None,
             steps_of_the_tree: 0,
             recorded: vec![],
             frame: 0,
@@ -110,6 +113,7 @@ impl Script {
                     let [now, fixed] = [now, fixed].map(|word| u64::from_str_radix(word, 16).ok().map(f64::from_bits));
                     self.clock = now.zip(fixed).map(<[f64; 2]>::from);
                 }
+                ["intro", seconds] => self.seconds_of_the_intro = bits(seconds),
                 ["tree", steps] => {
                     self.steps_of_the_tree = steps.parse().map_err(|_| format!("not the steps of a tree: {line}"))?;
                 }
@@ -159,12 +163,25 @@ impl Script {
         game.stage.scene.number_the_bodies_elsewhere();
         let mut clock = game.clock;
         (clock.time, clock.fixed_time) = (time, fixed_time);
-        let mut waited = 0;
-        while waited < FRAMES_AFTER_THEM
-            || (game.clock.share_of_a_step() - clock.share_of_a_step()).abs() > CLOSE_ENOUGH_IN_STEPS
-        {
+        let mut waiting = game.clock;
+        let is_close =
+            |now: &TimeManager| (now.share_of_a_step() - clock.share_of_a_step()).abs() <= CLOSE_ENOUGH_IN_STEPS;
+        let of_the_intro = self.seconds_of_the_intro.map(|seconds| (seconds / FRAME_SECONDS).ceil() as usize);
+        let least = of_the_intro.map_or(FRAMES_AFTER_THEM, |frames| frames.max(FRAMES_AFTER_THEM));
+        let mut frames = 0;
+        while frames < least || !is_close(&waiting) {
+            waiting.pass(FRAME_SECONDS, FRAME_SECONDS);
+            while waiting.step_fixed_time(game.time.time_scale) {}
+            frames += 1;
+        }
+        for left in (1..=frames).rev() {
+            if of_the_intro == Some(left) {
+                game.show_the_intro();
+            }
             game.frame(FRAME_SECONDS, &Controls::default());
-            waited += 1;
+        }
+        if let Some(seconds) = self.seconds_of_the_intro {
+            game.say_the_intro_has_run_for(seconds);
         }
         game.clock = clock;
         game.brawl.clock = time;
@@ -203,6 +220,7 @@ impl Script {
         game.mouse_is_over_the_window = recorded.as_ref().is_none_or(|recorded| recorded.mouse_is_over_the_window);
         let passed = recorded.map_or_else(|| game.passed_in(FRAME_SECONDS), |recorded| recorded.passed);
         let controls = self.controls();
+        game.stage.any_input = !controls.pressed.is_empty();
         game.fixed_update(&passed);
         game.update(&passed, &controls);
         Some(passed)

@@ -793,6 +793,12 @@ impl Level {
         self.act(stage, seconds, asked);
     }
 
+    pub fn set_counters_under(&mut self, stage: &mut Stage, top: usize, seconds: f32) {
+        for node in self.nodes_under(top) {
+            self.run_at(stage, node, 0.0, |script, _| script.set_counter(seconds));
+        }
+    }
+
     pub fn act_at(&mut self, stage: &mut Stage, node: usize, seconds: f32, act: impl FnOnce(&mut Moment)) {
         let mut moment = self.moment(stage, node, seconds);
         act(&mut moment);
