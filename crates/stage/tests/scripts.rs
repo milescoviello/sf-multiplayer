@@ -468,21 +468,26 @@ fn a_ghost_platform_that_appears_starts_to_grow_in_the_next_frame() {
 
 #[test]
 fn a_countdown_waits_three_frames_and_then_for_the_real_clock() {
-    let calls = vec![Call { node: 0, action: CallAction::CountDown }];
-    let (repeat, disable_after, once, enabled) = (false, f32::INFINITY, false, true);
-    let starts = Part::TimeEvent { seconds: 0.0, calls, repeat, disable_after, once, enabled };
-    let counts = Part::CountsDown { shows: [1, 2, 3, 4], seconds_each: 0.5 };
-    let digit = || Node { active: false, ..node("Digit", [0.0; 3], vec![]) };
-    let (mut stage, mut level) =
-        level(vec![node("Count", [0.0; 3], vec![starts, counts]), digit(), digit(), digit(), digit()]);
-    let mut shown = [0; 4];
-    for frame in 1..70 {
-        level.update(&mut stage, Frame { unscaled_seconds: 2.0 * FRAME_SECONDS, ..Frame::of(FRAME_SECONDS) });
-        for (first, digit) in shown.iter_mut().zip(&level.tree.nodes[1..]) {
-            *first = if digit.active && *first == 0 { frame } else { *first };
+    let shown_when = |realtime_seconds: Option<f32>| {
+        let calls = vec![Call { node: 0, action: CallAction::CountDown }];
+        let (repeat, disable_after, once, enabled) = (false, f32::INFINITY, false, true);
+        let starts = Part::TimeEvent { seconds: 0.0, calls, repeat, disable_after, once, enabled };
+        let counts = Part::CountsDown { shows: [1, 2, 3, 4], seconds_each: 0.5 };
+        let digit = || Node { active: false, ..node("Digit", [0.0; 3], vec![]) };
+        let (mut stage, mut level) =
+            level(vec![node("Count", [0.0; 3], vec![starts, counts]), digit(), digit(), digit(), digit()]);
+        stage.realtime_seconds = realtime_seconds;
+        let mut shown = [0; 4];
+        for frame in 1..70 {
+            level.update(&mut stage, Frame { unscaled_seconds: 2.0 * FRAME_SECONDS, ..Frame::of(FRAME_SECONDS) });
+            for (first, digit) in shown.iter_mut().zip(&level.tree.nodes[1..]) {
+                *first = if digit.active && *first == 0 { frame } else { *first };
+            }
         }
-    }
-    assert_eq!(shown, [4, 20, 36, 52]);
+        shown
+    };
+    assert_eq!(shown_when(None), [4, 20, 36, 52]);
+    assert_eq!(shown_when(Some(2.0 * FRAME_SECONDS)), [4, 19, 34, 49]);
 }
 
 #[test]
@@ -672,11 +677,13 @@ fn an_event_stops_a_wave_and_its_rings_and_starts_a_clip_in_the_next_frame() {
     let places = |level: &Level| [1, 2].map(|node| level.place_of(node).position);
     let at = places(&level);
     assert!(at[0].z > 0.5 && at[1].y > 0.0, "{at:?}");
+    let laugh = level.happened.pop();
+    assert!(matches!(laugh, Some(Happening::PlayedOneShot { node: 4, .. })), "{laugh:?}");
     let heard = format!("{:?}", std::mem::take(&mut level.happened));
     let called = |node, action| Happening::Called { node, action };
     let wanted = [called(3, CallAction::PlayOneShot { clip: 7 }), called(4, CallAction::PlaySound)];
     assert_eq!(heard, format!("{wanted:?}"));
     play(&mut stage, &mut level, 3);
     assert_eq!(places(&level), at);
-    assert!(matches!(level.happened[..], [Happening::PlayedOneShot { node: 4, .. }]), "{:?}", level.happened);
+    assert!(level.happened.is_empty(), "{:?}", level.happened);
 }

@@ -23,9 +23,10 @@ pub use moment::Moment;
 pub use people::People;
 pub use picture_noise::PictureNoise;
 pub use scripts::{
-    AnimationTarget, AnyInputEvent, CodeAnimation, CodeStateAnimation, Coroutines, Hand, IceDestructionAudio,
-    PhysicsAnimation, PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble, ShrinkOverTime, Spin,
-    Surroundings, Wobble, WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava, torque_into_the_velocity,
+    AnimationTarget, AnyInputEvent, CodeAnimation, CodeStateAnimation, Coroutines, CountDown, Hand,
+    IceDestructionAudio, PhysicsAnimation, PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble,
+    ShrinkOverTime, Spin, Surroundings, Wobble, WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava,
+    torque_into_the_velocity,
 };
 
 use sf_maps::{
@@ -130,6 +131,7 @@ pub struct Stage {
     pub left_out: Vec<String>,
     pub any_input: bool,
     pub has_played: bool,
+    pub realtime_seconds: Option<f32>,
     constant_forces: Vec<(BodyId, ConstantForce)>,
     switched_on: u64,
 }
@@ -214,6 +216,7 @@ impl Stage {
             left_out: vec![],
             any_input: false,
             has_played: false,
+            realtime_seconds: None,
             constant_forces: vec![],
             switched_on: 0,
         }
@@ -579,10 +582,17 @@ impl Stage {
             projection_distance: joint.projection_distance,
         });
         for (body, object) in std::iter::once((body, place)).chain(other) {
-            self.scene.place(body, &object.pose());
-            self.scene.stored_places.insert(body, object.own());
+            self.fetch_pose_from_transform(body, object);
         }
         tied
+    }
+
+    pub(crate) fn fetch_pose_from_transform(&mut self, body: BodyId, object: &Object) {
+        self.scene.place(body, &object.pose());
+        self.scene.stored_places.insert(body, object.own());
+        if self.scene.bodies[body].is_kinematic {
+            self.scene.wake_with_its_object(body);
+        }
     }
 
     pub fn step(&mut self) {

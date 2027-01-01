@@ -227,6 +227,7 @@ impl Game {
         self.manager.routines_to_resume = self.manager.routines.len();
         self.realtime += f64::from(passed.realtime_seconds);
         self.realtime_seconds = passed.realtime_seconds;
+        self.stage.realtime_seconds = Some(passed.realtime_seconds);
         self.load_the_scene_asked_for();
         self.start_what_was_made();
         self.pass_the_fixed_steps(passed);

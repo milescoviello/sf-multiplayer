@@ -7,7 +7,6 @@ use crate::moment::Moment;
 #[derive(Clone)]
 pub struct PlayRandomClip {
     clips: i32,
-    enabled: bool,
     starts: bool,
 }
 
@@ -22,22 +21,19 @@ impl PlayRandomClip {
     }
 
     pub(super) fn switched_off(clips: i32) -> Self {
-        Self { clips, enabled: false, starts: false }
+        Self { clips, starts: false }
     }
 }
 
+/// The engine starts a script that was switched on during the updates right after all of them.
 impl Script for PlayRandomClip {
-    fn begin_a_frame(&mut self, _: f32) {
-        self.starts = std::mem::take(&mut self.enabled);
+    fn called(&mut self, action: CallAction, _: &mut Moment) {
+        self.starts |= action == CallAction::EnableRandomClip;
     }
 
-    fn update(&mut self, moment: &mut Moment) {
+    fn after_the_updates(&mut self, moment: &mut Moment) {
         if std::mem::take(&mut self.starts) {
             Self::start(self.clips, moment);
         }
-    }
-
-    fn called(&mut self, action: CallAction, _: &mut Moment) {
-        self.enabled |= action == CallAction::EnableRandomClip;
     }
 }

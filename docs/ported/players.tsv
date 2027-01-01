@@ -314,10 +314,10 @@ BossTimer..ctor	inline	crates/characters/src/boss_timer.rs::BossTimer::connect_w
 BossTimer.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::update_the_timer	finds the fighting of its player	alike in matches/boss-bars
 BossTimer.ConnectWeapon	port	crates/characters/src/boss_timer.rs::BossTimer::connect_weapon		alike in matches/boss-bars
 BossTimer.Update	port	crates/characters/src/boss_timer.rs::BossTimer::update		alike in matches/boss-bars
-CountDown..ctor	inline	crates/characters/src/count_down.rs::CountDown::count	the seconds of a message are a constant	recorded in crates/game/tests/scripts/answers.tsv#CountDown
-CountDown.Countdown	port	crates/characters/src/count_down.rs::CountDown::countdown		recorded in crates/game/tests/scripts/answers.tsv#CountDown
-CountDown.Count	inline	crates/characters/src/count_down.rs::CountDown::countdown	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#CountDown
-CountDown.<Count>c__Iterator0.MoveNext	port	crates/characters/src/count_down.rs::CountDown::count		recorded in crates/game/tests/scripts/answers.tsv#CountDown
+CountDown..ctor	inline	crates/stage/src/scripts/count_down.rs::CountDown::new	the seconds of a message	recorded in crates/game/tests/scripts/answers.tsv#CountDown
+CountDown.Countdown	port	crates/stage/src/scripts/count_down.rs::CountDown::countdown		recorded in crates/game/tests/scripts/answers.tsv#CountDown
+CountDown.Count	inline	crates/stage/src/scripts/count_down.rs::CountDown::countdown	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#CountDown
+CountDown.<Count>c__Iterator0.MoveNext	port	crates/stage/src/scripts/count_down.rs::CountDown::count		recorded in crates/game/tests/scripts/answers.tsv#CountDown
 SetImageColorByID..ctor	inline	crates/client/src/board.rs::Board::color_by_id	the colors come from the game
 SetImageColorByID.Start	port	crates/client/src/board.rs::Board::color_by_id
 SetImageColorByID.Update	inline	crates/client/src/board.rs::Board::color_by_id	empty in the game

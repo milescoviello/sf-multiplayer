@@ -72,7 +72,8 @@ pub use any_input_event::AnyInputEvent;
 use billboard::Billboard;
 use blink_object::BlinkObject;
 use collision_event::CollisionEvent;
-use count_down::CountDown;
+pub use count_down::CountDown;
+use count_down::CountDownOfAMap;
 use destructible_piece::DestructiblePiece;
 use destruction_group::DestructionGroup;
 use disable_if_played::DisableIfPlayed;
@@ -303,7 +304,7 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::SetPositionByRayCast { target } => Box::new(SetPositionByRayCast { target: *target as usize }),
         Part::SetScaleByRayCast => Box::new(SetScaleByRayCast),
         Part::CountsDown { shows, seconds_each } => {
-            Box::new(CountDown::new(shows.map(|node| node as usize), *seconds_each))
+            Box::new(CountDownOfAMap::new(shows.map(|node| node as usize), *seconds_each))
         }
         Part::Blinks { node, on_seconds, off_seconds } => {
             Box::new(BlinkObject::new(*node as usize, *on_seconds, *off_seconds))

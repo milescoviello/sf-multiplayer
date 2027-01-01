@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: things lie and hang on maps as in the game
+
+- Weapons, crates and fighters on chains, wheels and hanging platforms end up exactly where the game puts them, also
+  while the map leaves. 14 recorded fights on such maps went another way after a few seconds.
+- What lies still and is hit or pushed wakes in the order of the game, so piles fall the same way.
+- On the Halloween maps the countdown and the laugh come in the frame in which the game has them.
+
 ## 2027-01-01: the ice pulses
 
 - In the client without Unity the background of the ice and Christmas maps pulses a little, twice a second, as in the game. It
