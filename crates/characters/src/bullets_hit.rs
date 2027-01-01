@@ -122,7 +122,7 @@ impl Range {
     }
 
     fn holder(&self) -> Holder {
-        Holder::new(&self.flight, &self.volley.root)
+        self.volley.holder(&self.flight)
     }
 
     fn weigh(&mut self, body: BodyId, mass: f32, is_kinematic: bool) {

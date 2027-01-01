@@ -41,6 +41,7 @@ struct Flying {
     volley: u64,
     source: Source,
     root: Affine3A,
+    size: Vec3,
     bullets: Vec<Bullet>,
     seen: Seen,
     world: Vec<Affine3A>,
@@ -231,14 +232,14 @@ impl Kind {
         bullet.state == BulletState::Gone || (bullet.burst_toward.is_some() && ended())
     }
 
-    fn world(&self, root: Affine3A, bullets: &[Bullet], locals: &[Affine3A]) -> Vec<Affine3A> {
+    fn world(&self, (root, size): (Affine3A, Vec3), bullets: &[Bullet], locals: &[Affine3A]) -> Vec<Affine3A> {
         self.sight.placed.changed_with_locals(locals, |node, mut placed| {
             if node == 0 {
-                placed = root * placed;
+                placed = root * Affine3A::from_scale(size) * placed;
             }
             if let Some(index) = self.flights.iter().position(|flight| flight.node == node) {
                 let (own_scale, ..) = locals[node].to_scale_rotation_translation();
-                placed = place(&bullets[index]) * Affine3A::from_scale(own_scale);
+                placed = place(&bullets[index]) * Affine3A::from_scale(size * own_scale);
             }
             if let Some(index) = self.bursts.iter().position(|burst| *burst == Some(node)) {
                 let (scale, turn, _) = placed.to_scale_rotation_translation();
@@ -278,7 +279,8 @@ impl Shots {
         let root = Affine3A::from_rotation_translation(turn, Vec3::from_array(position.to_array()));
         let active = kind.active.clone();
         let locals = kind.locals.clone();
-        let world = kind.world(root, &volley.bullets, &locals);
+        let size = Vec3::from_array(volley.size.to_array());
+        let world = kind.world((root, size), &volley.bullets, &locals);
         let seen = kind.sight.begin(&world, self.gravity, &mut self.random);
         let (id, source, bullets) = (volley.id, volley.source, volley.bullets.clone());
         let (drawable_enabled, particles_enabled) = (kind.drawable_enabled.clone(), kind.particles_enabled.clone());
@@ -287,6 +289,7 @@ impl Shots {
             volley: id,
             source,
             root,
+            size,
             bullets,
             seen,
             world,
@@ -322,6 +325,7 @@ impl Shots {
             flying.age += seconds;
             if let Some(own) = volleys.iter().find(|volley| volley.id == flying.volley) {
                 flying.bullets.clone_from(&own.bullets);
+                flying.size = Vec3::from_array(own.size.to_array());
                 return true;
             }
             flying.bullets.iter_mut().for_each(|bullet| bullet.state = BulletState::Gone);
@@ -565,7 +569,7 @@ impl Flying {
                 animation.end_of_frame(frame, target);
             });
         }
-        let world = kind.world(self.root, &self.bullets, &self.locals);
+        let world = kind.world((self.root, self.size), &self.bullets, &self.locals);
         self.seen.step(&kind.sight, &world, frame.seconds);
         self.world = world;
     }

@@ -12,7 +12,7 @@ use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::health_handler::DamageType;
 use crate::projectile_bounce::{EVERY_LAYER, turn_back};
 use crate::ray_cast_forward::RaycastHit;
-use crate::shots::{Bullet, BulletState, Burst, BurstKind, Flight, Holder, Volley};
+use crate::shots::{Bullet, BulletState, Burst, BurstKind, Flight, Volley};
 use crate::steam_stats_and_achievements::{EAchievement, STAT_SNIPERKILLS_KEY};
 
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
@@ -72,7 +72,7 @@ impl ProjectileCollision {
         if bullet.collision.done && !own.never_stop {
             return false;
         }
-        let holder = Holder::new(flight, &volley.root);
+        let holder = volley.holder(flight);
         if own.stop_moving_when_hit_something {
             bullet.state = BulletState::Sits { seconds_left: f32::MAX, has_just_hit: true };
             bullet.stand_at(hit.at.point, &holder);
@@ -164,7 +164,7 @@ impl ProjectileCollision {
         bullet: &mut Bullet,
         (bounce, hit): (crate::projectile_bounce::ProjectileBounce, &RaycastHit),
     ) -> bool {
-        bounce.bounce(bullet, &mut stage.random, &hit.at, &Holder::new(flight, &volley.root));
+        bounce.bounce(bullet, &mut stage.random, &hit.at, &volley.holder(flight));
         bullet.remove_particles(flight);
         brawl.note_the_burst(volley, bullet, hit, None, BurstKind::Bounce);
         false

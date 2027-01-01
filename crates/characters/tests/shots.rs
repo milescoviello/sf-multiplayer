@@ -187,7 +187,7 @@ fn range_with_blocks(speed: f32, walls: &[([f32; 3], [f32; 3])]) -> Range {
         nodes[1].parts.clone_from(&ground([0.0; 3], [1.0; 3]).nodes[0].parts);
         nodes
     };
-    let mut nodes = vec![node(None, vec![])];
+    let mut nodes = vec![node(None, vec![Part::RemovedOnLevelChange])];
     for (bullet, height) in [1, 3].into_iter().zip(HEIGHTS_OF_THE_BLOCKS) {
         nodes.extend(bullet_with_a_block(bullet, height));
     }
@@ -247,6 +247,24 @@ fn a_block_flies_with_its_shot_and_is_gone_where_the_shot_hits() {
     assert!((front(&mut range) - (2.0 + 4.0 * 0.0166 * 60.0 - 0.5)).abs() < 1e-3, "{}", front(&mut range));
     range.pass(16);
     assert!((front(&mut range) - 19.5).abs() < 1e-3, "{}", front(&mut range));
+}
+
+#[test]
+fn a_shot_that_goes_with_the_level_shrinks_to_where_it_began_and_is_gone_after_a_second() {
+    let mut range = range_with_blocks(0.0, &[]);
+    range.brawl.fire(&mut range.stage, 0, GUN, ALONG * 10.0, ALONG);
+    range.pass(1);
+    range.brawl.shrink_what_goes_with_the_level();
+    range.pass(30);
+    let volley = &range.brawl.volleys[0];
+    let heights: Vec<f32> = volley.bullets.iter().map(|bullet| bullet.at.y).collect();
+    assert!((volley.size.x - 0.5).abs() < 1e-3 && (heights[1] - 1.5).abs() < 1e-3, "{:?} {heights:?}", volley.size);
+    let front = first_met_along(&mut range, HEIGHTS_OF_THE_BLOCKS[1] / 2.0).expect("the smaller block");
+    assert!((front - 9.75).abs() < 1e-3, "{front}");
+    assert_eq!(first_met_along(&mut range, HEIGHTS_OF_THE_BLOCKS[1]), None);
+    range.pass(31);
+    assert!(range.brawl.volleys.is_empty());
+    assert_eq!(first_met_along(&mut range, 0.0), None);
 }
 
 #[test]

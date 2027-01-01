@@ -3,12 +3,18 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: old shots go with their map
+
+- Arrows, spears and the blocks of the boss that a fight leaves behind shrink and are gone a second after the map changed,
+  as in the game. They stayed for up to two minutes, and shots and fighters still ran into them.
+- In the client without Unity the wave shot of the boss draws one glowing band behind it. It was a row of slanted bars.
+
 ## 2026-12-31: explosions throw their flames and smoke like in the game
 
 - In the client without Unity the burning pieces of an explosion fly in all directions. They all lay on one line before,
   so that several plumes looked like one. The smoke behind them is as thick and as dense as in the game.
-- Every particle is born from the same dice as in the game: in 12 explosions and on 9 maps recorded with fixed seeds, each
-  one has the same place, speed, age, size and color, and the same order, in every frame.
+- Every particle is born from the same dice as in the game: in 12 explosions and on 8 maps recorded with fixed seeds, all
+  have the same age, size and order in every frame, and the same place and speed except for the last digits of some.
 - Sand, leaves and candle flames of maps begin as in the game, and wind already acts on what was there before the start.
 - Whoever holds the saw of the boss carries its ring of glowing spikes, and a black hole sucks in as many splinters as it
   is large.
