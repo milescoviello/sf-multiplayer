@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use sf_maps::draw::{Art, PixelFormat, Scene};
+use sf_maps::draw::{Art, PixelFormat, Scene, ShotEventAction};
 
 const SCENES: u32 = 125;
 
@@ -104,4 +104,15 @@ fn what_is_switched_off_in_the_files_does_not_run() {
     assert!(!runs(waves, "MimicRotationParticle") && runs(waves, "ProjectileCollision"));
     let map = art.scene(WESTERN).expect("a map");
     assert!(runs(&map, "BackGround"), "the game switches it on when it brings the map in");
+}
+
+#[test]
+#[ignore = "needs the game's files in SF_GAME_DATA"]
+fn a_pumpkin_switches_its_sound_on_and_its_look_off_where_it_hits() {
+    const PUMPKIN: usize = 59;
+    let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
+    let shots = Art::open(&data).expect("the game's files").shots().expect("the shots");
+    let calls = &shots[PUMPKIN].as_ref().expect("the shot of the pumpkin").events[0].hit;
+    let switches: Vec<_> = calls.iter().map(|call| call.action).filter(|call| *call != ShotEventAction::Play).collect();
+    assert_eq!(switches, [ShotEventAction::SetActive(false), ShotEventAction::SetEnabled(true)]);
 }

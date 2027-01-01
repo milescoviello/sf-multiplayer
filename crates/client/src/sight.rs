@@ -4,6 +4,7 @@ use sf_maps::draw::{OneShots, Particles, Scene, TrailLook, Voice};
 use sf_maps::sound::SoundId;
 
 use crate::figure::Outline;
+use crate::map_sounds::OneShotOnTheMap;
 use crate::mimic_rotation_particle::MimicRotationParticle;
 use crate::mixer::{Origin, Tone};
 use crate::noises::Hum;
@@ -20,13 +21,15 @@ pub struct Sight {
     first_spark: usize,
     trails: Vec<(usize, TrailLook)>,
     voices: Vec<Voice>,
-    laughs: Vec<OneShots>,
+    speakers: Vec<Voice>,
+    one_shots: Vec<OneShots>,
 }
 
 pub struct Seen {
     swarm: Swarm,
     trails: Vec<Trail>,
     says: Vec<(SoundId, f32)>,
+    called: Vec<(usize, Hum)>,
 }
 
 fn is_heard_at_once(scene: &Scene, voice: &Voice) -> bool {
@@ -42,7 +45,8 @@ impl Sight {
             trails: scene.trails.iter().filter(|(node, _)| placed.shown[*node]).cloned().collect(),
             scene: Scene { nodes: scene.nodes.clone(), particles: scene.particles.clone(), ..Scene::default() },
             voices: scene.voices.iter().filter(|voice| is_heard_at_once(scene, voice)).cloned().collect(),
-            laughs: scene.one_shots.iter().filter(|own| own.at_the_start).cloned().collect(),
+            speakers: scene.voices.clone(),
+            one_shots: scene.one_shots.clone(),
             first_spark,
             placed,
         }
@@ -74,14 +78,21 @@ impl Sight {
         let trails = trails.collect();
         let says = self.voices.iter().filter_map(|voice| {
             let [low, high] = voice.pitch_varies;
-            let sound = match self.laughs.iter().find(|own| own.source == voice.node) {
+            let is_heard = |own: &&OneShots| own.at_the_start && own.source == voice.node;
+            let sound = match self.one_shots.iter().find(is_heard) {
                 Some(laughs) => random.choice(&laughs.clips).cloned(),
                 None => voice.sound.clone(),
             };
             Some((sound?, low + (high - low) * random.f32()))
         });
         let says = says.collect();
-        Seen { trails, says, swarm: Swarm::new(&self.scene, &particles, world, [gravity, 0.0], || random.u32(..)) }
+        let called = vec![];
+        Seen {
+            trails,
+            says,
+            called,
+            swarm: Swarm::new(&self.scene, &particles, world, [gravity, 0.0], || random.u32(..)),
+        }
     }
 
     pub fn hums<'a>(
@@ -91,11 +102,52 @@ impl Sight {
         is_heard: impl Fn(usize) -> bool + 'a,
     ) -> impl Iterator<Item = (usize, Hum)> + 'a {
         let voices = self.voices.iter().zip(&seen.says).enumerate();
-        voices.filter(move |(_, (voice, _))| is_heard(voice.node)).map(move |(index, (voice, (sound, pitch)))| {
+        let voices = voices.map(move |(index, (voice, (sound, pitch)))| {
             let tone = Tone { volume: voice.volume, cutoff: voice.cutoff, pitch: voice.pitch * pitch, pan: voice.pan };
             let origin = Origin::Thing(thing, index as u16);
             (voice.node, Hum { origin, sound: Some(sound.clone()), loops: voice.loops, bus: voice.bus, tone })
-        })
+        });
+        voices.chain(seen.called.iter().cloned()).filter(move |(node, _)| is_heard(*node))
+    }
+
+    fn call(&self, seen: &mut Seen, thing: u64, node: usize, change: impl FnOnce(&Voice, &mut Hum)) {
+        let Some(voice) = self.speakers.iter().find(|voice| voice.node == node) else { return };
+        let origin = Origin::Thing(thing, (self.voices.len() + seen.called.len()) as u16);
+        let tone = Tone { volume: voice.volume, cutoff: voice.cutoff, pitch: voice.pitch, pan: voice.pan };
+        let mut hum = Hum { origin, sound: None, loops: false, bus: voice.bus, tone };
+        change(voice, &mut hum);
+        seen.called.push((node, hum));
+    }
+
+    pub fn play_the_sound_at(&self, seen: &mut Seen, thing: u64, node: usize) {
+        self.call(seen, thing, node, |voice, hum| (hum.sound, hum.loops) = (voice.sound.clone(), voice.loops));
+    }
+
+    pub fn play_the_sound_of_an_event(&self, seen: &mut Seen, thing: u64, node: usize, clip: i64) {
+        let clips = self.one_shots.iter().filter(|own| own.source == node).flat_map(|own| &own.clips);
+        let sound = clips.into_iter().find(|sound| sound.path() == clip).cloned();
+        self.call(seen, thing, node, |_, hum| hum.sound = sound);
+    }
+
+    pub fn play_one_shot(&self, seen: &mut Seen, thing: u64, what: OneShotOnTheMap) {
+        let OneShotOnTheMap { node, clip, volume, pitch } = what;
+        let meant = self.one_shots.iter().find(|own| own.node == node && own.clips.len() > clip);
+        let Some((own, sound)) = meant.map(|own| (own, &own.clips[clip])) else { return };
+        if own.at_the_start && seen.say(self, own.source, sound) {
+            return;
+        }
+        self.call(seen, thing, own.source, |_, hum| {
+            hum.sound = Some(sound.clone());
+            hum.tone.volume *= volume;
+            hum.tone.pitch = pitch.unwrap_or(hum.tone.pitch);
+        });
+    }
+
+    pub fn play_a_late_clip(&self, seen: &mut Seen, thing: u64, clip: usize) {
+        let late = self.one_shots.iter().find(|own| !own.at_the_start && own.clips.len() > clip);
+        if let Some(own) = late {
+            self.call(seen, thing, own.source, |_, hum| hum.sound = Some(own.clips[clip].clone()));
+        }
     }
 
     fn all<'a>(&'a self, seen: &'a Seen) -> impl Iterator<Item = (usize, &'a Emitter)> {
@@ -130,6 +182,19 @@ impl Seen {
                 emitter.play();
             }
         }
+    }
+
+    pub fn stop(&mut self, sight: &Sight, is_meant: impl Fn(usize) -> bool) {
+        for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
+            if is_meant(own.node) {
+                emitter.stop_emitting();
+            }
+        }
+    }
+
+    fn say(&mut self, sight: &Sight, node: usize, sound: &SoundId) -> bool {
+        let said = sight.voices.iter().position(|voice| voice.node == node).and_then(|own| self.says.get_mut(own));
+        said.map(|(said, _)| said.clone_from(sound)).is_some()
     }
 
     pub fn emitter(&mut self, sight: &Sight, node: usize) -> Option<&mut Emitter> {

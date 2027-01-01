@@ -688,7 +688,11 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
                 News::Spawned { thing, spawnable, .. } => {
                     thrown_in.meet(thing, &files.anatomy.makes.spawnables[spawnable], recorded);
                 }
-                News::AsksForASpawn { .. } | News::Happened { .. } | News::BossWeaponIsGone { .. } => {}
+                News::AsksForASpawn { .. }
+                | News::Happened { .. }
+                | News::OfADevice { .. }
+                | News::OfAShot { .. }
+                | News::BossWeaponIsGone { .. } => {}
             }
         }
         let nodes = &brawl.levels[&MAP].tree.nodes;

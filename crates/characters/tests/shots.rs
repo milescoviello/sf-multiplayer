@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, BulletState, BurstKind, Moment, Report, Shot, Source};
+use sf_characters::{Brawl, BulletState, BurstKind, Moment, News, Report, Shot, Source};
 use sf_maps::draw::{Flight, Gravity, ProjectileBounce};
 use sf_maps::{Body, Call, CallAction, Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
@@ -294,4 +294,43 @@ fn online_a_shot_pushes_a_crate_only_where_its_shooter_plays() {
     assert!(speed > 0.0, "{speed}");
     assert_eq!(told, Some(ALONG * (500.0 * 0.5)));
     assert_eq!(shot_by(true), (0.0, None));
+}
+
+#[test]
+fn a_clip_that_a_hit_in_a_step_switches_on_is_drawn_once_in_the_frame_of_the_step() {
+    let hit = Impact {
+        never_stops: false,
+        removed_after: None,
+        makes: None,
+        calls: vec![Call { node: 1, action: CallAction::EnableRandomClip }],
+        faces: Faces::default(),
+    };
+    let clip = Part::PlayRandomClip { clips: 3, enabled: false };
+    let nodes = vec![node(None, vec![]), node(Some(0), vec![Part::Impact(hit), clip])];
+    let mut shots = vec![None; GUN];
+    shots.push(Some(Tree { name: "pumpkin".into(), nodes }));
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    stage.add(&ground([0.0, 0.0, 3.0], [1.0, 50.0, 1.0]), None);
+    let mut brawl = Brawl::new(puppet().with_makes(Makes { shots, ..Makes::default() }));
+    brawl.join(&mut stage, vec3(0.0, 40.0, -20.0));
+    let mut range = Range { stage, brawl };
+    range.brawl.fire(&mut range.stage, 0, GUN, Vec3::ZERO, ALONG);
+    for _ in 0..30 {
+        let mut dice = range.stage.random.clone();
+        range.pass(1);
+        if range.brawl.bursts.is_empty() {
+            continue;
+        }
+        let clips_of_the_hit = range.brawl.bursts[0].heard.into_iter().flatten().count();
+        for _ in 0..clips_of_the_hit {
+            dice.next_state();
+        }
+        let drawn = News::OfAShot { volley: range.brawl.volleys[0].id, clip: dice.range(0, 3) as usize };
+        assert_eq!(format!("{:?}", range.brawl.news), format!("{:?}", [drawn]));
+        assert_eq!(range.stage.random.state(), dice.state());
+        range.pass(1);
+        assert_eq!(range.brawl.news.len(), 1, "it starts only once");
+        return;
+    }
+    panic!("the shot hits nothing");
 }

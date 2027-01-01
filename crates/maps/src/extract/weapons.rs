@@ -1,6 +1,6 @@
 use super::hierarchy::{Component, Hierarchy};
 use super::scripts;
-use super::tree::TreeReader;
+use super::tree::{PlacedTree, TreeReader};
 use crate::model::{Tree, Weapon};
 use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
@@ -43,10 +43,10 @@ pub fn weapons(files: &GameFiles, main: &Hierarchy, character: &Pointer) -> Resu
     Ok(found)
 }
 
-fn by_number(
+fn by_number<T>(
     held: Vec<HeldWeapon>,
-    mut read: impl FnMut(HeldWeapon) -> Result<Option<Tree>>,
-) -> Result<Vec<Option<Tree>>> {
+    mut read: impl FnMut(HeldWeapon) -> Result<Option<T>>,
+) -> Result<Vec<Option<T>>> {
     let mut found = Vec::new();
     for weapon in held {
         let place = usize::from(weapon.id);
@@ -58,7 +58,7 @@ fn by_number(
     Ok(found)
 }
 
-pub fn shots(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<Tree>>> {
+pub fn shots(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<PlacedTree>>> {
     by_number(held_weapons(reader.files, character)?, |weapon| {
         weapon.projectile.map(|shot| shot_tree(reader, &weapon.key, &shot)).transpose()
     })
@@ -71,8 +71,8 @@ pub fn drops(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<
     })
 }
 
-fn shot_tree(reader: &mut TreeReader, name: &str, projectile: &Pointer) -> Result<Tree> {
-    reader.tree(name, &Hierarchy::prefab(reader.files, projectile)?)
+fn shot_tree(reader: &mut TreeReader, name: &str, projectile: &Pointer) -> Result<PlacedTree> {
+    reader.tree_and_places(name, &Hierarchy::prefab(reader.files, projectile)?)
 }
 
 fn normal(name: &str) -> String {

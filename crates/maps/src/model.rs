@@ -311,6 +311,7 @@ pub enum Part {
     },
     PlayRandomClip {
         clips: i32,
+        enabled: bool,
     },
     IceDestructionAudio {
         clips: i32,
@@ -675,6 +676,12 @@ pub enum CallAction {
     StopParticles,
     PlayOneShot { clip: i64 },
     StartMusic,
+    PlaySound,
+    EnableRandomClip,
+    EnableTranslate { on: bool },
+    GoOutOfBounds,
+    StopAnimations,
+    FreeParticles,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

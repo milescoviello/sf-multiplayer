@@ -7,7 +7,7 @@ use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening as Heard, MapSound};
 
 use crate::announcer::Announcer;
-use crate::fight::{Fight, drawn, flat, placed};
+use crate::fight::{Fight, OF_A_LEVEL, drawn, flat, placed};
 use crate::gestures::Gesture;
 use crate::map_sounds::{MapSounds, OneShotOnTheMap};
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
@@ -298,15 +298,20 @@ impl MatchView {
                 News::Happened { level: START, what: Heard::Called { action: CallAction::StartMusic, .. } } => {
                     self.starts_the_music = true;
                 }
-                News::Happened { level: START, what } if self.is_in_the_room() => match what {
-                    Heard::PlayedOneShot { node, clip, volume, pitch } => {
-                        self.map_sounds.play(OneShotOnTheMap { node, clip, volume, pitch });
+                News::Happened { level: START, what: Heard::PlayedOneShot { node, clip, volume, pitch } }
+                    if self.is_in_the_room() =>
+                {
+                    self.map_sounds.play(OneShotOnTheMap { node, clip, volume, pitch });
+                }
+                News::Happened { level, what: Heard::Called { node, action } }
+                    if level == MAP || level == START && self.is_in_the_room() =>
+                {
+                    match action {
+                        CallAction::PlayOneShot { clip } => self.map_sounds.play_what_an_event_plays(node, clip),
+                        CallAction::PlaySound => self.map_sounds.play_the_source_at(node),
+                        _ => {}
                     }
-                    Heard::Called { node, action: CallAction::PlayOneShot { clip } } => {
-                        self.map_sounds.play_what_an_event_plays(node, clip);
-                    }
-                    _ => {}
-                },
+                }
                 News::Happened { level: MAP, what: Heard::Sprinkled { node, turned, start_speed, count } } => {
                     let turned = turned.map(|turn| Quat::from_xyzw(turn.x, turn.y, turn.z, turn.w));
                     let sprinkle = Sprinkle { turned, start_speed, count: count.max(0) as u32 };
@@ -314,6 +319,11 @@ impl MatchView {
                 }
                 News::Happened { level: MAP, what: Heard::PlayedParticles { node } } => self.cue(node, Cue::Play),
                 News::Happened { level: MAP, what: Heard::StoppedParticles { node } } => self.cue(node, Cue::Stop),
+                News::Happened { level, what } if level != MAP && level != START => {
+                    self.show.props.devices.hear(OF_A_LEVEL | level, what);
+                }
+                News::OfADevice { device, what } => self.show.props.devices.hear(device, what),
+                News::OfAShot { volley, clip } => self.show.props.shots.hear(volley, clip),
                 News::BossWeaponIsGone { ability } => {
                     self.lost_boss_weapons.extend(level_with_the_boss_weapon(&game.files.pack.maps, ability));
                 }

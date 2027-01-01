@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::screen::record;
 use super::{Art, AudioSource, Scene};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Record, Value};
@@ -66,6 +67,7 @@ pub enum ShotComponent {
     Collider,
     PlayMoves,
     TimeEvent,
+    SetParticlesFree,
     Other,
 }
 
@@ -185,10 +187,7 @@ impl Art {
             let Some(node) = hierarchy.owner(&self.files, at, *target)? else { continue };
             let Some(target_at) = self.files.follow(at, *target)? else { continue };
             let Value::Text(method) = call.get("m_MethodName")? else { continue };
-            let on = match call.get("m_BoolArgument") {
-                Ok(Value::Flag(on)) => *on,
-                _ => false,
-            };
+            let on = record(call, "m_Arguments")?.flag("m_BoolArgument")?;
             let action = match method.as_str() {
                 "SetActive" => ShotEventAction::SetActive(on),
                 "set_enabled" => ShotEventAction::SetEnabled(on),
@@ -209,6 +208,7 @@ impl Art {
             Some("CodeAnimation") => ShotComponent::Animation,
             Some("PlayMoveAnimations") => ShotComponent::PlayMoves,
             Some("TimeEvent") => ShotComponent::TimeEvent,
+            Some("SetPArticlesFree") => ShotComponent::SetParticlesFree,
             _ if class == 198 => ShotComponent::Particles,
             _ if matches!(class, 64 | 65 | 135 | 136) => ShotComponent::Collider,
             _ if matches!(class, 33 | 137 | 199) => ShotComponent::Renderer,

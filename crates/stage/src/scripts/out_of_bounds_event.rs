@@ -1,4 +1,4 @@
-use sf_maps::Call;
+use sf_maps::{Call, CallAction};
 
 use super::Script;
 use crate::moment::Moment;
@@ -13,8 +13,10 @@ pub struct OutOfBoundsEvent {
 
 impl OutOfBoundsEvent {
     fn go(&mut self, moment: &mut Moment) {
-        moment.asked.extend(self.event.iter().cloned());
-        self.has_called_event = true;
+        if !self.has_called_event {
+            moment.asked.extend(self.event.iter().cloned());
+            self.has_called_event = true;
+        }
     }
 }
 
@@ -23,6 +25,12 @@ impl Script for OutOfBoundsEvent {
         let at = moment.position(moment.node);
         let ([left, bottom], [right, top]) = (self.min, self.max);
         if !self.has_called_event && (at.z > right || at.y > top || at.z < left || at.y < bottom) {
+            self.go(moment);
+        }
+    }
+
+    fn called(&mut self, action: CallAction, moment: &mut Moment) {
+        if action == CallAction::GoOutOfBounds {
             self.go(moment);
         }
     }

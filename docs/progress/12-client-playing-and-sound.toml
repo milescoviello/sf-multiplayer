@@ -57,7 +57,7 @@ name = "Sound"
 scripts = ["AudioManager", "ChainSounds", "FlameAudioHandler", "GhostPlatformSound", "IceDestructionAudio",
   "LaserAudioHandler", "LevelEditorSoundHandler", "MusicHandler", "PlayRandomClip", "RandomPitch", "SoundPan"]
 parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer", "lava", "lasers", "volume options",
-  "things that fall"]
+  "things that fall", "what events play"]
 [section.group.proofs]
 "reading every sound" = "crates/maps/src/sound/mod.rs#pub fn decode"
 "volume options" = "crates/client/src/options.rs#fn volumes"
@@ -68,6 +68,7 @@ parts = ["reading every sound", "music", "weapons", "characters", "explosions an
 "moving chains" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"
 "lasers" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"
 "things that fall" = "test:a_crate_is_heard_through_its_own_source_once_its_map_is_there"
+"what events play" = "test:what_events_play_in_an_effect_is_heard_from_then_on_through_its_own_sources"
 "mixer" = "test:the_black_hole_drowns_everything_else"
 "AudioManager" = "test:the_mixer_follows_the_options_as_in_the_game"
 "ChainSounds" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"

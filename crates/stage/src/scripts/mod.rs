@@ -379,9 +379,12 @@ fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             RandomVariation::start([*scale, *position, *rotation], moment);
             return None;
         }
-        Part::PlayRandomClip { clips } => {
-            PlayRandomClip::start(*clips, moment);
-            return None;
+        Part::PlayRandomClip { clips, enabled } => {
+            if *enabled {
+                PlayRandomClip::start(*clips, moment);
+                return None;
+            }
+            Box::new(PlayRandomClip::switched_off(*clips))
         }
         Part::RandomMaterial { possible_materials } => {
             moment.look().material = Some(moment.draw_whole([0, *possible_materials]) as usize);
@@ -402,8 +405,10 @@ pub fn act_on_an_object(action: CallAction, moment: &mut Moment) {
         CallAction::EnableCollider { on } => moment.switch_colliders(on),
         CallAction::PlayParticles => moment.play_particles(moment.node),
         CallAction::StopParticles => moment.happened.push(Happening::StoppedParticles { node: moment.node }),
-        CallAction::PlayOneShot { .. } if !moment.is_active() => {}
-        CallAction::PlayOneShot { .. }
+        CallAction::PlaySound | CallAction::PlayOneShot { .. } if !moment.is_active() => {}
+        CallAction::PlaySound
+        | CallAction::PlayOneShot { .. }
+        | CallAction::FreeParticles
         | CallAction::StartMusic
         | CallAction::Explode { .. }
         | CallAction::Shake { .. }
