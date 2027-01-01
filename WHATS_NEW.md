@@ -12,6 +12,16 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In the client without Unity, the map page shows the picture of the map under the cursor beside its name, as in the game.
 
+## 2027-01-01: everything moves in the game's order
+
+- Shots, black holes, moving maps and weapons act in the order in which they came into the game. A shot that just passes a map
+  on its way in hits where it hits in the game, and the camera shakes the same.
+- A weapon that somebody gets on the way to the next map goes through what lies around, and the shell of the saw too. They
+  pushed guns away.
+- The pellets of a shotgun that hit late stay silent when the first one is gone already, as in the game.
+- Spikes that leave the floor of a factory in the same step go in the game's order, so that map plays bit for bit like the
+  game.
+
 ## 2027-01-01: heads against swinging platforms
 
 - Somebody who flies against a platform or a crate without quite touching it bounces off as in the game. In some of these

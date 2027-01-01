@@ -107,7 +107,7 @@ fn an_effect_outlives_its_map_unless_it_goes_with_it() {
     brawl.anatomy = brawl.anatomy.clone().with_makes(Makes { effects, ..Makes::default() });
     let root = Transform { position: vec3(0.0, 1.0, 10.0), rotation: Quat::IDENTITY };
     let [stays, goes] = [0, 1].map(|effect| brawl.make(&mut stage, Source::Effect(effect), root, None).expect("made"));
-    brawl.shrink_what_goes_with_the_level();
+    brawl.shrink_what_goes_with_the_level(&mut stage);
     pass(&mut stage, &mut brawl, 30);
     assert_eq!([stays, goes].map(|id| brawl.devices[&id].size() < 0.6), [false, true]);
     pass(&mut stage, &mut brawl, 40);
@@ -129,7 +129,7 @@ fn what_goes_with_the_map_wakes_and_shrinks_from_the_newest_on() {
         pass(&mut stage, &mut brawl, 1);
     }
     stage.scene.shapes.iter_mut().for_each(|shape| shape.hears_lasting_touches = true);
-    brawl.shrink_what_goes_with_the_level();
+    brawl.shrink_what_goes_with_the_level(&mut stage);
     brawl.every_frame(&mut stage, Moment { seconds: 1e-4, real_seconds: 1e-4 });
     brawl.step(&mut stage);
     let touch = |touch: &Touched| [touch.shapes.0, touch.shapes.1].map(|shape| stage.scene.shapes[shape].body);

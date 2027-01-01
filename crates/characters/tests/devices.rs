@@ -518,7 +518,14 @@ fn a_ring_kills_everyone_who_is_not_in_it_and_cannot_fly() {
 #[test]
 fn an_effect_without_bullets_draws_the_numbers_of_its_animations_once() {
     let mut field = Field::new(hole(), &[0.0]);
-    let shown = Shown { scene: Scene::default(), flights: vec![], events: vec![], animations: vec![], seconds: 1.0 };
+    let shown = Shown {
+        scene: Scene::default(),
+        flights: vec![],
+        events: vec![],
+        animations: vec![],
+        seconds: 1.0,
+        flight_with_the_speaker: None,
+    };
     field.brawl.anatomy = field.brawl.anatomy.clone().with_bursts(&[shown]);
     let mut before = field.stage.random.clone();
     field.make(Source::Effect(0), vec3(0.0, 9.0, 0.0), None);

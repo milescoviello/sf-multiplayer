@@ -4,7 +4,7 @@ use sf_physics::math::Vec3;
 use sf_physics::script::dot;
 use sf_physics::unity::look_along;
 
-use crate::shots::{Bullet, Holder};
+use crate::shots::{Bullet, Flight, Holder, Volley};
 
 pub(crate) const EVERY_LAYER: u32 = u32::MAX;
 
@@ -19,13 +19,19 @@ impl ProjectileBounce {
         Self { bounces: own.bounces, lose_team_on_bounce: own.lose_team_on_bounce }
     }
 
-    pub(crate) fn bounce(mut self, bullet: &mut Bullet, random: &mut UnityRandom, hit: &Hit, holder: &Holder) {
+    pub(crate) fn bounce(
+        mut self,
+        (bullet, flight): (&mut Bullet, &Flight),
+        volley: &Volley,
+        random: &mut UnityRandom,
+        hit: &Hit,
+    ) {
         self.bounces -= 1;
-        turn_back(bullet, hit, holder);
+        turn_back(bullet, hit, &volley.holder(flight));
         if self.lose_team_on_bounce {
             bullet.forward.mask = EVERY_LAYER;
         }
-        bullet.play_particles(random, hit.normal);
+        bullet.play_particles(volley, random, hit.normal);
         bullet.bounce = (self.bounces >= 0).then_some(self);
     }
 }

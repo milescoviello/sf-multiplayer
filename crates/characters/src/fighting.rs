@@ -254,7 +254,7 @@ impl Fighting {
 
     fn let_the_weapon_fall(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, (weapon, at): (usize, Vec3)) {
         const LEAPS: f32 = 10.0;
-        let toss = Toss::Drops { by: Some(usize::from(fighter.layer - FIRST_LAYER)), leaps: LEAPS, spins: true };
+        let toss = Toss::Drops { layer: Some(fighter.layer), leaps: LEAPS, spins: true };
         let place = Transform { position: at, rotation: Quat::IDENTITY };
         fighter.tossed = lay(anatomy, stage, weapon, &place, (toss, 0.0));
     }
@@ -274,7 +274,7 @@ impl Fighting {
         fighter.events.push(Event::Threw { weapon, at, toward, aim });
         fighter.play_one_shot(&mut stage.random, Clips::Throws, fighter.fighting.throws, 1.0);
         let spins = anatomy.armory[weapon].settings.spins_when_thrown;
-        let toss = Toss::Flies { by: usize::from(fighter.layer - FIRST_LAYER), aim, spins };
+        let toss = Toss::Flies { by: usize::from(fighter.own_layer - FIRST_LAYER), layer: fighter.layer, aim, spins };
         fighter.toss(
             anatomy,
             stage,

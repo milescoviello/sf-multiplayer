@@ -119,7 +119,7 @@ fn tell_what_happened(level: &mut Level, side: Side, told: &mut Answers) {
                 told.say(format_args!(
                     "makes thing{made}(Clone) {} {}",
                     words(&place.position.to_array()),
-                    turn_in_words(place.rotation)
+                    turn_in_words(stored_rotation(place.rotation))
                 ));
             }
             Happening::Spawn { spawnable, place, degrees, is_shared, .. } if side.is_online() => {
@@ -127,7 +127,8 @@ fn tell_what_happened(level: &mut Level, side: Side, told: &mut Answers) {
                 told.say(format_args!("spawns thing{spawnable} {at} {turned} {}", yes(is_shared)));
             }
             Happening::Spawn { spawnable, place, .. } => {
-                let (at, turned) = (words(&place.position.to_array()), turn_in_words(place.rotation));
+                let turned = turn_in_words(stored_rotation(place.rotation));
+                let at = words(&place.position.to_array());
                 told.say(format_args!("makes thing{spawnable}(Clone) {at} {turned}"));
             }
             Happening::Heard(MapSound::GhostPlatform) => told.say("sounds"),

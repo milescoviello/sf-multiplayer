@@ -108,6 +108,7 @@ pub struct Shot {
     pub events: Vec<ShotEvents>,
     pub animations: Vec<Option<ShotAnimation>>,
     pub seconds: f32,
+    pub flight_with_the_speaker: Option<usize>,
 }
 
 impl Art {
@@ -141,7 +142,24 @@ impl Art {
         }
         let seconds = self.enabled_script(&hierarchy.nodes[0], "RemoveAfterSeconds")?;
         let seconds = seconds.map_or(Ok(f32::MAX), |script| script.number("time"))?;
-        Ok(Shot { scene: self.read(&hierarchy)?.copy_of(0), flights, events, animations, seconds })
+        let speaker = self.speaker(&hierarchy, 0)?;
+        let above = std::iter::successors(speaker, |node| hierarchy.nodes[*node].parent);
+        let flight_with_the_speaker =
+            above.filter_map(|node| flights.iter().position(|flight: &Flight| flight.node == node)).last();
+        let scene = self.read(&hierarchy)?.copy_of(0);
+        Ok(Shot { scene, flights, events, animations, seconds, flight_with_the_speaker })
+    }
+
+    fn speaker(&self, hierarchy: &Hierarchy, node: usize) -> Result<Option<usize>> {
+        let raw = &hierarchy.nodes[node];
+        if !raw.object.active {
+            return Ok(None);
+        }
+        if AudioSource::of(&self.files, raw)?.is_some() {
+            return Ok(Some(node));
+        }
+        let mut below = raw.children.iter().map(|child| self.speaker(hierarchy, *child));
+        below.find_map(Result::transpose).transpose()
     }
 
     fn enabled_script(&self, raw: &RawNode, name: &str) -> Result<Option<Record>> {
@@ -236,9 +254,7 @@ impl Art {
         let ahead = self.enabled_script(raw, "MoveTransform")?;
         let is_icy = self.enabled_script(raw, "IceEffect")?.is_some();
         let names_the_ice = matches!(collision.get("SpecialEffect")?, Value::Text(effect) if effect == "IceSpecial");
-        let mut speakers =
-            hierarchy.nodes.iter().map(|raw| AudioSource::of(&self.files, raw)).filter_map(Result::transpose);
-        let has_a_speaker = speakers.next().transpose()?.is_some();
+        let has_a_speaker = self.speaker(hierarchy, 0)?.is_some();
         let clips = |name: &str| match collision.get(name)? {
             Value::List(clips) if has_a_speaker => Ok(clips.len() as i32),
             Value::List(_) => Ok(0),

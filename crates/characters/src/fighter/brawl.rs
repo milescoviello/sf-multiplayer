@@ -30,6 +30,14 @@ use crate::weapon_pick_up::WeaponPickUp;
 use crate::{EndOfTheRound, Fighting, START};
 
 pub(crate) const FIRST_LAYER: u8 = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Whose {
+    Held(usize),
+    Lying(BodyId),
+    Device(u64),
+    AllThatShrinks,
+}
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 #[derive(Clone, Debug)]
@@ -86,6 +94,7 @@ pub struct Brawl {
     pub(crate) piece_damagers: BTreeMap<(u64, usize), usize>,
     pub(crate) people: Arc<People>,
     pub(crate) devices_made: u64,
+    pub(crate) shrinks_since: Option<u64>,
     pub(crate) levels_spawned: u64,
     pub(crate) killing_floors: Vec<usize>,
     pub lucks: VecDeque<Luck>,
@@ -160,6 +169,7 @@ impl Brawl {
             piece_damagers: BTreeMap::new(),
             people: Arc::default(),
             devices_made: 0,
+            shrinks_since: None,
             lucks: VecDeque::new(),
             levels_spawned: 0,
             killing_floors: vec![],
@@ -252,18 +262,13 @@ impl Brawl {
         self.shake_the_camera(&mut stage.scene);
         self.turn_the_camera_back(&mut stage.scene);
         self.prepare_the_levels();
-        self.levels.values_mut().for_each(|level| level.before_the_step(stage));
         let statics = self.statics(stage.side);
         for fighter in present(&mut self.fighters) {
             fighter.before_the_step(&self.anatomy, stage, seconds, statics);
         }
         self.turn_the_empties_upright(&mut stage.scene);
         self.is_in_a_step = true;
-        self.fly(stage);
-        self.hear_the_shakes_of_the_levels();
-        self.push_the_devices(stage);
-        self.shake_the_camera(&mut stage.scene);
-        self.update_the_black_holes(stage);
+        self.update_maps_shots_and_devices(stage);
         self.hear_the_shakes_of_the_levels();
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         self.shake_the_camera(&mut stage.scene);
@@ -333,23 +338,30 @@ impl Brawl {
     }
 
     /// The engine updates what comes on later behind everything that is on already, so the weapon of one player waits for
-    /// the scripts of all of them, and a weapon that was dropped for another one goes before that.
-    fn update_the_weapons(&mut self, stage: &mut Stage, seconds: f32) {
-        enum Whose {
-            Held(usize),
-            Lying(BodyId),
-        }
+    /// the scripts of all of them, and a weapon that was dropped for another one goes before that. What a script makes
+    /// has its first update in the next frame.
+    fn order_of_updates(&self, devices_made_before: u64) -> Vec<Whose> {
         let fighters = self.fighters.iter().enumerate();
         let held = fighters.filter_map(|(index, fighter)| Some((fighter.held.as_ref()?.turn, Whose::Held(index))));
         let lying = self.loose.iter().map(|(body, loose)| (loose.turn, Whose::Lying(*body)));
-        let mut turns: Vec<(u64, Whose)> = held.chain(lying).collect();
+        let devices = self.devices.range(..=devices_made_before);
+        let devices = devices.map(|(id, device)| (device.level.turn, Whose::Device(*id)));
+        let shrinking = self.shrinks_since.map(|turn| (turn, Whose::AllThatShrinks));
+        let mut turns: Vec<(u64, Whose)> = held.chain(lying).chain(devices).chain(shrinking).collect();
         turns.sort_unstable_by_key(|(turn, _)| *turn);
-        for (_, whose) in turns {
+        turns.into_iter().map(|(_, whose)| whose).collect()
+    }
+
+    fn update_weapons_and_devices(&mut self, stage: &mut Stage, frame: Frame, devices_made_before: u64) {
+        let seconds = frame.seconds;
+        for whose in self.order_of_updates(devices_made_before) {
             match whose {
                 Whose::Held(index) => self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds),
                 Whose::Lying(body) => {
                     self.loose.get_mut(&body).into_iter().for_each(|loose| loose.update(stage, seconds));
                 }
+                Whose::Device(id) => self.pass_the_device(stage, frame, id),
+                Whose::AllThatShrinks => self.go_on_shrinking(stage, seconds),
             }
         }
     }
@@ -451,12 +463,11 @@ impl Brawl {
         let Underway { moment, made_before, updated_levels, .. } = underway;
         self.pass_the_levels(stage, frame, |id| id != START && updated_levels.contains(&id));
         self.pass_the_killing_floors(stage);
-        self.update_the_weapons(stage, moment.seconds);
+        self.update_weapons_and_devices(stage, frame, made_before);
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(stage, moment.seconds);
-        self.go_on_shrinking(stage, moment.seconds);
-        self.pass_the_devices(stage, frame, made_before);
+        self.go_on_with_the_devices(stage, made_before);
         self.pass_the_glue(stage);
         for (index, fired) in self.shots_just_fired() {
             self.fire_what_was_shot(stage, index, fired);
@@ -722,6 +733,16 @@ mod tests {
             _ => None,
         });
         who.collect()
+    }
+
+    #[test]
+    fn what_shrinks_is_updated_before_a_weapon_that_is_taken_afterward() {
+        let (mut stage, mut brawl) = (Stage::new(&PhysicsSettings::default()), Brawl::new(puppet()));
+        brawl.join(&mut stage, vec3(0.0, 5.0, 0.0));
+        let gun = brawl.lay(&mut stage, GUN, vec3(0.0, 9.0, 0.0), Quat::IDENTITY, Toss::Falls).expect("a gun");
+        brawl.shrink_what_goes_with_the_level(&mut stage);
+        brawl.hand_over(&mut stage, 0, SWORD);
+        assert_eq!(brawl.order_of_updates(0), [Whose::Lying(gun), Whose::AllThatShrinks, Whose::Held(0)]);
     }
 
     #[test]

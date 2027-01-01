@@ -1,7 +1,7 @@
 use sf_maps::Spawn;
 use sf_physics::math::Transform;
 use sf_physics::script::turn_turn;
-use sf_physics::unity::{euler_degrees, from_euler_degrees, stored_rotation};
+use sf_physics::unity::{euler_degrees, from_euler_degrees};
 
 use crate::level::Happening;
 use crate::moment::Moment;
@@ -19,10 +19,10 @@ impl SnakeSpawner {
             let place = if moment.is_online() {
                 Transform {
                     position: own.point(vector(spawn.position)),
-                    rotation: stored_rotation(from_euler_degrees(euler_degrees(turned).to_array())),
+                    rotation: from_euler_degrees(euler_degrees(turned).to_array()),
                 }
             } else {
-                Transform { position: position + vector(spawn.position), rotation: stored_rotation(turned) }
+                Transform { position: position + vector(spawn.position), rotation: turned }
             };
             moment.happened.push(Happening::Spawn {
                 spawnable: spawn.spawnable,

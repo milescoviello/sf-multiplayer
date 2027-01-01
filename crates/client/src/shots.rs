@@ -715,6 +715,7 @@ mod tests {
             events: vec![ShotEvents { hit, bounce: vec![] }],
             animations,
             seconds: 5.0,
+            flight_with_the_speaker: None,
         };
         anatomy.bursts = Arc::new(vec![simulated]);
         let mut stage = Stage::new(&PhysicsSettings::default());

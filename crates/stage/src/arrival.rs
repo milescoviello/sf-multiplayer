@@ -61,6 +61,7 @@ impl Level {
                     self.set_active(stage, MAP, false, seconds);
                 }
                 Cue::SlideIn => {
+                    self.turn = stage.next_in_the_order_of_updates();
                     self.set_active(stage, MAP, true, seconds);
                     self.hold_everything(stage);
                     self.put_copies_in_the_place_of_what_is_tied(stage, seconds);

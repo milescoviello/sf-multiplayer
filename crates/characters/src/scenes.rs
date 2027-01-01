@@ -53,7 +53,8 @@ impl Brawl {
         }
     }
 
-    pub fn shrink_what_goes_with_the_level(&mut self) {
+    pub fn shrink_what_goes_with_the_level(&mut self, stage: &mut Stage) {
+        self.shrinks_since = Some(stage.next_in_the_order_of_updates());
         let loose = self.loose.values_mut().map(|loose| &mut loose.shrinks);
         for shrinks in loose.chain(self.empties.values_mut().map(|empty| &mut empty.shrinks)) {
             *shrinks = Some(ShrinkOverTime::default());

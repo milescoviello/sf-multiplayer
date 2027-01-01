@@ -86,7 +86,7 @@ impl ProjectileCollision {
         if hit.shape.is_some_and(|shape| brawl.wearer_of(shape).is_some()) {
             turn_back(bullet, &hit.at, &holder);
             bullet.forward.mask = EVERY_LAYER;
-            bullet.play_particles(&mut stage.random, hit.at.normal);
+            bullet.play_particles(volley, &mut stage.random, hit.at.normal);
             bullet.remove_particles(flight);
             brawl.note_the_burst(volley, bullet, hit, None, BurstKind::Neither);
             return false;
@@ -149,7 +149,7 @@ impl ProjectileCollision {
             bullet.stand_at(hit.at.point, &holder);
         }
         bullet.collision.done = true;
-        bullet.play_particles(&mut stage.random, hit.at.normal);
+        bullet.play_particles(volley, &mut stage.random, hit.at.normal);
         bullet.remove_particles(flight);
         brawl.invoke_the_hit_event(stage, volley, bullet, &flight.on_hit);
         brawl.leave_what_a_hit_makes(stage, rigidbody, (volley.shooter, bullet), &flight.on_hit);
@@ -164,7 +164,7 @@ impl ProjectileCollision {
         bullet: &mut Bullet,
         (bounce, hit): (crate::projectile_bounce::ProjectileBounce, &RaycastHit),
     ) -> bool {
-        bounce.bounce(bullet, &mut stage.random, &hit.at, &volley.holder(flight));
+        bounce.bounce((bullet, flight), volley, &mut stage.random, &hit.at);
         bullet.remove_particles(flight);
         brawl.note_the_burst(volley, bullet, hit, None, BurstKind::Bounce);
         false
@@ -301,11 +301,12 @@ impl Bullet {
         }
     }
 
-    pub(crate) fn play_particles(&mut self, random: &mut UnityRandom, toward: Vec3) {
+    pub(crate) fn play_particles(&mut self, volley: &Volley, random: &mut UnityRandom, toward: Vec3) {
         self.burst_toward = Some(toward);
         let own = self.collision.own;
+        let has_a_speaker = volley.has_a_speaker();
         self.collision.heard =
-            [own.clips, own.clips2].map(|clips| (clips > 0).then(|| random.range(0, clips) as usize));
+            [own.clips, own.clips2].map(|clips| (has_a_speaker && clips > 0).then(|| random.range(0, clips) as usize));
     }
 
     fn remove_particles(&mut self, flight: &Flight) {

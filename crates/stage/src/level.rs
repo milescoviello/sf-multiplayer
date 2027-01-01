@@ -151,6 +151,7 @@ pub struct Level {
     pub happened: Vec<Happening>,
     pub cues: Vec<Cue>,
     pub slides_to: Option<Vec3>,
+    pub turn: u64,
     pub looks: BTreeMap<usize, Look>,
     pub(crate) has_just_slid: bool,
     pub(crate) copies: BTreeMap<usize, Level>,
@@ -231,7 +232,8 @@ impl Level {
     }
 
     fn build(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        Self::of(tree, stage.load(tree, None), luck)
+        let level = Self::of(tree, stage.load(tree, None), luck);
+        Self { turn: stage.next_in_the_order_of_updates(), ..level }
     }
 
     fn of(tree: &Tree, added: Added, luck: Luck) -> Self {
@@ -246,6 +248,7 @@ impl Level {
             happened: vec![],
             cues: vec![],
             slides_to: None,
+            turn: 0,
             looks: BTreeMap::new(),
             has_just_slid: false,
             copies: BTreeMap::new(),

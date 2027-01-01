@@ -105,19 +105,18 @@ fn pull(scene: &mut Scene, body: BodyId, (at, x): (Vec3, f32), harder: f32) {
 }
 
 impl Brawl {
-    pub(crate) fn update_the_black_holes(&mut self, stage: &mut Stage) {
-        let is_old = |id: &&u64| !self.yet_to_begin.contains(&Thing::Device(**id));
-        for id in self.devices.keys().filter(is_old).copied().collect::<Vec<_>>() {
-            let Some(device) = self.devices.get_mut(&id) else { continue };
-            let Some(mut hole) = device.black_hole.take() else { continue };
-            let place = (device.root().position, device.level.tree.nodes[hole.node].scale[0]);
-            if !hole.has_started {
-                hole.start(self, stage);
-            }
-            hole.fixed_update(self, stage, place);
-            if let Some(device) = self.devices.get_mut(&id) {
-                device.black_hole = Some(hole);
-            }
+    pub(crate) fn update_the_black_hole(&mut self, stage: &mut Stage, device: u64) {
+        let Some(own) = self.devices.get_mut(&device) else { return };
+        let Some(mut hole) = own.black_hole.take() else { return };
+        let place = (own.root().position, own.level.tree.nodes[hole.node].scale[0]);
+        self.hear_the_shakes_of_the_levels();
+        self.shake_the_camera(&mut stage.scene);
+        if !hole.has_started {
+            hole.start(self, stage);
+        }
+        hole.fixed_update(self, stage, place);
+        if let Some(own) = self.devices.get_mut(&device) {
+            own.black_hole = Some(hole);
         }
     }
 

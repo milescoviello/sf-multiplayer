@@ -139,14 +139,19 @@ impl Fighter {
     }
 
     /// The order in which the layers change numbers the contacts, and the game goes through a player from the head down.
-    pub fn set_collision(&self, scene: &mut Scene, is_on: bool) {
+    pub fn set_collision(&mut self, stage: &mut Stage, is_on: bool) {
         const MEETS_NOBODY: u8 = 18;
+        self.layer = if is_on { self.own_layer } else { MEETS_NOBODY };
+        let scene = &mut stage.scene;
         for body in self.all_bodies() {
             for shape in scene.shapes_of(body).to_vec() {
                 if !KEPT_LAYERS.contains(&scene.shapes[shape].layer) {
-                    scene.set_layer(shape, if is_on { self.layer } else { MEETS_NOBODY });
+                    scene.set_layer(shape, self.layer);
                 }
             }
+        }
+        if let Some(saw) = self.held.as_mut().and_then(|held| held.saw.as_mut()) {
+            saw.set_layer(stage, self.layer);
         }
     }
 
@@ -215,5 +220,32 @@ impl Fighter {
             PushKind::VelocityChange => change_velocity(scene, body, force),
             PushKind::Acceleration => accelerate(scene, body, force),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use sf_maps::PhysicsSettings;
+    use sf_physics::math::vec3;
+    use sf_stage::Stage;
+
+    use crate::Brawl;
+    use crate::puppet::{GUN, puppet};
+
+    #[test]
+    fn a_weapon_taken_on_the_way_to_the_next_map_meets_nobody_until_the_landing() {
+        let (mut stage, mut brawl) = (Stage::new(&PhysicsSettings::default()), Brawl::new(puppet()));
+        brawl.join(&mut stage, vec3(0.0, 5.0, 0.0));
+        let layers = |stage: &Stage, brawl: &Brawl| {
+            let shapes = brawl.fighters[0].all_bodies().flat_map(|body| stage.scene.shapes_of(body).to_vec());
+            shapes.map(|shape| stage.scene.shapes[shape].layer).collect::<BTreeSet<_>>()
+        };
+        brawl.fighters[0].set_collision(&mut stage, false);
+        brawl.hand_over(&mut stage, 0, GUN);
+        assert_eq!(layers(&stage, &brawl), BTreeSet::from([18]));
+        brawl.fighters[0].set_collision(&mut stage, true);
+        assert_eq!(layers(&stage, &brawl), BTreeSet::from([8]));
     }
 }
