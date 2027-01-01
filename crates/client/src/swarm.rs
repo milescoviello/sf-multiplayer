@@ -129,16 +129,16 @@ impl Swarm {
         own.spray(*count);
     }
 
-    pub fn collide(&mut self, obstacles: &Obstacles) {
-        self.emitters.iter_mut().for_each(|emitter| emitter.collide(obstacles));
+    pub fn warm_up(&mut self, obstacles: &Obstacles) {
+        self.emitters.iter_mut().for_each(|emitter| emitter.warm_up(obstacles));
     }
 
-    pub fn step(&mut self, seconds: f32, time: f32) {
+    pub fn step(&mut self, seconds: f32, time: f32, obstacles: &Obstacles) {
         let wind = blown(&self.winds, time);
         let (children, parents): (Vec<_>, Vec<_>) =
             (0..self.emitters.len()).partition(|own| self.links.iter().any(|link| link.to == *own));
         for own in parents {
-            self.emitters[own].step(seconds, wind);
+            self.emitters[own].step(seconds, wind, obstacles);
         }
         for Link { from, to, brood, how } in &self.links {
             for conceived in self.emitters[*from].conceived(*brood) {
@@ -146,7 +146,7 @@ impl Swarm {
             }
         }
         for own in children {
-            self.emitters[own].step(seconds, wind);
+            self.emitters[own].step(seconds, wind, obstacles);
         }
     }
 }
@@ -156,7 +156,7 @@ mod tests {
     use glam::Affine3A;
     use sf_maps::draw::{Amount, Node, ParticleSystem, Particles, Scene};
 
-    use super::Swarm;
+    use super::{Obstacles, Swarm};
     use crate::particles::tests::{billboard, rain};
 
     #[test]
@@ -180,7 +180,7 @@ mod tests {
             for _ in 0..frames {
                 swarm.let_a_stand_in_show(0, shows);
                 swarm.switch(&[0], &[true]);
-                swarm.step(1.0 / 60.0, 0.0);
+                swarm.step(1.0 / 60.0, 0.0, &Obstacles::default());
             }
             swarm.emitters[0].particles.len()
         };

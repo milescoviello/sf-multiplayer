@@ -117,6 +117,7 @@ mod tests {
 
     use super::super::Emitter;
     use super::super::tests::{AIR, rain};
+    use crate::particles::Obstacles;
 
     const SMALL_BALL: Shape = Shape {
         kind: ShapeKind::Sphere,
@@ -192,11 +193,11 @@ mod tests {
         parent.play_from(5);
         let how = Offspring { node: 0, inherits_color: false, inherits_size: true, inherits_rotation: false };
         for _ in 0..5 {
-            parent.step(1.0 / 60.0, Vec3::ZERO);
+            parent.step(1.0 / 60.0, Vec3::ZERO, &Obstacles::default());
             for conceived in parent.conceived(0) {
                 child.give_birth(&conceived, &how);
             }
-            child.step(1.0 / 60.0, Vec3::ZERO);
+            child.step(1.0 / 60.0, Vec3::ZERO, &Obstacles::default());
         }
         assert_eq!([&parent, &child].map(|own| own.particles.len()), [8, 34]);
         for (number, seed, recorded) in RECORDED {

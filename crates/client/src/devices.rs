@@ -317,10 +317,6 @@ impl Kind {
 }
 
 impl Devices {
-    pub fn collide(&mut self, obstacles: &Obstacles) {
-        self.shown.values_mut().for_each(|shown| shown.seen.collide(obstacles));
-    }
-
     pub fn new<'a>(things: impl Iterator<Item = (Thing, &'a Scene)>, first_spark: usize, gravity: f32) -> Self {
         let mut sparks = first_spark;
         let kinds = things.map(|(thing, scene)| {
@@ -355,7 +351,7 @@ impl Devices {
         self.told.entry(device).or_default().push(what);
     }
 
-    pub fn follow(&mut self, made: &[Made], lit: &[Lit], seconds: f32) {
+    pub fn follow(&mut self, made: &[Made], lit: &[Lit], seconds: f32, obstacles: &Obstacles) {
         self.shown.retain(|id, _| made.iter().any(|made| made.id == *id));
         self.told.retain(|id, _| made.iter().any(|made| made.id == *id));
         for made in made {
@@ -410,7 +406,7 @@ impl Devices {
                     shown.seen.spray(&kind.sight, particle, world[particle], 1);
                 }
             }
-            shown.seen.step(&kind.sight, &world, seconds);
+            shown.seen.step(&kind.sight, &world, seconds, obstacles);
             (shown.world, shown.is_hurting) = (world, made.is_hurting);
             for lit in lit.iter().filter(|lit| lit.device == made.id) {
                 let place = Affine3A::from_rotation_translation(facing(lit.toward), lit.at);
@@ -498,6 +494,7 @@ mod tests {
     use sf_stage::Happening;
 
     use super::{Devices, LevelNow, Made, Saw, Thing, children_first};
+    use crate::particles::Obstacles;
     use crate::particles::tests::{billboard, rain};
 
     fn at(position: Vec3) -> Object {
@@ -530,7 +527,7 @@ mod tests {
                 switched_parts: vec![is_on],
                 ..Made::new(1, thing, at(vec3(0.0, 1.0, 0.0)))
             };
-            devices.follow(&[made], &[], 0.1);
+            devices.follow(&[made], &[], 0.1, &Obstacles::default());
             let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
             ([1, 2].map(|part| shown.world[part].translation.z), kind.is_shown(2, shown))
         };
@@ -572,7 +569,7 @@ mod tests {
             for what in told {
                 devices.hear(1, what);
             }
-            devices.follow(&[Made::new(1, thing, at(vec3(0.0, 0.0, 0.0)))], &[], 0.1);
+            devices.follow(&[Made::new(1, thing, at(vec3(0.0, 0.0, 0.0)))], &[], 0.1, &Obstacles::default());
             let heard =
                 devices.hums().map(|hum| (hum.sound.map(|sound| sound.path()), hum.tone.volume, hum.tone.pitch));
             heard.collect::<Vec<_>>()
@@ -584,7 +581,7 @@ mod tests {
         let scaled = Happening::PlayedOneShot { node: 3, clip: 1, volume: 0.5, pitch: Some(2.0) };
         let told = vec![called(2, CallAction::PlaySound), called(3, CallAction::PlayOneShot { clip: 8 }), scaled];
         assert_eq!(heard_after(told), [sword, (Some(8), 0.5, 1.5), (Some(9), 0.25, 2.0)]);
-        devices.follow(&[], &[], 0.1);
+        devices.follow(&[], &[], 0.1, &Obstacles::default());
         assert_eq!(devices.hums().count(), 0, "an effect that is gone is silent");
     }
 
@@ -604,7 +601,12 @@ mod tests {
             hits: vec![],
         };
         for (saw, is_drawn) in [(Some(saw), true), (None, false)] {
-            devices.follow(&[Made { saw, ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) }], &[], 0.1);
+            devices.follow(
+                &[Made { saw, ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) }],
+                &[],
+                0.1,
+                &Obstacles::default(),
+            );
             let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
             assert_eq!([0, 1, 2].map(|part| kind.is_shown(part, shown)), [true, is_drawn, is_drawn]);
         }
@@ -620,7 +622,7 @@ mod tests {
         let born_in_a_second = |size: f32| {
             let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
             let hole = Made { hole: Some(size), ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) };
-            (0..=60).for_each(|_| devices.follow(std::slice::from_ref(&hole), &[], 1.0 / 60.0));
+            (0..=60).for_each(|_| devices.follow(std::slice::from_ref(&hole), &[], 1.0 / 60.0, &Obstacles::default()));
             let particles = devices.shown.get_mut(&1).and_then(|own| own.seen.emitter(&devices.kinds[&thing].sight, 2));
             particles.expect("the splinters").particles.len()
         };
@@ -634,7 +636,7 @@ mod tests {
         let thing = Thing::InHand(0);
         let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
         let root = at(vec3(0.0, 8.0, 0.0)).holding(at(vec3(0.0, -10.123_456, 0.0)).own());
-        devices.follow(&[Made::new(1, thing, root)], &[], 0.1);
+        devices.follow(&[Made::new(1, thing, root)], &[], 0.1, &Obstacles::default());
         let height = devices.shown[&1].world[1].translation.y;
         assert_eq!((height, (height * 1_048_576.0).fract()), ((-10.123_456 - 0.52) + 8.0, 0.0));
     }
@@ -654,7 +656,12 @@ mod tests {
             Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places(Source::Spawned, &[vec![0, 2]]);
         let hung = |away: f32| at(vec3(0.0, 0.0, away));
         let level = LevelNow { places: [(0, hung(-8.0)), (1, hung(-3.0))].into(), switched: [(1, false)].into() };
-        devices.follow(&[Made { level: Some(level), ..Made::new(1, thing, hung(-8.0)) }], &[], 0.1);
+        devices.follow(
+            &[Made { level: Some(level), ..Made::new(1, thing, hung(-8.0)) }],
+            &[],
+            0.1,
+            &Obstacles::default(),
+        );
         let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
         assert_eq!([0, 1, 2].map(|part| shown.world[part].translation.z), [-8.0, -8.0, -3.0]);
         assert_eq!([0, 1, 2].map(|part| kind.is_shown(part, shown)), [true, true, false]);

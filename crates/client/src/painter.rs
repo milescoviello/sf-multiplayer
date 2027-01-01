@@ -339,12 +339,13 @@ impl Painter {
     }
 
     /// The engine moves the particles after the scripts, so what a script switches on or moves counts in the same frame.
-    pub fn move_the_particles(&mut self, seconds: f32, obstacles: Option<&Obstacles>) {
-        let Some(map) = &mut self.map else { return };
-        map.swarm.step(seconds, self.time);
-        if let Some(obstacles) = obstacles {
-            map.swarm.collide(obstacles);
+    /// The next map has its colliders in the physics only for the two frames before it hides.
+    pub fn move_the_particles(&mut self, seconds: f32, obstacles: &Obstacles) {
+        if let Some(next) = &mut self.next_map {
+            next.swarm.warm_up(obstacles);
         }
+        let Some(map) = &mut self.map else { return };
+        map.swarm.step(seconds, self.time, obstacles);
     }
 
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: &Loose<'_>) -> Recording {

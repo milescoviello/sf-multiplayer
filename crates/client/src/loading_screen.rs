@@ -9,6 +9,7 @@ use sf_stage::Frame;
 use crate::board::Board;
 use crate::loading_screen_manager::{LoadingRequest, LoadingScreenManager};
 use crate::particles::Emitter;
+use crate::particles::Obstacles;
 use crate::sight::{Seen, Sight};
 
 const RIG: &str = "RigidCam";
@@ -75,7 +76,7 @@ impl LoadingScreen {
         let slid = Vec3::Z * self.camera();
         let world: Vec<Affine3A> =
             self.sight.placed.world.iter().map(|world| Affine3A::from_translation(slid) * *world).collect();
-        self.seen.step(&self.sight, &world, seconds);
+        self.seen.step(&self.sight, &world, seconds, &Obstacles::default());
         requests
     }
 

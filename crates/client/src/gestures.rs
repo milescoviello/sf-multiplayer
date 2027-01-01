@@ -109,15 +109,11 @@ impl Gestures {
         }
     }
 
-    pub fn step(&mut self, seconds: f32) {
+    pub fn step(&mut self, seconds: f32, obstacles: &Obstacles) {
         for shown in self.shown.values_mut() {
             let world = self.sight.placed.changed(|node, placed| shown.places.get(&node).copied().unwrap_or(placed));
-            shown.seen.step(&self.sight, &world, seconds);
+            shown.seen.step(&self.sight, &world, seconds, obstacles);
         }
-    }
-
-    pub fn collide(&mut self, obstacles: &Obstacles) {
-        self.shown.values_mut().for_each(|shown| shown.seen.collide(obstacles));
     }
 
     pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {
