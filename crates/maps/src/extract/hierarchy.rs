@@ -41,6 +41,11 @@ pub struct Hierarchy {
 pub type MadeLater = HashMap<(Rc<str>, i64), Vec<Pointer>>;
 
 impl Hierarchy {
+    pub fn nodes_with(&self, class: i32) -> impl Iterator<Item = usize> + '_ {
+        let has_it = move |(_, raw): &(usize, &RawNode)| raw.components.iter().any(|part| part.class == class);
+        self.nodes.iter().enumerate().filter(has_it).map(|(node, _)| node)
+    }
+
     pub fn scene(files: &GameFiles, name: &str) -> Result<Self> {
         let file = files.file(name)?;
         let at = Pointer { file: file.clone(), file_name: name.into(), path: 0 };

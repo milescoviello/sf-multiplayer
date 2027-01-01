@@ -4,6 +4,7 @@ mod finisher;
 mod forward_shader_render_loop;
 mod ghosts;
 mod images;
+mod list_of_renderers;
 mod overlay;
 mod pieces;
 mod props;

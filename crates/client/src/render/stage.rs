@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Drawable, Look as Shape, Scene, SpriteLook};
@@ -7,6 +7,7 @@ use sf_stage::{Look, Materials};
 
 use super::forward_shader_render_loop::{PictureOfAMap, RenderObjectData, RuntimeNumbers};
 use super::ghosts::Ghosts;
+use super::list_of_renderers::ListOfRenderers;
 use super::pieces::{Batch, Builder, ImageGroups, Item, are_in_order, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
 use super::uploads::Uploaded;
@@ -72,8 +73,7 @@ pub struct Stage {
     slid: Vec3,
     eye: f32,
     places_by_picture: HashMap<PictureOfAMap, HashMap<usize, i32>>,
-    ranks: Vec<i32>,
-    end_of_the_list: i32,
+    list: ListOfRenderers,
     backgrounds: BTreeMap<(usize, usize), Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
@@ -136,8 +136,7 @@ impl Stage {
             slid: Vec3::ZERO,
             eye: EYE_AT_REST.x,
             places_by_picture: numbers.places_by_picture.clone(),
-            ranks: placed.ranks_children_first(),
-            end_of_the_list: numbers.places_in_the_list.values().max().map_or(0, |last| last + 1),
+            list: ListOfRenderers::of(scene, &placed.shown),
             backgrounds,
             placed,
             batches: vec![],
@@ -194,23 +193,21 @@ impl Stage {
     pub fn switch_nodes(&mut self, switched: &HashMap<usize, bool>) {
         let shown = self.placed.shown_with(switched);
         if shown != self.placed.shown {
-            let before = std::mem::replace(&mut self.placed.shown, shown.clone());
-            self.put_at_the_end_of_the_list(|node| shown[node] && !before[node]);
-            self.choose_items();
+            self.list.switch(&self.placed.shown, &shown);
+            self.placed.shown = shown;
+            self.follow_the_list();
         }
     }
 
-    pub fn come_on(&mut self) {
-        self.put_at_the_end_of_the_list(|_| true);
+    pub fn put_copies_in_place_of(&mut self, stand_ins: &HashSet<usize>) {
+        if self.list.put_copies_in_place_of(stand_ins, &self.placed.shown) {
+            self.follow_the_list();
+        }
+    }
+
+    fn follow_the_list(&mut self) {
+        self.items.iter_mut().for_each(|item| item.data.place_in_the_list = self.list.place(item.node));
         self.choose_items();
-    }
-
-    fn put_at_the_end_of_the_list(&mut self, comes_on: impl Fn(usize) -> bool) {
-        let end = self.end_of_the_list;
-        for item in self.items.iter_mut().filter(|item| comes_on(item.node)) {
-            item.data.place_in_the_list = end + self.ranks[item.node];
-            self.end_of_the_list = end + self.ranks.len() as i32;
-        }
     }
 
     pub fn with_all_above(&self, node: usize) -> impl Iterator<Item = usize> + '_ {
