@@ -15,6 +15,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The client without Unity also draws these maps faster while they are played: Lava7 with 1.6 times as many pictures a
   second.
 
+## 2027-01-01: bots keep the good guns
+
+- Bots no longer throw an M16 at whoever comes close, and an AK, a beam or a pumpkin gun only from very near. They win more with
+  these in the hand. Most other guns still hit harder thrown.
+
 ## 2027-01-01: bots know who can hit
 
 - Whoever's punch is blocked can neither punch nor block for a second and a half. Bots now come for them at once, and run when it

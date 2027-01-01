@@ -42,6 +42,22 @@ pub fn is_worth_a_swap(held: usize, lies: usize) -> bool {
     worth_of(lies) > worth_of(held) + CLEARLY
 }
 
+// Against somebody who charges in most guns are worth more thrown than what is left in them. These won more of 400 fights each when
+// they stayed in the hand: the M16 90 instead of 78 %, the others 77 to 81 instead of 74 to 77.
+pub fn is_thrown_within(weapon: usize) -> f32 {
+    const USUALLY: f32 = 8.0;
+    const UP_CLOSE: f32 = 4.0;
+    const AK_47: usize = 1;
+    const BEAM: usize = 39;
+    const PUMPKIN_GUN: usize = 59;
+    const M16: usize = 60;
+    match weapon {
+        M16 => 0.0,
+        AK_47 | BEAM | PUMPKIN_GUN => UP_CLOSE,
+        _ => USUALLY,
+    }
+}
+
 fn settings_of_the_held(game: &Game, seat: usize) -> Option<&Weapon> {
     let held = fighter_in(game, seat).held.as_ref()?;
     Some(&game.brawl.anatomy.armory[held.weapon].settings)
@@ -68,7 +84,7 @@ pub fn swings_carry(game: &Game, seat: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{how_good, is_worth_a_swap};
+    use super::{how_good, is_thrown_within, is_worth_a_swap};
 
     #[test]
     fn a_weapon_is_left_only_for_one_that_wins_clearly_more() {
@@ -78,5 +94,6 @@ mod tests {
         assert!(is_worth_a_swap(PISTOL, M16) && is_worth_a_swap(TIME_BUBBLE, PISTOL));
         assert!(!is_worth_a_swap(M16, PISTOL) && !is_worth_a_swap(PISTOL, PISTOL));
         assert!(how_good(M16) > how_good(PISTOL) && how_good(TIME_BUBBLE) > 0.0);
+        assert!(is_thrown_within(M16) < is_thrown_within(PISTOL));
     }
 }
