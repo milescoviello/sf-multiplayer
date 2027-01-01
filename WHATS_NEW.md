@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: what shrinks gets lighter to turn
+
+- When a map leaves and its things shrink, they spin as fast as in the game when something hits them. Before, they kept
+  turning as if they still had their full size.
+
 ## 2027-01-01: bots that see what their moves lead to
 
 - A bot in the window judged each of its moves by a single frame of it. Now it sees the whole move, and plays almost as well as
