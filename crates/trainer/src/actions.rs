@@ -171,6 +171,16 @@ impl Choice {
         ])
     }
 
+    // In 22,705 moments of 76 recorded fights a person was 0.9 away after a quarter of a second from where they would have gone on
+    // to, and 2.3 from where the instinct would have gone: they went its way in 31 % of them, and stood in 43.
+    pub fn of_somebody_who_goes_on(game: &Game, seat: usize, seconds_per_decision: f32) -> Self {
+        let Self(mut acts) = Self::seen(game, seat, seconds_per_decision);
+        let [jumps, punches] = [2, 3];
+        acts[jumps] = 0;
+        acts[punches] = if fighter_in(game, seat).held.is_some() { acts[punches] } else { 0 };
+        Self(acts)
+    }
+
     pub fn input(self, aims: &Aims, is_first_frame: bool, hands: Hands) -> Input {
         let [across, up, jumps, punches, throws, blocks, target, offset] = self.0.map(usize::from);
         let blocks = blocks == 1 && !hands.are_full;

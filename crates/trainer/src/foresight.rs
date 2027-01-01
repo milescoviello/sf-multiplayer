@@ -216,6 +216,11 @@ impl Foresight {
         // What the game draws by chance next is nothing a player could know.
         ahead.game.stage.random = UnityRandom::new(random.i32(..));
         let (mut discount, mut worth) = (1.0, 0.0);
+        let goes_on = |player: usize| {
+            let is_one = future.others.is_some() && player != seat && ahead.are_people[player];
+            is_one.then(|| Choice::of_somebody_who_goes_on(&ahead.game, player, ahead.seconds_per_decision()))
+        };
+        let go_on: Vec<Option<Choice>> = (0..ahead.players).map(goes_on).collect();
         for decision in 0..self.decisions_ahead {
             if decision > 0 && self.is_over() {
                 break;
@@ -227,9 +232,10 @@ impl Foresight {
                     aims[player] = ahead.look(player, &mut mind.features);
                     let urge = ahead.urge(player);
                     let plan = if player == seat { future.plan } else { future.others };
-                    choices[player] = match plan {
-                        Some(plan) => urge.as_planned(plan, ahead.driven(plan, player)),
-                        None => draw(mind.think(network, urge).0, &mut random).0,
+                    choices[player] = match (go_on[player], plan) {
+                        (Some(as_before), _) => as_before,
+                        (None, Some(plan)) => urge.as_planned(plan, ahead.driven(plan, player)),
+                        (None, None) => draw(mind.think(network, urge).0, &mut random).0,
                     };
                 }
             }

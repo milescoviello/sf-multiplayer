@@ -20,6 +20,7 @@ pub struct Pilots {
     eyes: Eyes,
     choices: Vec<Choice>,
     aims: Vec<Aims>,
+    are_people: Vec<bool>,
     random: fastrand::Rng,
     pub diary: Option<Diary>,
 }
@@ -37,6 +38,7 @@ impl Pilots {
             eyes: Eyes::default(),
             choices: vec![Choice::default(); fighters.len()],
             aims: no_aims(fighters.len()),
+            are_people: vec![],
             random: fastrand::Rng::with_seed(seed),
             diary: None,
         }
@@ -106,7 +108,11 @@ impl Pilots {
     fn arena_around(&mut self, game: &Game) -> Arena {
         const FEWEST_SECONDS: f32 = 1.0 / 1000.0;
         let frames_a_second = 1.0 / self.seconds_per_frame.max(FEWEST_SECONDS);
-        Arena::around(game.clone(), &self.settings, self.eyes.clone(), frames_a_second, self.random.u64(..))
+        let seed = self.random.u64(..);
+        let mut arena = Arena::around(game.clone(), &self.settings, self.eyes.clone(), frames_a_second, seed);
+        let are_people = (0..arena.players).map(|seat| self.are_people.get(seat).copied().unwrap_or_default());
+        arena.are_people = are_people.collect();
+        arena
     }
 
     fn decide(&mut self, game: &mut Game, seats: impl Iterator<Item = (usize, usize)>) {
@@ -114,8 +120,10 @@ impl Pilots {
         let players = game.controller_handler.players.len().max(self.choices.len());
         self.choices.resize(players, Choice::default());
         self.aims.resize(players, no_aims(1)[0]);
+        let is_a_person = |seat: usize| seats.iter().all(|(_, own)| *own != seat);
+        self.are_people = (0..game.controller_handler.players.len()).map(is_a_person).collect();
         for seat in 0..game.controller_handler.players.len() {
-            if seats.iter().all(|(_, own)| *own != seat) {
+            if self.are_people[seat] {
                 self.choices[seat] = Choice::seen(game, seat, self.seconds_per_decision);
             }
         }
@@ -130,5 +138,29 @@ impl Pilots {
                 (self.choices[seat], self.aims[seat]) = self.heads[head].choose(&arena, seat, &mut self.random);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sf_game::invented::files;
+
+    use super::Pilots;
+    use crate::head::Fighter;
+    use crate::starts::Starts;
+
+    #[test]
+    fn who_has_no_pilot_is_a_person() {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let starts = Starts::new(&Arc::new(files()), &[(3, 1)], 1, random).expect("starts");
+        let mut game = starts.choose(3, random).expect("a fight");
+        let mut two = Pilots::new(&[Fighter::Sparring, Fighter::Sparring], 1);
+        two.inputs(&mut game, 1.0 / 60.0);
+        assert_eq!(two.arena_around(&game).are_people, [false, false, true]);
+        let mut one = Pilots::new(&[Fighter::Sparring], 1);
+        one.input_in(1, &mut game, 1.0 / 60.0);
+        assert_eq!(one.arena_around(&game).are_people, [true, false, true]);
     }
 }

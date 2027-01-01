@@ -265,6 +265,18 @@ fn who_can_punch_and_who_cannot_decides_between_a_block_an_attack_and_a_retreat(
 }
 
 #[test]
+fn somebody_who_goes_on_runs_and_blocks_as_before_and_shoots_but_neither_jumps_nor_punches_again() {
+    let mut arena = a_fight_with_a_gun_in_the_hand_of(1, 2);
+    let acts = [Choice([1, 0, 1, 1, 0, 0, 5, 0]), Choice([2, 0, 1, 1, 0, 0, 0, 0])];
+    arena.step(&acts, &[0, 1].map(|seat| aims(&arena.game, seat)));
+    let seconds = arena.seconds_per_decision();
+    let [bare, armed] = [0, 1].map(|seat| Choice::of_somebody_who_goes_on(&arena.game, seat, seconds).0);
+    assert_eq!(Choice::seen(&arena.game, 0, seconds).0[2..4], [1, 1]);
+    assert_eq!(bare[..4], [1, 0, 0, 0]);
+    assert_eq!(armed[..4], [2, 0, 0, 1]);
+}
+
+#[test]
 fn a_bullet_begins_where_the_tip_of_the_gun_was() {
     let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
     let tip = tip_of_the_gun(&arena.game, 0).expect("a gun");
