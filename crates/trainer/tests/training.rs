@@ -216,6 +216,25 @@ fn whoever_goes_up_punches_and_blocks_with_the_jump_and_swings_with_a_blade() {
 }
 
 #[test]
+fn a_punch_that_gets_ready_within_a_decision_does_not_wait_for_the_next() {
+    let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 290.0, 5);
+    arena.step(&[Choice::default(); 2], &no_aims(2));
+    let fighter = arena.game.controller_handler.players[0].fighter;
+    for (counter, punches) in [(0.25, 0), (0.28, 1)] {
+        arena.game.brawl.fighters[fighter].fighting.counter = counter;
+        let choice = arena.driven(Drive::AwayFromTheEnemy, 0);
+        assert_eq!(choice.0[3], punches, "{counter} seconds after the last one");
+        let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+        let mut after = arena.clone();
+        after.step(&[choice, Choice::default()], &sight);
+        let has_punched = fighter_in(&after.game, 0).fighting.counter < counter;
+        assert_eq!(has_punched, punches == 1, "the button is still pressed when the punch is ready");
+    }
+}
+
+#[test]
 fn a_bullet_begins_where_the_tip_of_the_gun_was() {
     let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
     let tip = tip_of_the_gun(&arena.game, 0).expect("a gun");
