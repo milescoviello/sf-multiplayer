@@ -224,6 +224,25 @@ namespace CharacterRecorder
                 RuntimeNumbers.Write(_output + "-" + map.buildIndex + "-numbers.tsv", map);
                 RuntimeNumbers.WritePlaces(_output + "-" + map.buildIndex + "-places-" + _frames + ".tsv", map);
             }
+            File.WriteAllLines(_output + "-hands-places-" + _frames + ".tsv", PlacesInHands().ToArray());
+        }
+
+        private static IEnumerable<string> PlacesInHands()
+        {
+            foreach (Controller player in ControllerHandler.Instance.players)
+            {
+                foreach (Transform weapon in player.transform.Find("Weapons"))
+                {
+                    if (!weapon.gameObject.activeInHierarchy) continue;
+                    Transform[] parts = weapon.GetComponentsInChildren<Transform>(true);
+                    for (int i = 0; i < parts.Length; i++)
+                    {
+                        Renderer part = parts[i].GetComponent<Renderer>();
+                        bool isDrawnWithTheWeapon = part is MeshRenderer || part is SpriteRenderer;
+                        if (isDrawnWithTheWeapon) yield return weapon.GetSiblingIndex() + "\t" + i + "\t" + RuntimeNumbers.Place(part);
+                    }
+                }
+            }
         }
 
         public override void Step()

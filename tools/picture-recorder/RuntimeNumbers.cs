@@ -56,8 +56,13 @@ namespace PictureRecorder
                 part.name, materials,
                 mesh == null ? "-" : Marshal.ReadInt32(EngineObject(mesh), MeshNumber).ToString(),
                 sprite == null || sprite.sprite == null ? "-\t-" : TextureNumber(sprite),
-                Marshal.ReadInt32(EngineObject(part), PlaceInTheList).ToString()
+                Place(part).ToString()
             });
+        }
+
+        public static int Place(Renderer part)
+        {
+            return Marshal.ReadInt32(EngineObject(part), PlaceInTheList);
         }
 
         private const int MeshNumber = 0x174;
