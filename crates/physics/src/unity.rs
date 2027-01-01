@@ -113,6 +113,11 @@ impl Object {
     }
 
     #[must_use]
+    pub fn with_scale(&self, scale: Vec3) -> Self {
+        Self::new(Local { scale, ..self.own() }, self.own_and_parents[1..].iter().copied())
+    }
+
+    #[must_use]
     pub fn holding_at(&self, place: &Transform, scale: Vec3) -> Self {
         self.holding(self.local(place, scale))
     }

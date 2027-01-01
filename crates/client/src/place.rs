@@ -118,6 +118,10 @@ impl Placed {
         Object::new(local(node), above.map(&local).collect::<Vec<_>>())
     }
 
+    pub fn own(&self, node: usize) -> Local {
+        self.steps[node].own
+    }
+
     /// The engine adds up a place from the node to the root, so it ends in other last bits than one from the root down.
     pub fn hanging_from<'a>(&self, node: usize, moved: impl Fn(usize) -> Option<&'a Object>) -> Object {
         let (here, above) = (moved(node), self.steps[node].parent);

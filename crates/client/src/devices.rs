@@ -5,7 +5,8 @@ use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
 use sf_maps::{CallAction, NodeId};
-use sf_physics::unity::Object;
+use sf_physics::math::{self, Transform};
+use sf_physics::unity::{Local, Object};
 use sf_stage::Happening;
 
 use crate::enable_particle_if_active::EnableParticleIfActive;
@@ -14,14 +15,14 @@ use crate::map_sounds::OneShotOnTheMap;
 use crate::mixer::Tone;
 use crate::noises::Hum;
 use crate::particles::{Emitter, Obstacles};
-use crate::place::facing;
+use crate::place::{facing, matrix_of};
 use crate::set_line_positions::{LineRenderer, SetLinePositions};
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
 
 #[derive(Clone, Debug)]
 pub struct Saw {
-    pub locals: HashMap<usize, Affine3A>,
+    pub locals: HashMap<usize, Local>,
     pub particle: usize,
     pub voice: usize,
     pub volume: f32,
@@ -41,15 +42,15 @@ pub struct Made {
     pub level: Option<LevelNow>,
     pub saw: Option<Saw>,
     pub thing: Thing,
-    pub root: Affine3A,
-    pub bodies: Vec<Option<Affine3A>>,
+    pub root: Object,
+    pub bodies: Vec<Option<Transform>>,
     pub is_hurting: bool,
     pub size: f32,
     pub hole: Option<f32>,
     pub beams: Vec<f32>,
-    pub moved_parts: Vec<Affine3A>,
+    pub moved_parts: Vec<Object>,
     pub switched_parts: Vec<bool>,
-    pub on_the_root: Vec<(usize, Affine3A)>,
+    pub on_the_root: Vec<(usize, Object)>,
     pub switched_on: Vec<usize>,
     pub switched_off: Vec<usize>,
     pub flashes: u32,
@@ -57,7 +58,7 @@ pub struct Made {
 }
 
 impl Made {
-    pub fn new(id: u64, thing: Thing, root: Affine3A) -> Self {
+    pub fn new(id: u64, thing: Thing, root: Object) -> Self {
         Self {
             id,
             level: None,
@@ -77,6 +78,10 @@ impl Made {
             flashes: 0,
             glows: false,
         }
+    }
+
+    fn place_of_the_body(&self, number: Option<usize>) -> Option<&Transform> {
+        self.bodies.get(number?)?.as_ref()
     }
 }
 
@@ -166,18 +171,29 @@ pub fn models(of: Thing, scene: &Scene) -> impl Iterator<Item = (Model, Scene)> 
     })
 }
 
+/// The engine puts what a taken weapon switches on into its list children first, and draws by it at equal depth.
+fn children_first(parents: &[Option<usize>], above: Option<usize>) -> Vec<usize> {
+    let children = (0..parents.len()).filter(|node| parents[*node] == above);
+    children.flat_map(|node| children_first(parents, Some(node)).into_iter().chain([node])).collect()
+}
+
 impl Kind {
-    fn new(scene: &Scene, first_spark: usize) -> Self {
+    fn new(thing: Thing, scene: &Scene, first_spark: usize) -> Self {
         let sight = Sight::new(scene, first_spark);
         let nodes = || 0..scene.nodes.len();
         let runs = |node: &usize, script: &str| scene.nodes[*node].scripts.iter().any(|name| &**name == script);
+        let mut drawn: Vec<usize> = match thing {
+            Thing::InHand(_) => children_first(&sight.parents, None),
+            Thing::Made(_) | Thing::Wings(_) => nodes().collect(),
+        };
+        drawn.retain(|node| is_drawn(scene, *node));
         let flash = scene.particles.iter().map(|own| own.node).find(|node| sight.placed.shown[*node]);
         Self {
             sight,
             nodes_of_the_tree: Vec::new(),
             sources: scene.sources.clone(),
             bodies: nodes().filter(|node| scene.nodes[*node].mass.is_some()).collect(),
-            drawn: nodes().filter(|node| is_drawn(scene, *node)).collect(),
+            drawn,
             lines: scene.lines.clone(),
             active: scene.nodes.iter().map(|node| node.active).collect(),
             enabled_after: scene.enabled_after.clone(),
@@ -244,13 +260,13 @@ impl Kind {
         self.hole.is_some_and(|(hole, _)| self.sight.is_under(hole, node))
     }
 
-    fn stretched(&self, node: usize, made: &Made) -> Vec3 {
+    fn stretched(&self, node: usize, made: &Made) -> math::Vec3 {
         let beam = self.beams.iter().position(|beam| *beam == node).and_then(|beam| made.beams.get(beam));
         match (beam, made.hole.filter(|_| self.hole.is_some_and(|(hole, _)| hole == node))) {
-            (Some(length), _) => Vec3::new(1.0, 1.0, *length),
-            (None, Some(size)) => Vec3::splat(size),
-            (None, None) if node == 0 => Vec3::splat(made.size),
-            _ => Vec3::ONE,
+            (Some(length), _) => math::vec3(1.0, 1.0, *length),
+            (None, Some(size)) => math::vec3(size, size, size),
+            (None, None) if node == 0 => math::vec3(made.size, made.size, made.size),
+            _ => math::vec3(1.0, 1.0, 1.0),
         }
     }
 
@@ -262,31 +278,34 @@ impl Kind {
         of_the_tree.iter().filter_map(|(node, own)| Some((self.in_the_picture(*node)?, own.clone()))).collect()
     }
 
+    fn moved_by_itself(&self, node: usize, made: &Made) -> Option<Object> {
+        let source = self.sources.get(node);
+        let of_the_saw = || made.saw.as_ref()?.locals.get(source?).map(|own| made.root.holding(*own));
+        let moved_part = || made.moved_parts.get(self.moved_parts.iter().position(|own| *own == node)?).cloned();
+        let on_the_root = || made.on_the_root.iter().find(|(own, _)| *own == node).map(|(_, object)| object.clone());
+        of_the_saw().or_else(moved_part).or_else(on_the_root)
+    }
+
     fn world(&self, made: &Made) -> Vec<Affine3A> {
         if let Some(level) = &made.level {
             return self.sight.placed.with(&self.in_the_scene(&level.places));
         }
-        let mut world = self.sight.placed.changed(|node, placed| {
-            if let Some(saw) = &made.saw
-                && let Some(local) = self.sources.get(node).and_then(|source| saw.locals.get(source))
-            {
-                return made.root * *local;
-            }
-            let moved_part = self.moved_parts.iter().position(|own| *own == node);
-            if let Some(place) = moved_part.and_then(|index| made.moved_parts.get(index)) {
-                return *place;
-            }
-            let body = self.bodies.iter().position(|body| *body == node);
-            let moved = body.and_then(|body| made.bodies.get(body).copied().flatten());
-            if let Some((_, local)) = made.on_the_root.iter().find(|(own, _)| *own == node) {
-                return made.root * *local;
-            }
-            let placed = match moved.or((node == 0).then_some(made.root)) {
-                Some(place) => place * Affine3A::from_scale(placed.to_scale_rotation_translation().0),
-                None => placed,
-            };
-            placed * Affine3A::from_scale(self.stretched(node, made))
-        });
+        let mut objects: Vec<Object> = Vec::with_capacity(self.sight.parents.len());
+        for (node, parent) in self.sight.parents.iter().enumerate() {
+            let own = self.sight.placed.own(node);
+            let object = self.moved_by_itself(node, made).unwrap_or_else(|| {
+                let hanging = parent.map_or_else(|| Object::new(own, []), |parent| objects[parent].holding(own));
+                let stretched =
+                    |object: &Object| object.with_scale(object.own().scale.multiply(self.stretched(node, made)));
+                match made.place_of_the_body(self.bodies.iter().position(|body| *body == node)) {
+                    _ if node == 0 => stretched(&made.root.with_scale(own.scale)),
+                    Some(place) => stretched(&Object::alone(place).with_scale(hanging.scale())),
+                    None => stretched(&hanging),
+                }
+            });
+            objects.push(object);
+        }
+        let mut world: Vec<Affine3A> = objects.iter().map(matrix_of).collect();
         for (node, target) in &self.follows {
             world[*node].translation = world[*target].translation;
         }
@@ -305,7 +324,7 @@ impl Devices {
     pub fn new<'a>(things: impl Iterator<Item = (Thing, &'a Scene)>, first_spark: usize, gravity: f32) -> Self {
         let mut sparks = first_spark;
         let kinds = things.map(|(thing, scene)| {
-            let kind = Kind::new(scene, sparks);
+            let kind = Kind::new(thing, scene, sparks);
             sparks += scene.particles.len();
             (thing, kind)
         });
@@ -470,17 +489,20 @@ impl Devices {
 
 #[cfg(test)]
 mod tests {
-    use glam::{Affine3A, Vec3};
     use sf_characters::Source;
     use sf_maps::CallAction;
     use sf_maps::draw::{Amount, Node, OneShots, ParticleSystem, Particles, Scene, Voice};
     use sf_maps::sound::{Bus, SoundId};
-    use sf_physics::math::{Transform, vec3};
+    use sf_physics::math::{Transform, Vec3, vec3};
     use sf_physics::unity::Object;
     use sf_stage::Happening;
 
-    use super::{Devices, LevelNow, Made, Saw, Thing};
+    use super::{Devices, LevelNow, Made, Saw, Thing, children_first};
     use crate::particles::tests::{billboard, rain};
+
+    fn at(position: Vec3) -> Object {
+        Object::alone(&Transform { position, ..Transform::IDENTITY })
+    }
 
     fn node(parent: Option<usize>, active: bool) -> Node {
         Node {
@@ -504,9 +526,9 @@ mod tests {
         let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
         let mut seen_after = |away: f32, is_on: bool| {
             let made = Made {
-                moved_parts: vec![Affine3A::from_translation(Vec3::new(0.0, 1.0, away))],
+                moved_parts: vec![at(vec3(0.0, 1.0, away))],
                 switched_parts: vec![is_on],
-                ..Made::new(1, thing, Affine3A::from_translation(Vec3::Y))
+                ..Made::new(1, thing, at(vec3(0.0, 1.0, 0.0)))
             };
             devices.follow(&[made], &[], 0.1);
             let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
@@ -550,7 +572,7 @@ mod tests {
             for what in told {
                 devices.hear(1, what);
             }
-            devices.follow(&[Made::new(1, thing, Affine3A::IDENTITY)], &[], 0.1);
+            devices.follow(&[Made::new(1, thing, at(vec3(0.0, 0.0, 0.0)))], &[], 0.1);
             let heard =
                 devices.hums().map(|hum| (hum.sound.map(|sound| sound.path()), hum.tone.volume, hum.tone.pitch));
             heard.collect::<Vec<_>>()
@@ -574,8 +596,7 @@ mod tests {
         let thing = Thing::InHand(43);
         let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
         let saw = Saw {
-            locals: [(RING, Affine3A::from_translation(Vec3::Y)), (RING + 1, Affine3A::from_translation(Vec3::Z))]
-                .into(),
+            locals: [(RING, at(vec3(0.0, 1.0, 0.0)).own()), (RING + 1, at(vec3(0.0, 0.0, 1.0)).own())].into(),
             particle: RING + 1,
             voice: RING,
             volume: 0.0,
@@ -583,7 +604,7 @@ mod tests {
             hits: vec![],
         };
         for (saw, is_drawn) in [(Some(saw), true), (None, false)] {
-            devices.follow(&[Made { saw, ..Made::new(1, thing, Affine3A::IDENTITY) }], &[], 0.1);
+            devices.follow(&[Made { saw, ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) }], &[], 0.1);
             let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
             assert_eq!([0, 1, 2].map(|part| kind.is_shown(part, shown)), [true, is_drawn, is_drawn]);
         }
@@ -598,12 +619,30 @@ mod tests {
         let thing = Thing::Made(Source::Effect(14));
         let born_in_a_second = |size: f32| {
             let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
-            let hole = Made { hole: Some(size), ..Made::new(1, thing, Affine3A::IDENTITY) };
+            let hole = Made { hole: Some(size), ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) };
             (0..=60).for_each(|_| devices.follow(std::slice::from_ref(&hole), &[], 1.0 / 60.0));
             let particles = devices.shown.get_mut(&1).and_then(|own| own.seen.emitter(&devices.kinds[&thing].sight, 2));
             particles.expect("the splinters").particles.len()
         };
         assert_eq!([0.1, 0.5].map(born_in_a_second), [20, 101]);
+    }
+
+    #[test]
+    fn the_parts_of_a_weapon_are_rounded_by_the_root_far_above_it() {
+        let nodes = vec![node(None, true), Node { position: [0.0, -0.52, 0.0], ..node(Some(0), true) }];
+        let scene = Scene { nodes, ..Scene::default() };
+        let thing = Thing::InHand(0);
+        let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
+        let root = at(vec3(0.0, 8.0, 0.0)).holding(at(vec3(0.0, -10.123_456, 0.0)).own());
+        devices.follow(&[Made::new(1, thing, root)], &[], 0.1);
+        let height = devices.shown[&1].world[1].translation.y;
+        assert_eq!((height, (height * 1_048_576.0).fract()), ((-10.123_456 - 0.52) + 8.0, 0.0));
+    }
+
+    #[test]
+    fn a_taken_weapon_is_drawn_children_first() {
+        let parents = [None, Some(0), Some(1), Some(1), Some(3), Some(0)];
+        assert_eq!(children_first(&parents, None), [2, 4, 3, 1, 5, 0]);
     }
 
     #[test]
@@ -613,10 +652,9 @@ mod tests {
         let thing = Thing::Made(Source::Spawned(0));
         let mut devices =
             Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places(Source::Spawned, &[vec![0, 2]]);
-        let at = |away: f32| Affine3A::from_translation(Vec3::Z * away);
-        let hung = |away: f32| Object::alone(&Transform { position: vec3(0.0, 0.0, away), ..Transform::IDENTITY });
+        let hung = |away: f32| at(vec3(0.0, 0.0, away));
         let level = LevelNow { places: [(0, hung(-8.0)), (1, hung(-3.0))].into(), switched: [(1, false)].into() };
-        devices.follow(&[Made { level: Some(level), ..Made::new(1, thing, at(-8.0)) }], &[], 0.1);
+        devices.follow(&[Made { level: Some(level), ..Made::new(1, thing, hung(-8.0)) }], &[], 0.1);
         let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
         assert_eq!([0, 1, 2].map(|part| shown.world[part].translation.z), [-8.0, -8.0, -3.0]);
         assert_eq!([0, 1, 2].map(|part| kind.is_shown(part, shown)), [true, true, false]);
