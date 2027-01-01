@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use serde::{Deserialize, Serialize};
 use sf_maps::UnityRandom;
 
@@ -21,6 +23,8 @@ pub struct Foresight {
     pub decisions_held: usize,
     pub threads: usize,
     pub most_frames_a_second: f32,
+    #[serde(skip)]
+    pub until: Option<Instant>,
 }
 
 impl Foresight {
@@ -39,6 +43,7 @@ impl Foresight {
             decisions_held,
             threads: 1,
             most_frames_a_second,
+            until: None,
         })
     }
 }
@@ -54,6 +59,7 @@ impl Default for Foresight {
             decisions_held: 1,
             threads: 1,
             most_frames_a_second: 1000.0,
+            until: None,
         }
     }
 }
@@ -87,7 +93,7 @@ pub struct Decision {
 
 impl Decision {
     pub fn best(&self) -> Choice {
-        let best = self.ideas.iter().max_by(|one, other| one.worth.total_cmp(&other.worth));
+        let best = self.ideas.iter().rev().max_by(|one, other| one.worth.total_cmp(&other.worth));
         best.map_or_else(Choice::default, |idea| idea.choice)
     }
 }
@@ -103,7 +109,7 @@ struct Future {
     plan: Option<Drive>,
     seed: u64,
     others: Option<Drive>,
-    worth: f32,
+    worth: Option<f32>,
 }
 
 impl Foresight {
@@ -144,14 +150,26 @@ impl Foresight {
         // The others are not copies of this bot: with one try in two against the instinct, 60 of 100 fights were won, 36 lost.
         let others = |place: usize| (place % 2 == 1).then_some(Drive::WhatHelpsMost);
         let lucks: Vec<(u64, Option<Drive>)> = (0..tries).map(|place| (random.u64(..), others(place))).collect();
-        let with_every_luck = ideas.iter().flat_map(|idea| lucks.iter().map(|luck| (*idea, *luck)));
-        let future = |(Idea { choice, plan, .. }, (seed, others))| Future { choice, plan, seed, others, worth: 0.0 };
-        let mut futures: Vec<Future> = with_every_luck.map(future).collect();
+        let first_tries_before_second_ones = lucks.iter().flat_map(|luck| ideas.iter().map(|idea| (*idea, *luck)));
+        let future = |(Idea { choice, plan, .. }, (seed, others))| Future { choice, plan, seed, others, worth: None };
+        let mut futures: Vec<Future> = first_tries_before_second_ones.map(future).collect();
         let threads = self.threads.max(1);
-        in_parallel_from(now, &mut futures, threads, |now, future| self.play_on(future, now.clone(), seat, network));
-        for (idea, futures) in ideas.iter_mut().zip(futures.chunks(tries)) {
-            idea.worth = futures.iter().map(|future| future.worth).sum::<f32>() / tries as f32;
+        in_parallel_from(now, &mut futures, threads, |now, future| {
+            if !self.is_over() {
+                self.play_on(future, now.clone(), seat, network);
+            }
+        });
+        let count = ideas.len();
+        for (place, idea) in ideas.iter_mut().enumerate() {
+            let worths: Vec<f32> =
+                futures.iter().skip(place).step_by(count).filter_map(|future| future.worth).collect();
+            idea.worth =
+                if worths.is_empty() { f32::NEG_INFINITY } else { worths.iter().sum::<f32>() / worths.len() as f32 };
         }
+    }
+
+    fn is_over(&self) -> bool {
+        self.until.is_some_and(|until| Instant::now() >= until)
     }
 
     fn ideas(
@@ -197,8 +215,11 @@ impl Foresight {
         let mut mind = Mind::of(network);
         // What the game draws by chance next is nothing a player could know.
         ahead.game.stage.random = UnityRandom::new(random.i32(..));
-        let mut discount = 1.0;
+        let (mut discount, mut worth) = (1.0, 0.0);
         for decision in 0..self.decisions_ahead {
+            if decision > 0 && self.is_over() {
+                break;
+            }
             let mut choices = vec![Choice::default(); ahead.players];
             let mut aims = no_aims(ahead.players);
             for player in 0..ahead.players {
@@ -216,13 +237,14 @@ impl Foresight {
                 choices[seat] = future.choice;
             }
             let turn = ahead.step(&choices, &aims);
-            future.worth += discount * turn.rewards[seat];
+            worth += discount * turn.rewards[seat];
             discount *= ahead.discount();
             if turn.ending.is_some() || !ahead.is_alive(seat) {
+                future.worth = Some(worth);
                 return;
             }
         }
         ahead.look(seat, &mut mind.features);
-        future.worth += discount * mind.think(network, ahead.urge(seat)).1;
+        future.worth = Some(worth + discount * mind.think(network, ahead.urge(seat)).1);
     }
 }

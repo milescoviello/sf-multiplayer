@@ -7,6 +7,7 @@ use sf_client::bots::Bots;
 use sf_game::{Controls, Device, Game, Happening};
 use sf_trainer::head::Fighter;
 use sf_trainer::pilots::Pilots;
+use sf_trainer::thinker::Punctuality;
 use sf_world::GameFiles;
 
 const USAGE: &str = "bot_against_me GAME_DATA FOLDER me|me-think SECONDS FRAMES_A_SECOND SEED";
@@ -50,5 +51,7 @@ fn main() -> Result<(), String> {
         std::thread::sleep(Duration::from_secs_f32(passed).saturating_sub(began.elapsed()));
     }
     println!("{mode} at {rate} frames a second: the bot won {wins_of_the_bot}, the fighter in my seat {wins_of_me}");
+    let Punctuality { in_time, late } = bots.punctuality();
+    println!("{in_time} of {} answers came in time", in_time + late);
     Ok(())
 }

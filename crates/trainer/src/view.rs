@@ -68,6 +68,11 @@ pub fn hip(game: &Game, seat: usize) -> (Vec3, Vec3) {
     (body.center_to_world.position, body.velocity)
 }
 
+pub fn can_move(game: &Game, seat: usize) -> bool {
+    let fighter = fighter_in(game, seat);
+    !fighter.info.is_dead && !game.stage.scene.bodies[fighter.bodies[Limb::Hip as usize]].is_kinematic
+}
+
 struct Lying {
     body: BodyId,
     weapon: usize,

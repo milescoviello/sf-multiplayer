@@ -9,7 +9,7 @@ use crate::rivals::Rival;
 use crate::rollout::Mind;
 use crate::settings::Settings;
 use crate::sparring::sparring;
-use crate::thinker::{Moment, Thinker, think_about};
+use crate::thinker::{Moment, Punctuality, Thinker, think_about};
 
 #[derive(Clone, Debug)]
 pub enum Fighter {
@@ -97,6 +97,10 @@ impl Head {
             let moment = Moment { is_new: first <= 0.0, ..ahead.moment((choices, aims), seat, rest) };
             *next = think_about(moment, seat, &bot.network, foresight, mind, random);
         }
+    }
+
+    pub fn punctuality(&self) -> Punctuality {
+        if let Self::ThinkingAside(thinker) = self { thinker.punctuality } else { Punctuality::default() }
     }
 
     pub fn is_time_to_begin(&self, seconds_left_in_the_next_frame: f32) -> bool {

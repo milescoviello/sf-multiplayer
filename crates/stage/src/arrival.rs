@@ -177,7 +177,13 @@ impl Level {
     /// `Instantiate` makes the copy without a parent. It loses the scale of what is above it and stays as large as that
     /// when it is hung there.
     fn copy_of(&self, tied: usize) -> Tree {
-        let mut copy = self.tree.clone();
+        let is_kept: Vec<bool> =
+            (0..self.tree.nodes.len()).map(|node| is_under(&self.tree.nodes, node, tied)).collect();
+        let nodes = self.tree.nodes.iter().zip(&is_kept).map(|(own, is_kept)| match is_kept {
+            true => own.clone(),
+            false => Node { name: String::new(), parts: vec![], file_orders: vec![], ..*own },
+        });
+        let mut copy = Tree { name: self.tree.name.clone(), nodes: nodes.collect() };
         if let Some(parent) = self.tree.nodes[tied].parent {
             let own = Object::world().holding_at(&self.place_of(tied), local(&self.tree.nodes[tied]).scale);
             let there = self.object_of(parent as usize).taking_in(&own);
@@ -186,13 +192,8 @@ impl Level {
             (node.position, node.rotation) = (there.position.to_array(), [x, y, z, w]);
             node.scale = there.scale.to_array();
         }
-        for (node, own) in copy.nodes.iter_mut().enumerate() {
-            if node == tied {
-                own.parts.retain(|part| !matches!(part, Part::Body(_) | Part::Joint(_) | Part::ConstantForce(_)));
-            } else if !is_under(&self.tree.nodes, node, tied) {
-                own.parts.clear();
-            }
-        }
+        let parts = &mut copy.nodes[tied].parts;
+        parts.retain(|part| !matches!(part, Part::Body(_) | Part::Joint(_) | Part::ConstantForce(_)));
         copy
     }
 
