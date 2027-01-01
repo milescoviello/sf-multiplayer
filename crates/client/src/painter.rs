@@ -182,7 +182,8 @@ impl Painter {
         let sparks = Sparks::new(&self.gpu, &mut self.surfaces, art, looks);
         let mut seeds = 0..;
         let own: Vec<_> = scene.particles.iter().collect();
-        let mut swarm = Swarm::new(scene, &own, &placed.world, gravity, || seeds.next().unwrap_or_default());
+        let mut swarm =
+            Swarm::new(scene, &own, &placed.world, [gravity, self.time], || seeds.next().unwrap_or_default());
         let particles: Vec<_> = own.iter().map(|particles| particles.node).collect();
         swarm.switch(&particles, &placed.shown);
         let (sprites, unit) = (stage.sprites_of_the_background(), vec3(1.0, 1.0, 1.0));

@@ -11,7 +11,7 @@ pub use crate::rotations::{
     about_an_axis, between, euler_degrees, from_euler_degrees, look_along, look_with_up, rotate_in_the_world,
 };
 use crate::scene::Form;
-use crate::sse::reciprocal_estimate;
+use crate::sse::{reciprocal_estimate, reciprocal_root_estimate};
 
 const LEAST_HEIGHT: f32 = 1e-5;
 
@@ -266,6 +266,13 @@ pub fn reciprocal(value: f32) -> f32 {
     (2.0 - closer * value) * closer
 }
 
+pub fn reciprocal_root(square: f32) -> f32 {
+    const BELOW_ONE: f32 = f32::from_bits(0x3f7f_fffd);
+    const ABOVE_THREE: f32 = f32::from_bits(0x4040_0001);
+    let estimate = (BELOW_ONE * reciprocal_root_estimate(square)).min(f32::MAX);
+    (ABOVE_THREE - estimate * square * estimate) * (0.5 * estimate)
+}
+
 fn stretched(step: &Local) -> Mat33 {
     let [x, y, z] = matrix(step.rotation).columns;
     Mat33 { columns: [x * step.scale.x, y * step.scale.y, z * step.scale.z] }
@@ -294,11 +301,11 @@ fn matrix(q: Quat) -> Mat33 {
     Mat33 { columns }
 }
 
-const TURNS_PER_RADIAN: f32 = f32::from_bits(0x3e22_f983);
+pub const TURNS_PER_RADIAN: f32 = f32::from_bits(0x3e22_f983);
 const RADIANS_PER_DEGREE: f32 = f32::from_bits(0x3c8e_fa35);
 const WAVE: [u32; 5] = [0x40c9_0fda, 0xc225_5ddc, 0x42a3_3422, 0xc299_2322, 0x421e_a0cd];
 
-fn wave(turns: f32) -> f32 {
+pub fn wave(turns: f32) -> f32 {
     let [first, third, fifth, seventh, ninth] = WAVE.map(f32::from_bits);
     let left = 0.25 - (turns - turns.round_ties_even()).abs();
     let square = left * left;

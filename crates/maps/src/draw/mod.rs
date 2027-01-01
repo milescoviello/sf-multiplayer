@@ -34,8 +34,8 @@ pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
 pub(crate) use particles::PARTICLE_SYSTEM;
 pub use particles::{
-    Amount, Burst, Collision, Gradient, Limit, Moment, Noise, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind,
-    Strips, Tint,
+    Amount, Burst, Collision, Gradient, Limit, Noise, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Strips,
+    Tint,
 };
 pub use post_processing_profile::{
     Bloom, ChromaticAberration, ColorGrading, ColorGradingCurve, Curves, PostProcessingProfile, Tonemapping, Vignette,
