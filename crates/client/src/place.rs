@@ -35,11 +35,6 @@ pub struct Placed {
     pub background: Background,
 }
 
-pub fn turned(up: [f32; 2]) -> Mat3A {
-    let up = Vec3::new(0.0, up[0], up[1]).normalize_or(Vec3::Y);
-    Mat3A::from_cols(Vec3::X.into(), up.into(), Vec3::X.cross(up).into())
-}
-
 pub fn facing(toward: Vec2) -> Quat {
     let forward = Vec3::new(0.0, toward.x, toward.y).normalize_or(Vec3::Z);
     let right = Vec3::Y.cross(forward).normalize_or(Vec3::X);
@@ -145,9 +140,15 @@ impl Placed {
         Some(matrix_of(&self.object(node, local)))
     }
 
-    pub fn with(&self, places: &HashMap<usize, Affine3A>) -> Vec<Affine3A> {
-        let place = |node: usize| self.on_the_background(node).or_else(|| places.get(&node).copied());
-        self.changed(|node, placed| place(node).unwrap_or(placed))
+    pub fn with(&self, moved: &HashMap<usize, Object>) -> Vec<Affine3A> {
+        let mut hangs_on_moved: Vec<bool> = Vec::with_capacity(self.steps.len());
+        let place = |(node, step): (usize, &Step)| {
+            let is_moved = moved.contains_key(&node) || step.parent.is_some_and(|parent| hangs_on_moved[parent]);
+            hangs_on_moved.push(is_moved);
+            let hanging = || matrix_of(&self.hanging_from(node, |node| moved.get(&node)));
+            self.on_the_background(node).unwrap_or_else(|| if is_moved { hanging() } else { self.stored[node] })
+        };
+        self.steps.iter().enumerate().map(place).collect()
     }
 
     pub fn changed(&self, change: impl Fn(usize, Affine3A) -> Affine3A) -> Vec<Affine3A> {
@@ -183,10 +184,10 @@ mod tests {
 
     use glam::{Affine3A, Vec3, vec3};
 
-    use sf_physics::math::{Quat, vec3 as vector};
-    use sf_physics::unity::{Local, Object};
+    use sf_physics::math::{Quat, Transform, vec3 as vector};
+    use sf_physics::unity::{Local, Object, about_an_axis};
 
-    use super::{Placed, Step, turned};
+    use super::{Placed, Step};
 
     fn step(parent: Option<usize>, at: Vec3) -> Step {
         let (rotation, scale) = (Quat::IDENTITY, vector(1.0, 1.0, 1.0));
@@ -257,7 +258,8 @@ mod tests {
         let steps = vec![step(None, Vec3::new(-1.0, 5.0, 5.0)), step(Some(0), Vec3::Y * 2.0)];
         let stored = [5.0, 7.0].map(|height| Affine3A::from_translation(Vec3::new(-1.0, height, 5.0))).to_vec();
         let placed = Placed { steps, stored, ..Placed::default() };
-        let moved_to = Affine3A { matrix3: turned([0.0, 1.0]), translation: Vec3::new(-1.0, 1.0, 3.0).into() };
+        let moved_to = about_an_axis(vector(1.0, 0.0, 0.0), 90.0);
+        let moved_to = Object::alone(&Transform { rotation: moved_to, position: vector(-1.0, 1.0, 3.0) });
         let moved = HashMap::from([(0, moved_to)]);
         let world = placed.with(&moved);
         assert!(Vec3::from(world[0].translation).abs_diff_eq(Vec3::new(-1.0, 1.0, 3.0), 1e-6));
@@ -272,7 +274,8 @@ mod tests {
         let pulse = Local { scale: vector(3.0, 3.0, 3.0), ..placed.steps[2].own };
         placed.background.scale = 2.0;
         placed.background.moved = HashMap::from([(2, pulse)]);
-        let slid = [0, 1, 2].map(|node| (node, Affine3A::from_translation(Vec3::ONE * 70.0)));
+        let far = Object::alone(&Transform { position: vector(70.0, 70.0, 70.0), ..Transform::IDENTITY });
+        let slid = [0, 1, 2].map(|node| (node, far.clone()));
         let world = placed.with(&HashMap::from(slid));
         assert_eq!(world[0].translation, Vec3::splat(70.0).into());
         let placed_at =

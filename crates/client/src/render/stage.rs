@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Drawable, Look as Shape, Scene, SpriteLook};
-use sf_physics::unity::Local;
+use sf_physics::unity::{Local, Object};
 use sf_stage::{Look, Materials};
 
 use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers};
@@ -67,7 +67,7 @@ pub struct Stage {
     particles: Vec<(usize, usize)>,
     kept: Vec<Kept>,
     placed: Placed,
-    lives_at: HashMap<usize, Affine3A>,
+    lives_at: HashMap<usize, Object>,
     slid: Vec3,
     backgrounds: BTreeMap<(usize, usize), Color>,
     batches: Vec<Batch>,
@@ -198,7 +198,7 @@ impl Stage {
         &self.placed.shown
     }
 
-    pub fn place_nodes(&mut self, places: HashMap<usize, Affine3A>, animated: HashMap<usize, Local>) -> Vec<Affine3A> {
+    pub fn place_nodes(&mut self, places: HashMap<usize, Object>, animated: HashMap<usize, Local>) -> Vec<Affine3A> {
         (self.lives_at, self.placed.background.moved) = (places, animated);
         let world = self.placed.with(&self.lives_at);
         self.place(&world);

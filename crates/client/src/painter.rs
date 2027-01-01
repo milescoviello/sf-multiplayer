@@ -6,7 +6,7 @@ use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Image, Pictures, Scene, Shot};
 use sf_physics::math::vec3;
-use sf_physics::unity::Local;
+use sf_physics::unity::{Local, Object};
 use sf_stage::{Look, PictureNoise};
 
 use crate::back_ground::BackGround;
@@ -57,7 +57,7 @@ pub struct Loose<'a> {
 
 #[derive(Default)]
 pub struct MapNow {
-    pub places: HashMap<usize, Affine3A>,
+    pub places: HashMap<usize, Object>,
     pub animated: HashMap<usize, Local>,
     pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,

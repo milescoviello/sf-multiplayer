@@ -5,6 +5,7 @@ use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
 use sf_maps::{CallAction, NodeId};
+use sf_physics::unity::Object;
 use sf_stage::Happening;
 
 use crate::enable_particle_if_active::EnableParticleIfActive;
@@ -30,7 +31,7 @@ pub struct Saw {
 
 #[derive(Clone, Debug)]
 pub struct LevelNow {
-    pub places: HashMap<usize, Affine3A>,
+    pub places: HashMap<usize, Object>,
     pub switched: HashMap<usize, bool>,
 }
 
@@ -257,8 +258,8 @@ impl Kind {
         self.nodes_of_the_tree.get(node_of_the_tree).copied().flatten()
     }
 
-    fn in_the_scene<T: Copy>(&self, of_the_tree: &HashMap<usize, T>) -> HashMap<usize, T> {
-        of_the_tree.iter().filter_map(|(node, own)| Some((self.in_the_picture(*node)?, *own))).collect()
+    fn in_the_scene<T: Clone>(&self, of_the_tree: &HashMap<usize, T>) -> HashMap<usize, T> {
+        of_the_tree.iter().filter_map(|(node, own)| Some((self.in_the_picture(*node)?, own.clone()))).collect()
     }
 
     fn world(&self, made: &Made) -> Vec<Affine3A> {
@@ -474,6 +475,8 @@ mod tests {
     use sf_maps::CallAction;
     use sf_maps::draw::{Amount, Node, OneShots, ParticleSystem, Particles, Scene, Voice};
     use sf_maps::sound::{Bus, SoundId};
+    use sf_physics::math::{Transform, vec3};
+    use sf_physics::unity::Object;
     use sf_stage::Happening;
 
     use super::{Devices, LevelNow, Made, Saw, Thing};
@@ -611,7 +614,8 @@ mod tests {
         let mut devices =
             Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places(Source::Spawned, &[vec![0, 2]]);
         let at = |away: f32| Affine3A::from_translation(Vec3::Z * away);
-        let level = LevelNow { places: [(0, at(-8.0)), (1, at(-3.0))].into(), switched: [(1, false)].into() };
+        let hung = |away: f32| Object::alone(&Transform { position: vec3(0.0, 0.0, away), ..Transform::IDENTITY });
+        let level = LevelNow { places: [(0, hung(-8.0)), (1, hung(-3.0))].into(), switched: [(1, false)].into() };
         devices.follow(&[Made { level: Some(level), ..Made::new(1, thing, at(-8.0)) }], &[], 0.1);
         let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
         assert_eq!([0, 1, 2].map(|part| shown.world[part].translation.z), [-8.0, -8.0, -3.0]);
