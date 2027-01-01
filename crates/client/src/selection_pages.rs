@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::error::Error;
 
+use glam::Vec2;
 use sf_game::{
     Bumpers, Game, MapSelectionHandler, MapSelectionMenu, Navigation as Links, Steam, Toggle, WeaponSelectionHandler,
 };
@@ -8,6 +9,7 @@ use sf_maps::draw::{CategoryRow, EventTriggerType, MapPage, Neighbours, PauseMen
 
 use crate::board::Board;
 use crate::event_system::set_selected;
+use crate::map_picture::MapPicture;
 use crate::pause_manager::{PauseManager, Request};
 use crate::saved_choices::SavedChoices;
 
@@ -37,6 +39,7 @@ pub struct SelectionPages {
     weapons: SelectionPage,
     maps: MapPage,
     parts: HashMap<usize, Part>,
+    picture: MapPicture,
     saved_weapons: SavedChoices,
     saved_maps: SavedChoices,
 }
@@ -83,6 +86,7 @@ impl SelectionPages {
             weapons: menu.weapon_page.clone(),
             maps: menu.map_page.clone(),
             parts: parts_of(&menu.weapon_page, &menu.map_page),
+            picture: MapPicture::new(menu.preview_canvas.clone()),
             saved_weapons,
             saved_maps,
         };
@@ -125,11 +129,32 @@ impl SelectionPages {
         }
     }
 
-    pub fn answer(
+    pub fn update(
+        &mut self,
+        active_device: Bumpers,
+        manager: &mut PauseManager,
+        mut handlers: Handlers,
+    ) -> Result<(), Box<dyn Error>> {
+        self.listen_for_controller_input(active_device, manager, &mut handlers)?;
+        while let Some(request) = manager.next_request_to_a_page() {
+            self.answer(&request, manager, &mut handlers)?;
+        }
+        Ok(())
+    }
+
+    pub fn corners_of_the_picture(&mut self, menu: &Board, size: [u32; 2]) -> Option<[Vec2; 4]> {
+        self.picture.corners(menu.world_position(self.maps.preview_ui), size)
+    }
+
+    pub fn take_new_map(&mut self) -> Option<u32> {
+        self.picture.take_new_map()
+    }
+
+    fn answer(
         &mut self,
         request: &Request,
         manager: &mut PauseManager,
-        mut handlers: Handlers,
+        handlers: &mut Handlers,
     ) -> Result<(), Box<dyn Error>> {
         match *request {
             Request::OpenMapSelect => {
@@ -137,28 +162,28 @@ impl SelectionPages {
                 self.show_the_maps(manager, handlers.maps);
             }
             Request::CloseMapSelect => handlers.maps.deactivate(),
-            Request::Select(element) => self.on_select(element, manager, &mut handlers),
-            Request::Deselect(element) => self.on_deselect(element, manager, &mut handlers),
+            Request::Select(element) => self.on_select(element, manager, handlers),
+            Request::Deselect(element) => self.on_deselect(element, manager, handlers),
             Request::PointAt(element) => self.on_preview(element, manager, handlers.maps),
-            Request::Click(element) => self.on_click(element, None, manager, &mut handlers),
-            Request::Toggle { element, on } => self.on_click(element, Some(on), manager, &mut handlers),
+            Request::Click(element) => self.on_click(element, None, manager, handlers),
+            Request::Toggle { element, on } => self.on_click(element, Some(on), manager, handlers),
             _ => {}
         }
-        self.save(&mut handlers)
+        self.save(handlers)
     }
 
-    pub fn listen_for_controller_input(
+    fn listen_for_controller_input(
         &mut self,
         active_device: Bumpers,
         manager: &mut PauseManager,
-        mut handlers: Handlers,
+        handlers: &mut Handlers,
     ) -> Result<(), Box<dyn Error>> {
         if active_device == Bumpers::default() {
             return Ok(());
         }
         handlers.maps.listen_for_controller_input(active_device);
         self.show_the_maps(manager, handlers.maps);
-        self.save(&mut handlers)
+        self.save(handlers)
     }
 
     fn save(&mut self, handlers: &mut Handlers) -> Result<(), Box<dyn Error>> {
@@ -194,7 +219,7 @@ impl SelectionPages {
         self.show_the_maps(manager, maps);
     }
 
-    fn on_select(&self, element: usize, manager: &mut PauseManager, handlers: &mut Handlers) {
+    fn on_select(&mut self, element: usize, manager: &mut PauseManager, handlers: &mut Handlers) {
         let Handlers { weapons, maps } = handlers;
         let toggle = match self.parts.get(&element) {
             Some(Part::WeaponCategory(_) | Part::Weapon(_)) => {
@@ -231,9 +256,11 @@ impl SelectionPages {
         }
     }
 
-    fn on_preview(&self, element: usize, manager: &mut PauseManager, handler: &mut MapSelectionHandler) {
+    fn on_preview(&mut self, element: usize, manager: &mut PauseManager, handler: &mut MapSelectionHandler) {
         if let Some(Part::MapCell([category, cell])) = self.parts.get(&element) {
-            handler.on_preview([*category, handler.maps_on_the_page(*category).start + cell], |_| true);
+            let place = [*category, handler.maps_on_the_page(*category).start + cell];
+            handler.on_preview(place, |_| true);
+            self.picture.show(handler, place);
             manager.board.write_text(self.maps.info_text, &handler.preview_ui.info_text);
         }
     }

@@ -59,7 +59,7 @@ impl Chunk {
 }
 
 impl Uploads {
-    fn put(&mut self, gpu: &Gpu, bytes: &[u8]) -> Uploaded {
+    pub(super) fn put(&mut self, gpu: &Gpu, bytes: &[u8]) -> Uploaded {
         let needed = bytes.len().next_multiple_of(ALIGNMENT);
         while self.chunks.get(self.current).is_some_and(|chunk| chunk.bytes.len() + needed > chunk.size) {
             self.current += 1;

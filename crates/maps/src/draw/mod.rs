@@ -49,7 +49,7 @@ pub use screen::{
     Screen, Upward, calls, code_animation,
 };
 pub use selectable::{Button, Click, EventTriggerType, Navigation, Neighbours, Toggle, Trigger};
-pub use selection_pages::{CategoryRow, LabeledToggle, MapPage, SelectionPage};
+pub use selection_pages::{CategoryRow, LabeledToggle, MapPage, PreviewCanvas, SelectionPage};
 pub use shots::{
     Flight, Gravity, ProjectileBounce, ProjectileCollision, RayCastForward, Shot, ShotAnimation, ShotComponent,
     ShotEvent, ShotEventAction, ShotEvents,
@@ -255,6 +255,7 @@ pub struct Art {
     images: Shelf<Image>,
     sprites: Shelf<Sprite>,
     fonts: Shelf<Font>,
+    map_images: HashMap<u32, Pointer>,
 }
 
 impl Art {
@@ -269,6 +270,7 @@ impl Art {
             images: Shelf::default(),
             sprites: Shelf::default(),
             fonts: Shelf::default(),
+            map_images: HashMap::new(),
         })
     }
 

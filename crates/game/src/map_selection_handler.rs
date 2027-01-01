@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
+use sf_incontrol::{InputControlType, InputDevice};
 use sf_maps::UnityRandom;
 
 use crate::level_selection::LevelSelection;
@@ -118,6 +119,20 @@ pub struct Bumpers {
     pub left_bumper: bool,
     pub right_bumper: bool,
     pub action3: bool,
+}
+
+impl Bumpers {
+    pub fn of(active_device: Option<&InputDevice>) -> Self {
+        let was_pressed = |button| {
+            let control = active_device.and_then(|device| device.get_control(button));
+            control.is_some_and(|control| control.was_pressed())
+        };
+        Self {
+            left_bumper: was_pressed(InputControlType::LeftBumper),
+            right_bumper: was_pressed(InputControlType::RightBumper),
+            action3: was_pressed(InputControlType::Action3),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

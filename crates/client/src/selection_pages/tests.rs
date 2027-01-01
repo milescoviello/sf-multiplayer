@@ -6,13 +6,15 @@ use sf_game::{
 };
 use sf_maps::Levels;
 use sf_maps::draw::{
-    CategoryRow, Element, Frame, Keybindings, LabeledToggle, MapPage, Panel, PauseMenu, Screen, SelectionPage, Toggle,
+    CategoryRow, Element, Frame, Keybindings, LabeledToggle, MapPage, Panel, PauseMenu, PreviewCanvas, Screen,
+    SelectionPage, Toggle,
 };
 
 use super::{Bumpers, Handlers, SelectionPages, parts_of};
 use crate::board::Board;
 use crate::event_system::set_selected;
 use crate::invented_screen::{button, element, label, picture};
+use crate::map_picture::MapPicture;
 use crate::pause_manager::{PauseManager, Request};
 use crate::saved_choices::SavedChoices;
 
@@ -107,6 +109,7 @@ fn menu([saved_weapons, saved_maps]: [&str; 2]) -> Menu {
         go_right_arrow: builder.arrow("Right"),
         go_left_arrow: builder.arrow("Left"),
         random_order_maps_toggle: builder.toggle(0, "RANDOM ORDER", 0.0).toggle,
+        preview_ui: 0,
         info_text: builder.toggle(0, "", 0.0).text,
     };
     for cell in map_page.page.rows.iter().flat_map(|row| &row.cells) {
@@ -127,6 +130,7 @@ fn menu([saved_weapons, saved_maps]: [&str; 2]) -> Menu {
         map_selection: nothing,
         weapon_page: weapon_page.clone(),
         map_page: map_page.clone(),
+        preview_canvas: PreviewCanvas::default(),
         hidden_on_unpause: None,
     };
     let board = Board::with(parts.screen.clone(), &[], HashMap::new());
@@ -136,6 +140,7 @@ fn menu([saved_weapons, saved_maps]: [&str; 2]) -> Menu {
             parts: parts_of(&weapon_page, &map_page),
             weapons: weapon_page,
             maps: map_page,
+            picture: MapPicture::new(PreviewCanvas::default()),
             saved_weapons: SavedChoices::Memory(String::new()),
             saved_maps: SavedChoices::Memory(String::new()),
         },
@@ -150,7 +155,7 @@ fn menu([saved_weapons, saved_maps]: [&str; 2]) -> Menu {
 impl Menu {
     fn do_what_it_asks(&mut self) {
         while let Some(request) = self.manager.next_request() {
-            let handlers = Handlers { weapons: &mut self.weapons, maps: &mut self.maps };
+            let handlers = &mut Handlers { weapons: &mut self.weapons, maps: &mut self.maps };
             self.pages.answer(&request, &mut self.manager, handlers).expect("the memory takes everything");
         }
     }
@@ -245,7 +250,7 @@ fn the_random_order_follows_its_switch_and_the_pad() {
     assert!(own.maps.random_order_maps);
     own.open();
     let action3 = Bumpers { action3: true, ..Bumpers::default() };
-    let handlers = Handlers { weapons: &mut own.weapons, maps: &mut own.maps };
+    let handlers = &mut Handlers { weapons: &mut own.weapons, maps: &mut own.maps };
     own.pages.listen_for_controller_input(action3, &mut own.manager, handlers).expect("the memory takes everything");
     assert_eq!((own.is_on(switch), own.maps.random_order_maps), (false, false));
 }
@@ -261,6 +266,7 @@ fn the_line_stands_under_what_is_chosen_and_the_words_tell_of_the_map() {
     let [x, y, z] = below(&own, cell.toggle);
     assert_eq!((below(&own, line), own.manager.board.width(line)), ([x, y - 0.4, z], 30.0));
     assert_eq!(own.text(own.pages.maps.info_text), "Woods2\nLANDFALL\n\n2017/09/27");
+    assert_eq!((own.pages.take_new_map(), own.pages.take_new_map()), (Some(4), None));
     let weapon = own.pages.weapons.rows[0].cells[1];
     own.select(weapon.toggle);
     assert_eq!(below(&own, line)[1], 1000.0);

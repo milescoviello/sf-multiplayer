@@ -1,6 +1,6 @@
 use super::dont_be_rude::DontBeRude;
 use super::selectable::{Button, Trigger};
-use super::selection_pages::{MapPage, SelectionPage};
+use super::selection_pages::{MapPage, PreviewCanvas, SelectionPage};
 use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::{CANVAS, RECT_TRANSFORM};
@@ -150,6 +150,7 @@ pub struct PauseMenu {
     pub map_selection: Panel,
     pub weapon_page: SelectionPage,
     pub map_page: MapPage,
+    pub preview_canvas: PreviewCanvas,
     pub hidden_on_unpause: Option<usize>,
 }
 
@@ -523,7 +524,7 @@ impl Art {
         screen
     }
 
-    fn screen_of(&mut self, branch: &Hierarchy) -> Result<Screen> {
+    pub(super) fn screen_of(&mut self, branch: &Hierarchy) -> Result<Screen> {
         let mut elements: Vec<_> = branch.nodes.iter().map(|raw| self.element(raw)).collect::<Result<_>>()?;
         self.vertical_layouts(branch, &mut elements)?;
         self.grid_layouts(branch, &mut elements)?;
@@ -538,6 +539,7 @@ impl Art {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
         let at = main.find_script("PauseManager")?.1.at.clone();
         let settings = self.settings.read(&self.files, &at)?.values;
+        self.find_the_map_images(&main)?;
         let branch = main.branch_with(&self.files, "Menu", self.cells_of_the_map_page(&main)?)?;
         let element = |name: &str| {
             let owner = branch.owner(&self.files, &at, reference(&settings, name)?)?;
@@ -567,6 +569,7 @@ impl Art {
             map_selection,
             weapon_page: self.weapon_page(&main, &branch)?,
             map_page: self.map_page(&main, &branch)?,
+            preview_canvas: self.preview_canvas(&main)?,
             hidden_on_unpause,
         })
     }
