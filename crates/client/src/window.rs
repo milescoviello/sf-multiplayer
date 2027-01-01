@@ -312,17 +312,22 @@ impl Open {
 
     fn save(
         &mut self,
-        folder: &Path,
+        album: &Album,
         number: usize,
         players: &[Player],
-        loose: &Loose<'_>,
+        mut loose: Loose<'_>,
     ) -> Result<(), Box<dyn Error>> {
+        album.order_what_is_in_hands(number, &mut loose.models)?;
         self.painter.draw_in_the_order_of_picture(number);
         let size = [self.config.width, self.config.height];
         let target = self.painter.gpu.target(size, self.config.format);
-        let recording = self.painter.paint(size, players, loose);
+        let recording = self.painter.paint(size, players, &loose);
         self.painter.keep_in(&target, recording);
-        picture::save(&folder.join(format!("{number}.png")), size, &picture::pixels(&self.painter.gpu, &target)?)?;
+        picture::save(
+            &album.folder.join(format!("{number}.png")),
+            size,
+            &picture::pixels(&self.painter.gpu, &target)?,
+        )?;
         Ok(())
     }
 
@@ -547,7 +552,7 @@ impl Viewer {
         };
         self.frames_drawn += 1;
         if let Some(album) = self.album.as_ref().filter(|album| album.frames.contains(&self.frames_drawn)) {
-            open.save(&album.folder, self.frames_drawn, &view.players_shown(game), &loose())?;
+            open.save(album, self.frames_drawn, &view.players_shown(game), loose())?;
         }
         open.paint(&view.players_shown(game), &loose());
         self.end_of_frame();

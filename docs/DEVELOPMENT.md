@@ -242,10 +242,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   draw on the same graphics card: another one rounds differently.
   Frames of a running match are compared as well. A match of `character-recorder` with the line `pictures FRAME...` saves
   `NAME-FRAME.png` and the engine's numbers beside its `.steps`, the places in the list of renderers for each picture
-  (`NAME-LEVEL-places-FRAME.tsv`), with the noise that the match draws and again without
-  particles, unless the match has the line `particles`: those are only good to look at, as they fly by chance. With the
-  `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the same frames, and
-  `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME` prints one
+  (`NAME-LEVEL-places-FRAME.tsv`, `NAME-hands-places-FRAME.tsv` for the pieces of weapons in hand), with the noise
+  that the match draws and again without particles, unless the match has the line `particles`: those are only good to
+  look at, as they fly by chance. With the `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the
+  same frames, and `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME`
+  prints one
   `frames/NAME-FRAME EXACT ALL` line per frame for `cargo run -p sf-progress -- note frames`.
   On Linux the client needs the ALSA and libudev headers to build (`libasound2-dev`, `libudev-dev`, `alsa-lib-devel`,
   `libudev-devel`); `--silent` starts it without sound.

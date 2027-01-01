@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::path::PathBuf;
 
+use glam::Affine3A;
 use sf_maps::draw::{Art, Look, Scene, SpriteLook};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -12,6 +13,7 @@ use winit::window::{Window, WindowId};
 use crate::painter::{Loose, Painter, Shown};
 use crate::picture;
 use crate::render::{RuntimeNumbers, sprite_properties_hash, view_of};
+use crate::weapons::{Model, Thing};
 use crate::window::{Album, Screen};
 
 const SIZE: [u32; 2] = [1920, 1080];
@@ -94,6 +96,36 @@ impl Album {
             }
         }
         Ok(Some(numbers))
+    }
+}
+
+impl Album {
+    pub fn order_what_is_in_hands(&self, frame: usize, models: &mut [(Model, Affine3A)]) -> Result<(), Box<dyn Error>> {
+        let name = self.recording.file_stem().unwrap_or_default().to_string_lossy();
+        let places = self.recording.with_file_name(format!("{name}-hands-places-{frame}.tsv"));
+        if places.exists() {
+            put_in_the_order_of(&recorded_places_in_hands(&std::fs::read_to_string(places)?)?, models);
+        }
+        Ok(())
+    }
+}
+
+fn recorded_places_in_hands(table: &str) -> Result<HashMap<Model, i32>, Box<dyn Error>> {
+    let places = table.lines().map(|line| {
+        let words: Vec<&str> = line.split('\t').collect();
+        let [weapon, node, place] = words[..] else { return Err(format!("no weapon, part and place: {line}").into()) };
+        Ok((Model::Part { of: Thing::InHand(weapon.parse()?), node: node.parse()? }, place.parse()?))
+    });
+    places.collect()
+}
+
+fn put_in_the_order_of(places: &HashMap<Model, i32>, models: &mut [(Model, Affine3A)]) {
+    let weapon = |model: &Model| match model {
+        Model::Part { of: Thing::InHand(weapon), .. } => Some(*weapon),
+        _ => None,
+    };
+    for pieces in models.chunk_by_mut(|(a, _), (b, _)| weapon(a).is_some() && weapon(a) == weapon(b)) {
+        pieces.sort_by_key(|(model, _)| places.get(model).copied());
     }
 }
 
@@ -197,7 +229,20 @@ impl ApplicationHandler for Pictures {
 mod tests {
     use sf_maps::draw::{Drawable, Look, Scene};
 
-    use super::recorded_places;
+    use glam::Affine3A;
+
+    use super::{put_in_the_order_of, recorded_places, recorded_places_in_hands};
+    use crate::weapons::{Model, Thing};
+
+    #[test]
+    fn the_pieces_of_a_weapon_go_in_the_order_of_the_recording() {
+        let part = |weapon, node| Model::Part { of: Thing::InHand(weapon), node };
+        let places = recorded_places_in_hands("58\t5\t253\n58\t9\t3\n58\t10\t0\n").expect("three places");
+        let mut models =
+            [Model::Crown, part(58, 5), part(58, 9), part(58, 10), part(4, 1)].map(|model| (model, Affine3A::IDENTITY));
+        put_in_the_order_of(&places, &mut models);
+        assert_eq!(models.map(|(model, _)| model), [Model::Crown, part(58, 10), part(58, 9), part(58, 5), part(4, 1)]);
+    }
 
     #[test]
     fn every_drawn_object_gets_its_place_in_the_list_of_the_picture() {
