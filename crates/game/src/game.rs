@@ -4,7 +4,7 @@ use std::sync::Arc;
 use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START, SetMovementAbility};
 use sf_maps::{StartScene, UnityRandom};
 use sf_physics::BodyId;
-use sf_physics::math::{Transform, Vec3};
+use sf_physics::math::Transform;
 use sf_stage::{Level, PictureNoise, Stage};
 use sf_world::GameFiles;
 
@@ -64,7 +64,7 @@ pub enum Happening {
     OffersToSubscribe,
     MapInfoChanges { map: MapWrapper },
     Counts { digit: usize },
-    LeftATrail { player: usize, moved_by: Vec3 },
+    LeftATrail { player: usize },
     OnScreen(OnScreen),
 }
 

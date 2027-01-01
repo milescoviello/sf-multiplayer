@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
 
-use glam::{Affine3A, Quat, Vec3, Vec3A};
+use glam::{Affine3A, Quat, Vec3};
 use sf_characters::{Burst, Event, Source};
 use sf_maps::draw::{Art, Voice};
 use sf_stage::Frame;
@@ -112,6 +112,7 @@ pub struct Show {
     noises: Vec<Sounding>,
     one_shots: Vec<SoundOfAThing>,
     saw_hits: Vec<SawHit>,
+    drawn_last: HashMap<u8, Player>,
     copies: Vec<FadingCopy>,
 }
 
@@ -124,6 +125,7 @@ impl Show {
             noises: vec![],
             one_shots: vec![],
             saw_hits: vec![],
+            drawn_last: HashMap::new(),
             copies: vec![],
         }
     }
@@ -151,12 +153,15 @@ impl Show {
         }
     }
 
-    pub fn leave_a_trail(&mut self, fight: &Fight, slot: u8, moved_by: Vec3, whole_for_frames: u8) {
-        if let Some(mut player) = self.player(fight, slot) {
-            player.limbs.iter_mut().for_each(|limb| limb.translation -= Vec3A::from(moved_by));
-            player.head -= moved_by;
-            self.copies.push(FadingCopy { player, whole_for_frames });
-        }
+    /// A copy of a fighter has the lines that were drawn last, as the script that sets them runs later in the frame.
+    pub fn leave_a_trail(&mut self, slot: u8, whole_for_frames: u8) {
+        let player = self.drawn_last.get(&slot).cloned();
+        self.copies.extend(player.map(|player| FadingCopy { player, whole_for_frames }));
+    }
+
+    pub fn remember_who_is_drawn(&mut self, fight: &Fight) {
+        let slots = fight.seats.iter().map(|seat| seat.slot);
+        self.drawn_last = slots.filter_map(|slot| Some((slot, self.player(fight, slot)?))).collect();
     }
 
     fn fade_the_copies(&mut self, seconds: f32) {
@@ -174,7 +179,7 @@ impl Show {
                 fight.slot_of(*target).into_iter().for_each(|slot| self.block(fight, slot));
             }
             Event::PlayedOneShot(played) => self.sound(slot, Noise::OneShot(*played)),
-            Event::LeftATrail => self.leave_a_trail(fight, slot, Vec3::ZERO, 1),
+            Event::LeftATrail => self.leave_a_trail(slot, 1),
             Event::SawHit { at, normal } => {
                 self.saw_hits.push(SawHit { slot, at: drawn(*at), normal: drawn(*normal) });
             }

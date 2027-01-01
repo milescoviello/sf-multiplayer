@@ -149,12 +149,14 @@ fn whoever_changes_sides_in_the_room_leaves_a_fading_copy_behind() {
     let mut playing = local_match();
     playing.tap(KeyCode::KeyV);
     (0..60).for_each(|_| assert_eq!(playing.step(FRAME), None));
+    let drawn_last = playing.view.players_shown(&playing.game);
     let game = &mut playing.game;
     game.brawl.fighters[0].carry_by(&game.brawl.anatomy, &mut game.stage, vec3(0.0, 0.0, AWAY));
     playing.step(FRAME);
     let shown = playing.view.players_shown(&playing.game);
     let [player, copy] = &shown[..] else { panic!("{} are shown", shown.len()) };
-    assert!((copy.head.z - AWAY).abs() < 1.0 && (player.head.z - copy.head.z).abs() > 5.0);
+    assert_eq!((copy.head, &copy.limbs), (drawn_last[0].head, &drawn_last[0].limbs));
+    assert!((player.head.z - copy.head.z).abs() > 5.0);
     assert_eq!((player.fade_sprite.alpha, copy.fade_sprite.alpha), (1.0, 1.0));
     (0..15).for_each(|_| assert_eq!(playing.step(FRAME), None));
     assert!((playing.view.players_shown(&playing.game)[1].fade_sprite.alpha - 0.5).abs() < 0.01);
