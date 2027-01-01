@@ -1,14 +1,17 @@
-use glam::{Affine3A, Vec3A};
+use sf_physics::math::Vec3;
 
-pub fn late_update(transform: &mut Affine3A) {
-    transform.translation = Vec3A::ZERO;
+use crate::board::branch::Branch;
+
+pub fn late_update(transform: &mut Branch) {
+    transform.put_at(Vec3::ZERO);
 }
 
 #[cfg(test)]
 mod tests {
-    use glam::{Affine3A, vec3};
+    use sf_physics::math::{Quat, vec3};
+    use sf_physics::unity::Local;
 
-    use super::late_update;
+    use super::{Branch, late_update};
     use crate::answers::compare;
 
     #[test]
@@ -16,10 +19,20 @@ mod tests {
         compare("OrigoMeBro", |dice, answers| {
             dice.roll(1_000_000);
             let mut part = || (dice.roll(33) as f32 - 16.0) / 4.0;
-            let [above, own] = [0; 2].map(|_| Affine3A::from_translation(vec3(part(), part(), part())));
-            let mut placed = above * own;
+            let [above, own] = [0; 2].map(|_| {
+                let position = vec3(part(), part(), part());
+                Local { position, rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) }
+            });
+            let mut placed = Branch::default().holding(above).holding(own);
             late_update(&mut placed);
-            answers.say(placed.translation.to_array().map(|part| format!("{:08x}", part.to_bits())).join(" "));
+            answers.say(
+                placed
+                    .world_from_local()
+                    .translation
+                    .to_array()
+                    .map(|part| format!("{:08x}", part.to_bits()))
+                    .join(" "),
+            );
         });
     }
 }

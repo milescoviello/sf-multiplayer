@@ -6,17 +6,20 @@ use std::sync::Arc;
 use glam::{Affine3A, Mat4, Quat, Vec2, Vec3};
 use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Trigger};
 use sf_physics::math;
+use sf_physics::unity::Local;
 use sf_stage::Frame;
 
 use crate::letters::{Corner, Text, lay};
 use crate::origo_me_bro;
 
+pub mod branch;
 mod filled;
 mod image;
 mod live;
 mod selectable;
 mod typed;
 
+use branch::Branch;
 use image::{Cutout, populate_mesh, quad};
 use live::{Live, Rect};
 use selectable::Reactions;
@@ -91,6 +94,7 @@ struct Kept {
 
 #[derive(Default)]
 struct Laid {
+    branch: Branch,
     world: Affine3A,
     rect: [Vec2; 2],
     masks: Vec<Corners>,
@@ -102,6 +106,14 @@ impl Laid {
         [low, Vec2::new(high.x, low.y), high, Vec2::new(low.x, high.y)]
             .map(|corner| self.world.transform_point3(corner.extend(0.0)))
     }
+}
+
+fn kept(at: Vec3) -> math::Vec3 {
+    math::Vec3::from_array(at.to_array())
+}
+
+fn rotation([x, y, z, w]: [f32; 4]) -> math::Quat {
+    math::Quat { x, y, z, w }
 }
 
 fn in_triangle(point: Vec2, [a, b, c]: [Vec2; 3]) -> bool {
@@ -466,21 +478,20 @@ impl Board {
         let stored = self.places_of_the_file[index].filter(|[from_the_anchors, _]| *from_the_anchors == anchored);
         let mut position = stored.map_or(anchored, |[_, stored]| stored).extend(rect.position.z);
         position.x += self.typed.as_ref().filter(|typed| typed.element == index).map_or(0.0, |typed| typed.scrolled);
-        let turn = Quat::from_array(element.rotation);
-        let local = Affine3A::from_scale_rotation_translation(rect.scale, turn, position);
-        let mut world = above.map_or(local, |above| above.world * local);
+        let own = Local { position: kept(position), rotation: rotation(element.rotation), scale: kept(rect.scale) };
+        let mut branch = above.map_or_else(|| Branch::default().holding(own), |above| above.branch.holding(own));
         if element.stays_at_origin {
-            origo_me_bro::late_update(&mut world);
+            origo_me_bro::late_update(&mut branch);
         }
         if let Some(at) = state.held_at {
-            world.translation = at.into();
+            branch.put_at(kept(at));
         }
         if let Some(turn) = state.turned_to {
-            let (scale, _, at) = world.to_scale_rotation_translation();
-            world = Affine3A::from_scale_rotation_translation(scale, turn, at);
+            branch.turn_to(rotation(turn.to_array()));
         }
+        let world = branch.world_from_local();
         let masks = above.map_or_else(Vec::new, |above| above.masks.clone());
-        let mut own = Laid { world, rect: [-pivot * size, -pivot * size + size], masks };
+        let mut own = Laid { branch, world, rect: [-pivot * size, -pivot * size + size], masks };
         if element.is_mask {
             own.masks.push(own.corners());
         }
@@ -520,24 +531,24 @@ impl Board {
         sheets
     }
 
-    fn matrix_of_the_canvas(&self, element: usize, laid: &[Laid]) -> Affine3A {
+    fn canvas_of<'a>(&self, element: usize, laid: &'a [Laid]) -> Option<&'a Laid> {
         let above = self.with_all_above(element).into_iter();
-        let mut own = above.filter(|above| self.screen.elements[*above].has_its_own_matrix);
-        let has_a_size = |matrix: &Affine3A| matrix.matrix3.determinant() != 0.0;
-        own.next().map(|canvas| laid[canvas].world).filter(has_a_size).unwrap_or(Affine3A::IDENTITY)
+        let canvas = above.filter(|above| self.screen.elements[*above].has_its_own_matrix).map(|own| &laid[own]).next();
+        canvas.filter(|canvas| canvas.world.matrix3.determinant() != 0.0)
     }
 
     fn all_sheets(&self) -> Vec<Sheet> {
         let seen = self.are_seen();
         let laid = self.lay_out(&seen);
         let (mut solid, mut sheets) = (Vec::new(), Vec::new());
-        for (index, (element, Laid { world, rect, masks })) in self.screen.elements.iter().zip(&laid).enumerate() {
+        for (index, (element, Laid { world, rect, masks, .. })) in self.screen.elements.iter().zip(&laid).enumerate() {
             if !seen[index] {
                 continue;
             }
             let pivot = element.frame.map_or(Vec2::ZERO, |frame| frame.pivot.into());
-            let drawn_with = self.matrix_of_the_canvas(index, &laid);
-            let in_its_place = drawn_with.inverse() * *world;
+            let canvas = self.canvas_of(index, &laid);
+            let drawn_with = canvas.map_or(Affine3A::IDENTITY, |canvas| canvas.world);
+            let in_its_place = canvas.map_or(*world, |canvas| canvas.branch.local_from_world() * *world);
             let tint = self.states[index].tint;
             let tinted = |color: [f32; 4]| std::array::from_fn(|part| color[part] * tint[part]);
             let picture = element.picture.iter();

@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: signs and names to the last pixel
+
+- In the client without Unity, the letters of signs, names and counters stand exactly where the game has them, also while the
+  picture shakes.
+
 ## 2027-01-01: nobody stands behind the railing
 
 - In the client without Unity, parts of a map that move are drawn behind or in front of the fighters as in the game. A house
