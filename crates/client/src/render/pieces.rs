@@ -38,6 +38,7 @@ pub struct Item {
     pub shown_with: Option<Switched>,
     pub swapped_to: Option<usize>,
     pub flip: Vec3,
+    pub center: Vec3,
     pub middle: Vec3,
     pub surface: Surface,
     pub image: Option<usize>,
@@ -288,6 +289,7 @@ impl<'a> Builder<'a> {
             shown_with: None,
             swapped_to: None,
             flip: shape.flip,
+            center: shape.center,
             middle,
             surface: Surface { shading: paint.shading, mirrored: is_turned_over(world, shape.sprite.is_some()) },
             image: shape.image.or(paint.image),
@@ -318,14 +320,39 @@ impl<'a> Builder<'a> {
     }
 }
 
-pub fn sort(items: &mut [Item]) {
-    items.sort_by(|a, b| a.data.in_the_order_of_drawing(&b.data));
+impl Item {
+    pub fn put_at(&mut self, place: Affine3A) {
+        self.data.distance = -depth(place.transform_point3(self.center));
+        self.instance.rows = rows(place * Affine3A::from_scale(self.flip));
+    }
+}
+
+impl AsMut<Item> for Item {
+    fn as_mut(&mut self) -> &mut Item {
+        self
+    }
+}
+
+impl AsRef<Item> for Item {
+    fn as_ref(&self) -> &Item {
+        self
+    }
+}
+
+pub fn are_in_order<T: AsRef<Item>>(items: &[T]) -> bool {
+    items.is_sorted_by(|a, b| a.as_ref().data.in_the_order_of_drawing(&b.as_ref().data).is_le())
+}
+
+pub fn sort<T: AsRef<Item> + AsMut<Item>>(items: &mut [T]) {
+    items.sort_by(|a, b| a.as_ref().data.in_the_order_of_drawing(&b.as_ref().data));
     let kind = |item: &Item| item.sprite.map(|sprite| (item.surface, item.data.material, sprite.properties));
-    for together in items.chunk_by_mut(|a, b| a.sprite.is_some() && kind(a) == kind(b)) {
-        let first =
-            together.iter().position(|item| item.sprite.is_some_and(|own| own.vertices <= MOST_BATCHED_VERTICES));
-        if let (Some(first), 2..) = (first, together.len()) {
-            together[first..].iter_mut().for_each(|item| item.instance.is_batched = BATCHED);
+    let goes_with = |a: &Item, b: &Item| a.sprite.is_some() && kind(a) == kind(b);
+    for together in items.chunk_by_mut(|a, b| goes_with(a.as_ref(), b.as_ref())) {
+        let is_small = |own: &SpriteBatching| own.vertices <= MOST_BATCHED_VERTICES;
+        let first = together.iter().position(|item| item.as_ref().sprite.as_ref().is_some_and(is_small));
+        let first = first.filter(|_| together.len() > 1).unwrap_or(together.len());
+        for (index, item) in together.iter_mut().enumerate() {
+            item.as_mut().instance.is_batched = if index < first { 0 } else { BATCHED };
         }
     }
 }
@@ -342,18 +369,16 @@ impl ImageGroups {
         Self(groups)
     }
 
-    pub fn batches(&self, gpu: &Gpu, surfaces: &mut Surfaces, items: &[Item]) -> Vec<Batch> {
+    pub fn batches<'a>(&self, items: impl Iterator<Item = &'a Item>) -> Vec<Batch> {
         let mut batches: Vec<Batch> = Vec::new();
         let mut last_image = None;
-        for (index, item) in items.iter().enumerate() {
-            let index = index as u32;
+        for (index, item) in (0..).zip(items) {
             if let Some(batch) = batches.last_mut()
                 && (batch.surface, last_image, &batch.part) == (item.surface, Some(item.image), &item.part)
             {
                 batch.instances.end = index + 1;
                 continue;
             }
-            surfaces.prepare(gpu, item.surface);
             let (image, part) = (self.0[&item.image].clone(), item.part.clone());
             last_image = Some(item.image);
             batches.push(Batch { surface: item.surface, image, part, instances: index..index + 1 });
@@ -393,14 +418,66 @@ mod tint_tests {
 
 #[cfg(test)]
 mod tests {
-    use glam::{Affine3A, Vec3};
+    use glam::{Affine3A, Vec3, Vec4};
 
-    use super::is_turned_over;
+    use super::super::forward_shader_render_loop::RenderObjectData;
+    use super::{
+        BATCHED, Instance, Item, Part, Shading, SpriteBatching, Surface, are_in_order, is_turned_over, rows, sort,
+    };
 
     #[test]
     fn a_mirrored_mesh_is_turned_over_and_a_mirrored_sprite_is_not() {
         let mirrored = Affine3A::from_scale(Vec3::new(-7.36, 0.78, 1.04));
         assert_eq!([false, true].map(|is_a_sprite| is_turned_over(mirrored, is_a_sprite)), [true, false]);
         assert!(!is_turned_over(Affine3A::from_scale(Vec3::new(-1.0, 1.0, -1.0)), false));
+    }
+
+    fn sprite(node: usize, properties: u32) -> Item {
+        let instance = Instance {
+            rows: rows(Affine3A::IDENTITY),
+            color: [1.0; 4],
+            emission: [0.0; 4],
+            uv_scale_offset: Vec4::ZERO.into(),
+            metallic_cutoff: [0.0; 2],
+            is_batched: 0,
+        };
+        let place_in_the_list = node as i32;
+        Item {
+            node,
+            shown_with: None,
+            swapped_to: None,
+            flip: Vec3::ONE,
+            center: Vec3::ZERO,
+            middle: Vec3::ZERO,
+            surface: Surface { shading: Shading::Sprite, mirrored: false },
+            image: None,
+            part: Part { indices: 0..6, base_vertex: 0 },
+            instance,
+            data: RenderObjectData {
+                node,
+                place_in_the_list,
+                ..RenderObjectData::without_a_material(3000, Vec3::ZERO)
+            },
+            sprite_color: None,
+            material_alpha: 1.0,
+            sprite: Some(SpriteBatching { properties, vertices: 4 }),
+        }
+    }
+
+    #[test]
+    fn a_part_that_moves_away_from_the_camera_is_drawn_before_what_stays() {
+        let order = |items: &[Item]| items.iter().map(|item| item.node).collect::<Vec<_>>();
+        let mut items = [sprite(0, 1), sprite(1, 1), sprite(2, 2)];
+        sort(&mut items);
+        assert_eq!(order(&items), [0, 1, 2]);
+        assert_eq!(items.each_ref().map(|item| item.instance.is_batched), [BATCHED, BATCHED, 0]);
+        items[1].put_at(Affine3A::from_translation(Vec3::new(0.0014, -4.0, -11.0)));
+        assert!(!are_in_order(&items));
+        sort(&mut items);
+        assert_eq!(order(&items), [1, 0, 2]);
+        items[2].put_at(Affine3A::from_translation(Vec3::new(0.0007, 0.0, 0.0)));
+        sort(&mut items);
+        assert_eq!(order(&items), [1, 2, 0]);
+        assert_eq!(items.each_ref().map(|item| item.instance.is_batched), [0; 3]);
     }
 }

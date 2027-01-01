@@ -7,7 +7,7 @@ use sf_stage::{Look, Materials};
 
 use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers};
 use super::ghosts::Ghosts;
-use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
+use super::pieces::{Batch, Builder, ImageGroups, Item, are_in_order, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
 use super::uploads::Uploaded;
 use super::{Drawing, Gpu, Recording, Target};
@@ -26,13 +26,21 @@ pub struct Camera {
 }
 
 struct Kept {
-    data: RenderObjectData,
-    node: usize,
-    flip: Vec3,
-    instance: Instance,
+    item: Item,
     is_background: bool,
     fades: Option<usize>,
-    material_alpha: f32,
+}
+
+impl AsRef<Item> for Kept {
+    fn as_ref(&self) -> &Item {
+        &self.item
+    }
+}
+
+impl AsMut<Item> for Kept {
+    fn as_mut(&mut self) -> &mut Item {
+        &mut self.item
+    }
 }
 
 pub struct DrawnSoFar {
@@ -103,6 +111,9 @@ impl Stage {
         let Builder { shapes, items, not_drawn, .. } = builder;
         let sprite = |item: &Item| Some(((placed.background_of(item.node)?, item.node), item.sprite_color?));
         let backgrounds = items.iter().filter_map(sprite).collect();
+        for item in &items {
+            surfaces.prepare(gpu, item.surface);
+        }
         let mut made = Self {
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)).into(),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)).into(),
@@ -123,13 +134,13 @@ impl Stage {
             batches: vec![],
             not_drawn,
         };
-        made.choose_items(gpu, surfaces);
+        made.choose_items();
         let world = made.placed.world.clone();
         made.place(&world);
         made
     }
 
-    fn choose_items(&mut self, gpu: &Gpu, surfaces: &mut Surfaces) {
+    fn choose_items(&mut self) {
         let materials = |ghost: usize| self.materials.get(&ghost).copied().unwrap_or_default();
         let is_shown = |item: &&Item| {
             let has_its_material =
@@ -137,34 +148,22 @@ impl Stage {
             let has_its_sprite = || item.swapped_to.is_none_or(|sprite| self.swapped.get(&item.node) == Some(&sprite));
             self.placed.shown[item.node] && has_its_material() && has_its_sprite()
         };
-        let mut items: Vec<Item> = self.items.iter().filter(is_shown).cloned().collect();
-        sort(&mut items);
-        let kept = items.iter().map(|item| {
-            let is_background = self.placed.is_background(item.node);
-            Kept {
-                data: item.data,
-                node: item.node,
-                flip: item.flip,
-                instance: item.instance,
-                is_background,
-                fades: self
-                    .backgrounds
-                    .keys()
-                    .position(|(_, node)| *node == item.node)
-                    .filter(|_| item.sprite_color.is_some()),
-                material_alpha: item.material_alpha,
-            }
+        let sprite = |own: &Item| self.backgrounds.keys().position(|(_, node)| *node == own.node);
+        let kept = self.items.iter().filter(is_shown).map(|item| Kept {
+            item: item.clone(),
+            is_background: self.placed.is_background(item.node),
+            fades: sprite(item).filter(|_| item.sprite_color.is_some()),
         });
         self.kept = kept.collect();
-        self.batches = self.images.batches(gpu, surfaces, &items);
+        self.put_in_order();
     }
 
-    pub fn switch_materials(
-        &mut self,
-        gpu: &Gpu,
-        surfaces: &mut Surfaces,
-        looks: &HashMap<usize, Look>,
-    ) -> Vec<ParticleSwitch> {
+    fn put_in_order(&mut self) {
+        sort(&mut self.kept);
+        self.batches = self.images.batches(self.kept.iter().map(|kept| &kept.item));
+    }
+
+    pub fn switch_materials(&mut self, looks: &HashMap<usize, Look>) -> Vec<ParticleSwitch> {
         self.texture_offsets = looks.iter().filter_map(|(node, look)| Some((*node, look.texture_offset?))).collect();
         let materials: HashMap<usize, Materials> = looks
             .iter()
@@ -178,16 +177,16 @@ impl Stage {
             return vec![];
         }
         (self.materials, self.swapped) = (materials, swapped);
-        self.choose_items(gpu, surfaces);
+        self.choose_items();
         let emits = |ghost: &usize| self.materials.get(ghost) != Some(&Materials::Off);
         self.particles.iter().map(|(node, ghost)| ParticleSwitch { node: *node, emits: emits(ghost) }).collect()
     }
 
-    pub fn switch_nodes(&mut self, gpu: &Gpu, surfaces: &mut Surfaces, switched: &HashMap<usize, bool>) {
+    pub fn switch_nodes(&mut self, switched: &HashMap<usize, bool>) {
         let shown = self.placed.shown_with(switched);
         if shown != self.placed.shown {
             self.placed.shown = shown;
-            self.choose_items(gpu, surfaces);
+            self.choose_items();
         }
     }
 
@@ -227,19 +226,21 @@ impl Stage {
     fn place(&mut self, world: &[Affine3A]) {
         let sprites: Vec<Color> = self.backgrounds.values().copied().collect();
         let slid = Affine3A::from_translation(self.slid);
-        for kept in &mut self.kept {
-            let moved = if kept.is_background { Affine3A::IDENTITY } else { slid };
-            let place = moved * world[kept.node] * Affine3A::from_scale(kept.flip);
-            kept.instance.rows = rows(place);
-            if let Some(offset) = self.texture_offsets.get(&kept.node) {
-                kept.instance.uv_scale_offset[2..].copy_from_slice(&[*offset, 0.0]);
+        for Kept { item, is_background, fades } in &mut self.kept {
+            let place = if *is_background { world[item.node] } else { slid * world[item.node] };
+            item.put_at(place);
+            if let Some(offset) = self.texture_offsets.get(&item.node) {
+                item.instance.uv_scale_offset[2..].copy_from_slice(&[*offset, 0.0]);
             }
-            if let Some(sprite) = kept.fades {
-                kept.instance.color[3] = kept.material_alpha * in_a_byte(sprites[sprite][3]);
+            if let Some(sprite) = *fades {
+                item.instance.color[3] = item.material_alpha * in_a_byte(sprites[sprite][3]);
             }
         }
+        if !are_in_order(&self.kept) {
+            self.put_in_order();
+        }
         self.instances.clear();
-        self.instances.extend(self.kept.iter().map(|kept| kept.instance));
+        self.instances.extend(self.kept.iter().map(|kept| kept.item.instance));
     }
 
     pub fn begin(&self, drawing: &mut Drawing<'_>) -> DrawnSoFar {
@@ -247,7 +248,7 @@ impl Stage {
     }
 
     pub fn draw_what_comes_before(&self, other: &RenderObjectData, drawing: &mut Drawing<'_>, so_far: &mut DrawnSoFar) {
-        let end = self.kept.partition_point(|kept| kept.data.in_the_order_of_drawing(other).is_le()) as u32;
+        let end = self.kept.partition_point(|kept| kept.item.data.in_the_order_of_drawing(other).is_le()) as u32;
         self.draw_until(end, drawing, so_far);
     }
 
