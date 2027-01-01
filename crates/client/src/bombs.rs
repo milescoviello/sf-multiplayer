@@ -7,7 +7,7 @@ use sf_maps::draw::Art;
 use sf_stage::{Frame, Level};
 
 use crate::board::{Board, Sheet};
-use crate::fight::{drawn, placed};
+use crate::fight::with_all_above;
 
 pub struct Bombs {
     template: Board,
@@ -32,11 +32,9 @@ impl Bombs {
         for (id, level) in levels {
             for node in BombSpawn::all_in(level).filter(|node| level.is_active(*node)) {
                 let Some(seconds) = level.seconds_before_spawn(node) else { continue };
-                let place = level.place_of(node);
                 let mut board = before.remove(&(*id, node)).unwrap_or_else(|| self.template.clone());
                 board.write_text(self.text, &BombSpawn::update(seconds));
-                board.hold_at(0, drawn(place.position));
-                board.turn_to(0, placed(place).to_scale_rotation_translation().1);
+                board.stand_at(with_all_above(level.nodes_that_show(node), node).collect());
                 board.step(frame);
                 self.shown.insert((*id, node), board);
             }

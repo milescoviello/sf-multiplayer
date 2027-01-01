@@ -62,6 +62,11 @@ fn local(node: &Node) -> Local {
     Local { position: at(node.position), rotation: math::Quat { x, y, z, w }, scale: at(node.scale) }
 }
 
+pub fn with_all_above(nodes: &[Node], node: usize) -> impl Iterator<Item = Local> + '_ {
+    std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize))
+        .map(|node| local(&nodes[node]))
+}
+
 fn saw_nodes(anatomy: &Anatomy, saw: &SawData) -> Vec<usize> {
     (saw.root..anatomy.tree.nodes.len())
         .filter(|node| {
@@ -335,8 +340,7 @@ impl<'a> Fight<'a> {
         let Some(level) = self.brawl.levels.get(&level) else { return HashMap::new() };
         let object = |node: usize| {
             let nodes = level.nodes_that_show(node);
-            let above = || std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize));
-            Object::new(local(&nodes[node]), above().skip(1).map(|node| local(&nodes[node])))
+            Object::new(local(&nodes[node]), with_all_above(nodes, node).skip(1))
         };
         (0..level.tree.nodes.len()).filter_map(|node| Some((place_in_file(node)?, object(node)))).collect()
     }

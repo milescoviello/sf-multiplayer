@@ -8,8 +8,10 @@ use sf_maps::draw::Art;
 use sf_stage::Level;
 
 use crate::announcer::digits_of;
+use crate::board::branch::Branch;
 use crate::board::{Board, Sheet};
-use crate::fight::{drawn, placed};
+use crate::fight::with_all_above;
+use crate::origo_me_bro::CanvasAtTheOrigin;
 
 const MAPS_WITH_A_COUNT_DOWN: [u32; 4] = [92, 95, 98, 101];
 
@@ -21,6 +23,7 @@ struct Template {
 pub struct CountDowns {
     templates: BTreeMap<u32, Template>,
     shown: Vec<Board>,
+    canvases: BTreeMap<u32, CanvasAtTheOrigin>,
 }
 
 impl CountDowns {
@@ -32,7 +35,7 @@ impl CountDowns {
             let digits = digits_of(&board)?;
             templates.insert(scene, Template { board, digits });
         }
-        Ok(Self { templates, shown: vec![] })
+        Ok(Self { templates, shown: vec![], canvases: BTreeMap::new() })
     }
 
     pub fn boards(&self) -> impl Iterator<Item = &Board> {
@@ -40,8 +43,14 @@ impl CountDowns {
     }
 
     pub fn step<'a>(&mut self, maps: impl Iterator<Item = (u32, &'a Level)>) {
-        let shown = maps.filter_map(|(scene, level)| self.templates.get(&scene)?.shown_in(level));
-        self.shown = shown.collect();
+        let mut before = std::mem::take(&mut self.canvases);
+        self.shown.clear();
+        for (scene, level) in maps {
+            let Some(template) = self.templates.get(&scene) else { continue };
+            let mut canvas = before.remove(&scene).or_else(|| template.board.canvas_at_the_origin());
+            self.shown.extend(template.shown_in(level, canvas.as_mut()));
+            self.canvases.extend(canvas.map(|canvas| (scene, canvas)));
+        }
     }
 
     pub fn sheets(&self) -> impl Iterator<Item = Arc<[Sheet]>> {
@@ -50,7 +59,7 @@ impl CountDowns {
 }
 
 impl Template {
-    fn shown_in(&self, level: &Level) -> Option<Board> {
+    fn shown_in(&self, level: &Level, canvas_at_the_origin: Option<&mut CanvasAtTheOrigin>) -> Option<Board> {
         let nodes = &level.tree.nodes;
         let counts = |node: usize| {
             nodes[node].parts.iter().find_map(|part| match part {
@@ -59,6 +68,10 @@ impl Template {
             })
         };
         let (canvas, shows) = (0..nodes.len()).find_map(counts)?;
+        let mut stands_at: Branch = with_all_above(nodes, canvas as usize).collect();
+        if let Some(own) = canvas_at_the_origin {
+            own.late_update(&mut stands_at);
+        }
         if !shows.iter().any(|node| level.is_active(*node as usize)) {
             return None;
         }
@@ -68,11 +81,7 @@ impl Template {
             board.show(digit, node.active);
             board.scale(digit, Vec3::from_array(node.scale));
         }
-        let place = level.place_of(canvas as usize);
-        if !self.board.stays_at_the_origin(0) {
-            board.hold_at(0, drawn(place.position));
-        }
-        board.turn_to(0, placed(place).to_scale_rotation_translation().1);
+        board.stand_at(stands_at);
         Some(board)
     }
 }
@@ -82,7 +91,7 @@ mod tests {
     use std::collections::HashMap;
 
     use glam::Vec3;
-    use sf_maps::draw::{Element, Screen};
+    use sf_maps::draw::{Element, Frame, Screen};
     use sf_maps::{Node, Part, PhysicsSettings, Tree};
     use sf_stage::{Level, Luck, Stage};
 
@@ -94,7 +103,10 @@ mod tests {
 
     fn template(stays_at_origin: bool) -> Template {
         let of = |(index, name): (usize, &&str)| match index {
-            0 => Element { stays_at_origin, ..element(None, name) },
+            0 => {
+                let frame = Frame { anchors: [[0.0; 2]; 2], position: [0.0, 3.0], size: [2.0; 2], pivot: [0.5; 2] };
+                Element { stays_at_origin, frame: Some(frame), ..element(None, name) }
+            }
             1 => element(Some(0), name),
             _ => Element { is_active: false, picture: Some(picture()), ..element(Some(1), name) },
         };
@@ -131,12 +143,14 @@ mod tests {
         let mut stage = Stage::new(&PhysicsSettings::default());
         let mut level = Level::new(&mut stage, &map(), Luck::of(|_, [least, _]| least));
         let own = template(false);
-        assert!(own.shown_in(&level).is_none());
+        assert!(own.shown_in(&level, None).is_none());
         level.switch(&mut stage, 4, true);
-        let board = own.shown_in(&level).expect("a digit is on");
+        let board = own.shown_in(&level, None).expect("a digit is on");
         assert_eq!(own.digits.map(|digit| board.is_on(digit)), [false, true, false, false]);
         assert_eq!(board.scale_of(own.digits[1]), Vec3::splat(0.5));
-        assert_eq!(board.held_at(0), Some(Vec3::new(0.0, 3.0, 2.0)));
-        assert_eq!(template(true).shown_in(&level).expect("a digit is on").held_at(0), None);
+        assert_eq!(board.world_position(0), Vec3::new(0.0, 3.0, 2.0));
+        let own = template(true);
+        let mut canvas = own.board.canvas_at_the_origin();
+        assert_eq!(own.shown_in(&level, canvas.as_mut()).expect("a digit is on").world_position(0), Vec3::ZERO);
     }
 }

@@ -9,14 +9,14 @@ use sf_physics::unity::Local;
 use sf_stage::Frame;
 
 use crate::letters::{Corner, Text, lay};
-use crate::origo_me_bro;
+use crate::origo_me_bro::{self, CanvasAtTheOrigin};
 
 pub mod branch;
 mod filled;
 mod image;
 mod listeners;
 mod live;
-mod rect_transform;
+pub mod rect_transform;
 mod selectable;
 mod typed;
 
@@ -78,6 +78,7 @@ fn tinted(color: [f32; 4], tint: [f32; 4]) -> [f32; 4] {
 pub struct Board {
     screen: Screen,
     hangs_from: Branch,
+    stands_at: Option<Branch>,
     states: Vec<Live>,
     places_of_the_file: Vec<Option<[Vec2; 2]>>,
     fonts: Arc<[Font]>,
@@ -143,6 +144,7 @@ impl Board {
             places_of_the_file: vec![],
             screen,
             hangs_from: Branch::default(),
+            stands_at: None,
             fonts: fonts.into(),
             cutouts,
             typed: None,
@@ -205,8 +207,16 @@ impl Board {
         });
     }
 
-    pub fn stays_at_the_origin(&self, element: usize) -> bool {
-        self.screen.elements[element].stays_at_origin
+    pub fn stand_at(&mut self, there: Branch) {
+        if self.stands_at.as_ref() != Some(&there) {
+            self.stands_at = Some(there);
+            self.changes += 1;
+        }
+    }
+
+    pub fn canvas_at_the_origin(&self) -> Option<CanvasAtTheOrigin> {
+        let canvas = self.screen.elements.first().filter(|canvas| canvas.stays_at_origin)?;
+        Some(CanvasAtTheOrigin::of(canvas.frame?))
     }
 
     pub fn held_at(&self, element: usize) -> Option<Vec3> {
@@ -468,8 +478,10 @@ impl Board {
         let mut position = stored.map_or(anchored, |[_, stored]| stored).extend(rect.position.z);
         position.x += self.typed.as_ref().filter(|typed| typed.element == index).map_or(0.0, |typed| typed.scrolled);
         let own = Local { position: kept(position), rotation: rotation(element.rotation), scale: kept(rect.scale) };
-        let mut branch = above.map_or(&self.hangs_from, |above| &above.branch).holding(own);
-        if element.stays_at_origin {
+        let stands_at = self.stands_at.as_ref().filter(|_| above.is_none());
+        let hanging = || above.map_or(&self.hangs_from, |above| &above.branch).holding(own);
+        let mut branch = stands_at.cloned().unwrap_or_else(hanging);
+        if element.stays_at_origin && stands_at.is_none() {
             origo_me_bro::late_update(&mut branch);
         }
         if let Some(at) = state.held_at {
