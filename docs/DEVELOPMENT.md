@@ -159,13 +159,13 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     middle, and nobody can take one in its first second.
     `frames_per_decision` says how often it decides, in frames of a 60th of a second.
   - **Instinct:** before it has learned anything, a bot mostly follows a few rules written by hand: run along the way to a
-    weapon or an enemy with punches that make it faster, shoot when nothing is in between, block what is about to hit, throw
-    a weapon with its last bullet. A loaded weapon is never thrown. Otherwise it goes on with what it did before. Learning moves it away from there wherever
-    something else wins more. An early version of the same rules, followed strictly and never changed, is the fixed opponent
+    weapon or an enemy with punches that make it faster, shoot when nothing is in between, block what is about to hit and
+    strike back from behind the block, throw a weapon up close or when it is almost empty. Otherwise it goes on with what it
+    did before. Learning moves it away from there wherever something else wins more. An early version of the same rules, followed strictly and never changed, is the fixed opponent
     `sparring`.
   - **School:** `[school]` lets a few matches on every thread be played by bots that think ahead: they play a dozen choices on
     for less than half a second and take the best. The training compares the choices the bot had come up with itself, all
-    tried under the same luck, and leans toward those that did better. It is off unless `desks_per_thread` is more than
+    tried under the same luck, and leans toward those that did better, and toward a given choice or a plan that beat them. It is off unless `desks_per_thread` is more than
     0: it takes three quarters of the time and has not made a bot stronger than the same time without it.
   - **What is saved** is the mean of the network over the last `rounds_averaged` rounds. The network itself jumps around
     its strength: one bot won 47 % against a fixed opponent, the mean of the bots around it 58 %.
@@ -184,10 +184,13 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     bot stands how it fights: kills, falls, weapons, shots, punches, blocks, damage with and without a weapon, the share
     of the time it holds one, and how far the aim is off when it shoots. A bot that wins without ever holding a weapon has
     not learned the game. `sparring` in place of a file is a fighter written by hand that never learns, so bots of
-    different trainings can be measured against the same opponent; `rivals` draws another one for each fight, and `gunner`
+    different trainings can be measured against the same opponent; `instinct` is a
+    bot that has learned nothing yet and follows its rules, `rivals` draws another one for each fight, and `gunner`
     is the one that shoots from afar. `think:FILE.bot` is a bot that plays a dozen choices on
-    for a moment before it takes one, which needs many times the time; `think:8,4,2,12,1,120:FILE.bot` says how many ideas of
-    its own and given ones it has, how often it tries each, for how many decisions it plays on and holds an idea, and at
+    for a moment before it takes one, which needs many times the time. It compares whole plans as well: what the instinct
+    would do, away from the enemy, straight at it, up, behind a block, from the air. In every second try the others follow the
+    instinct, because nobody plays like a copy of the bot. `think:8,4,6,2,12,1,120:FILE.bot` says how many ideas of
+    its own, given ones and plans it has, how often it tries each, for how many decisions it plays on and holds an idea, and at
     how many frames a second it plays on at most. `aside:` thinks one decision ahead of time, as in the window.
     `decisive:1.5:FILE.bot` chooses more often what it thinks is best.
   - `cargo run --release -p sf-trainer --example find_tricks -- "<game folder>/StickFight_Data" [PATTERNS]` tries patterns of

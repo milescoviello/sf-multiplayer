@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::actions::{Choice, draw_decisively};
-use crate::aim::Aims;
+use crate::aim::{Aims, aims};
 use crate::arena::Arena;
 use crate::bot::Bot;
 use crate::foresight::Foresight;
@@ -18,6 +18,7 @@ pub enum Fighter {
     ThinkingAhead(Arc<Bot>, Foresight),
     ThinkingAside { bot: Arc<Bot>, foresight: Foresight, waits: bool },
     Sparring,
+    Instinct,
     Rivals,
     Gunner,
 }
@@ -27,6 +28,7 @@ pub enum Head {
     ThinkingAhead(Arc<Bot>, Box<Mind>, Foresight),
     ThinkingAside(Thinker),
     Sparring,
+    Instinct,
     Rival(Box<Rival>, fn(&mut fastrand::Rng) -> Rival),
 }
 
@@ -36,7 +38,7 @@ impl Fighter {
             Self::Bot(bot) | Self::Decisive(bot, _) | Self::ThinkingAhead(bot, _) | Self::ThinkingAside { bot, .. } => {
                 Some(bot.about.settings)
             }
-            Self::Sparring | Self::Rivals | Self::Gunner => None,
+            Self::Sparring | Self::Instinct | Self::Rivals | Self::Gunner => None,
         }
     }
 }
@@ -55,6 +57,7 @@ impl Head {
                 Self::ThinkingAside(Thinker::new(Arc::clone(bot), *foresight, *waits, fastrand::u64(..)))
             }
             Fighter::Sparring => Self::Sparring,
+            Fighter::Instinct => Self::Instinct,
             Fighter::Rivals => Self::rival(Rival::draw),
             Fighter::Gunner => Self::rival(Rival::gunner),
         }
@@ -80,6 +83,10 @@ impl Head {
             Self::ThinkingAside(thinker) => thinker.choose(arena, seat, random),
             Self::Rival(rival, _) => rival.choose(arena, seat),
             Self::Sparring => sparring(&arena.game, &arena.eyes, seat),
+            Self::Instinct => {
+                let urge = arena.urge(seat);
+                (urge.within_the_rules(urge.instinct), aims(&arena.game, seat))
+            }
         }
     }
 }

@@ -3,7 +3,7 @@ use sf_game::Game;
 use sf_physics::math::Vec3;
 
 use crate::actions::Choice;
-use crate::aim::{Aims, BULLET, NEAREST_ENEMY, TO_THE_LEFT, TO_THE_RIGHT, aims, living_enemies};
+use crate::aim::{Aims, BULLET, NEAREST_ENEMY, TO_THE_LEFT, TO_THE_RIGHT, aims, guard_like_a_beginner, living_enemies};
 use crate::eyes::Eyes;
 use crate::instinct::{LEFT, RIGHT, ahead, length};
 use crate::outcome::fighter_in;
@@ -26,7 +26,9 @@ enum Threat {
 
 // Its mistakes stay: a better fighter here would make the scores of old and new bots incomparable.
 pub fn sparring(game: &Game, eyes: &Eyes, seat: usize) -> (Choice, Aims) {
-    (choose(game, eyes, seat), aims(game, seat))
+    let mut aims = aims(game, seat);
+    guard_like_a_beginner(&mut aims);
+    (choose(game, eyes, seat), aims)
 }
 
 fn choose(game: &Game, eyes: &Eyes, seat: usize) -> Choice {

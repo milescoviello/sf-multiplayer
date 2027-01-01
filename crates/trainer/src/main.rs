@@ -15,10 +15,11 @@ use signal_hook::flag;
 
 const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare GAME_DATA ONE OTHER [FIGHTS [FRAMES_A_SECOND]]\n\
                      with FRAMES_A_SECOND the fights have the usual rules, as in a window\n\
-                     ONE and OTHER are FILE.bot, sparring, rivals, gunner, decisive:SHARPNESS:FILE.bot or, thinking at once or one \
-                     decision ahead as in the window, think: or aside:[IDEAS,FORCED_IDEAS,TRIES,DECISIONS_AHEAD,DECISIONS_HELD,FRAMES_A_SECOND:]FILE.bot";
+                     ONE and OTHER are FILE.bot, sparring, instinct, rivals, gunner, decisive:SHARPNESS:FILE.bot or, thinking at once or one \
+                     decision ahead as in the window, think: or aside:[IDEAS,FORCED_IDEAS,PLANS,TRIES,DECISIONS_AHEAD,DECISIONS_HELD,FRAMES_A_SECOND:]FILE.bot";
 const FIGHTS: usize = 1000;
 const SPARRING: &str = "sparring";
+const INSTINCT: &str = "instinct";
 const RIVALS: &str = "rivals";
 const GUNNER: &str = "gunner";
 const THINKING_AHEAD: &str = "think:";
@@ -79,6 +80,9 @@ fn train(data: &str, folder: &str, settings: Option<&str>) -> Result<(), String>
 fn fighter(name: &str) -> Result<Fighter, String> {
     if name == SPARRING {
         return Ok(Fighter::Sparring);
+    }
+    if name == INSTINCT {
+        return Ok(Fighter::Instinct);
     }
     if name == RIVALS {
         return Ok(Fighter::Rivals);

@@ -55,12 +55,22 @@ Read in the game's code and measured. Lengths are in units of the game.
 - A punch does 22.5, one every 0.3 s.
 - Only the first 0.3 s of a block count. A punch in that time throws the attacker back and stops them for 1.5 s; a bullet
   flies on along the aim of the block. Blocks need empty hands and can follow each other after 0.3 s.
-- A block covers 40 degrees around the aim, times its power, which falls while it is held.
+- A block covers 40 degrees around the aim, times its power. It loses half of that in a second and 0.3 each time it is let go,
+  down to 0.3: after two blocks in a row 12 degrees are left. Without a block 0.3 come back in a second.
+- **What counts is the direction of the attacker's aim or of the bullet,** not where the enemy stands. Up close the two are up to
+  30 degrees apart. A block against that direction (`guard` in `aim.rs`) met 0.93 punches a fight instead of 0.51.
+- **A frame handles the punch before the block.** Pressed together, both begin: the punch goes out from behind a fresh block. Worth
+  it when a punch is coming, 64 instead of 60.5 %. With every punch it wears the block out, 54 %.
+- **Whoever punched first cannot be hurt for 0.3 s by a punch that began later.** The later one is thrown back. So in a brawl
+  punches follow each other without a pause.
+- A punch does the same damage everywhere on a body. It pushes further the less health is left.
 
 **Weapons**
 - The first one drops 2 to 4 s into a round, then one every 5 to 8 s, from 11 high, 0 to 8 beside the middle. **The sides
   take turns.** Whoever is high up on the right side is there first.
 - It is taken when something begins to touch it, a hand included. It is locked for its first second.
+- **A weapon is taken with a full magazine,** whatever was left in it, and it is gone after its last bullet. Thrown at the own feet
+  it is back after 0.8 s in half of all cases.
 - Whoever holds a gun can neither block nor punch. Up close it is thrown: that hits hard and knocks down.
 - **Every weapon has a health of 1:** the first punch or bullet that hits it knocks it out of the hand.
 - Shots to the head count double, to the neck one and a half times. Bullets leave along the barrel, which follows the aim late.
@@ -77,12 +87,27 @@ Read in the game's code and measured. Lengths are in units of the game.
 With a gun and the enemy far away, keep away and fire each time the barrel points at it, and only then: 55 % of the shots hit
 instead of 26 %. With no weapon there yet, wait high up where the next one falls.
 
+**Thinking ahead**, each against the same bot without that one thing:
+
+| What | Won : lost |
+|---|---|
+| Three whole plans beside the single moves | 92 : 25 |
+| Six plans instead of three | 63 : 37 |
+| Others that follow the instinct in every second try | 60 : 36 |
+
 ## Tried, and it brought nothing
 
 - A second round of tries for the best ideas when thinking ahead: twice the time, the same wins.
 - Futures at 60 frames a second in a game that runs at 240: 67 % instead of 78 %.
 - An extra taste for weapons when thinking ahead, and an aim that never leaves the enemy: no difference.
-- Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it.
+- Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it. That was before
+  it compared whole plans.
+- Against a gun: a block toward the barrel instead of the aim, toward the bullet in flight, let go for one frame instead of a
+  decision, or never let go too early. 66 to 68 % each, like without.
+- Thinking ahead for 0.6 or 0.27 s instead of 0.4, four tries instead of two, or drawing its own moves more decisively: 47 to 51
+  of 100 fights each.
+- Throwing a gun at the own feet instead of firing its last bullet, to take it again with a full magazine: 48.5 instead of 48.9 %.
+  Bots seldom empty one.
 - Copying a person from 4,700 decisions: 15 % against the best bot.
 - Shooting at the weapon in the enemy's hand instead of the body: the same wins, as many weapons lost.
 - Aiming shots at the chest, the neck or the head instead of the hip: 70 to 71 % each.

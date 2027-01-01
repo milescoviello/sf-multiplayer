@@ -6,14 +6,15 @@ use sf_characters::Input;
 use sf_game::Device;
 use sf_game::invented::files;
 use sf_trainer::actions::Choice;
-use sf_trainer::aim::{STRAIGHT_UP, TARGETS, aims, living_enemies};
-use sf_trainer::arena::Arena;
+use sf_trainer::aim::{BULLET, NEAREST_ENEMY, STRAIGHT_UP, aims, guard, living_enemies};
+use sf_trainer::arena::{Arena, no_aims};
 use sf_trainer::bot::Bot;
 use sf_trainer::compare::compare;
 use sf_trainer::diary::{self, Diary, Fight};
 use sf_trainer::eyes::Eyes;
 use sf_trainer::foresight::Foresight;
 use sf_trainer::head::Fighter;
+use sf_trainer::instinct::Drive;
 use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, SchoolSettings, Settings};
 use sf_trainer::sight::FEATURES;
 use sf_trainer::starts::Starts;
@@ -33,7 +34,7 @@ fn ways_in_a_second(devices: Option<[Device; 2]>, frames_a_second: f32) -> [f32;
     let runs = [Choice([1, 0, 0, 0, 0, 0, 0, 0]), Choice::default()];
     let decisions = frames_a_second.min(30.0) as usize;
     for _ in 0..decisions {
-        arena.step(&runs, &[[[1.0, 0.0]; TARGETS]; 2]);
+        arena.step(&runs, &no_aims(2));
     }
     [0, 1].map(|seat| (hip(&arena.game, seat).0 - before[seat]).magnitude())
 }
@@ -51,7 +52,7 @@ fn height_of_a_jump(target: usize, punches: u8, frames_a_second: f32) -> f32 {
     let game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
     let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), frames_a_second, 5);
     for _ in 0..30 {
-        arena.step(&[Choice::default(); 2], &[[[1.0, 0.0]; TARGETS]; 2]);
+        arena.step(&[Choice::default(); 2], &no_aims(2));
     }
     let (from, mut highest) = (hip(&arena.game, 0).0.y, 0.0_f32);
     for turn in 0..24 {
@@ -112,7 +113,7 @@ fn a_fight_with_a_gun_in_the_hand_of(armed: usize, players: usize) -> Arena {
     game.hand_over(fighter, gun);
     let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
     for _ in 0..20 {
-        arena.step(&vec![Choice::default(); players], &vec![[[1.0, 0.0]; TARGETS]; players]);
+        arena.step(&vec![Choice::default(); players], &no_aims(players));
     }
     arena
 }
@@ -134,6 +135,25 @@ fn bare_hands_are_a_guard_against_whoever_has_a_gun_also_when_another_is_closer(
     }
     targets.sort_unstable();
     assert_eq!(targets, [0, 1], "the nearest one and the other");
+}
+
+fn distance_after_a_second_of(drive: Drive) -> f32 {
+    let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
+    for _ in 0..30 {
+        let choices = [arena.driven(drive, 0), Choice::default()];
+        let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+        arena.step(&choices, &sight);
+    }
+    (hip(&arena.game, 0).0 - hip(&arena.game, 1).0).magnitude()
+}
+
+#[test]
+fn a_plan_leads_to_the_enemy_or_away_from_it() {
+    let (near, far) =
+        (distance_after_a_second_of(Drive::ToTheEnemy), distance_after_a_second_of(Drive::AwayFromTheEnemy));
+    assert!(near + 3.0 < far, "{near} after going there, {far} after running away");
 }
 
 #[test]
@@ -195,6 +215,7 @@ fn settings() -> Settings {
             foresight: Foresight {
                 ideas: 2,
                 forced_ideas: 1,
+                plans: 1,
                 tries_of_each: 1,
                 decisions_ahead: 2,
                 decisions_held: 1,
@@ -279,6 +300,7 @@ fn a_bot_that_thinks_ahead_plays_the_same_fight_again_with_one_thread_or_two() {
         let foresight = Foresight {
             ideas: 3,
             forced_ideas: 1,
+            plans: 3,
             tries_of_each: 1,
             decisions_ahead: 2,
             threads,
@@ -288,4 +310,19 @@ fn a_bot_that_thinks_ahead_plays_the_same_fight_again_with_one_thread_or_two() {
         compare(&files, [&fighters[0], &fighters[1]], 2, None).expect("a score")
     };
     assert_eq!(fight(1), fight(2));
+}
+
+#[test]
+fn a_block_faces_the_aim_of_the_enemy_and_the_flight_of_a_bullet() {
+    let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
+    let guard_of = |arena: &Arena, target: usize| aims(&arena.game, 1)[guard(target)];
+    let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+    arena.step(&[Choice([0, 0, 0, 1, 0, 0, 0, 0]), Choice::default()], &sight);
+    let aim = arena.game.brawl.fighters[arena.game.controller_handler.players[0].fighter].aim.forward;
+    let [across, up] = guard_of(&arena, NEAREST_ENEMY);
+    assert!((across - aim.z).hypot(up + aim.y) < 1e-3, "{across} {up} against {aim:?}");
+    let bullet = arena.game.brawl.volleys.first().and_then(|volley| volley.bullets.first()).expect("a shot");
+    let (velocity, [across, up]) = (bullet.velocity(), guard_of(&arena, BULLET));
+    let along = (velocity.z * across - velocity.y * up) / velocity.magnitude();
+    assert!(along > 0.999, "{across} {up} against {velocity:?}");
 }

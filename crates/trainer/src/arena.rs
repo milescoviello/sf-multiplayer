@@ -4,11 +4,11 @@ use sf_characters::Input;
 use sf_game::{Controls, Game};
 use sf_physics::math::{Quat, vec3};
 
-use crate::actions::{Choice, Urge};
-use crate::aim::{Aims, TARGETS};
+use crate::actions::{Choice, Hands, Urge};
+use crate::aim::{Aims, DIRECTIONS};
 use crate::eyes::Eyes;
 use crate::habits::Habits;
-use crate::instinct::{guards_against, instinct, may_throw, trigger};
+use crate::instinct::{Drive, driven, guards_against, instinct, may_throw, trigger};
 use crate::outcome::{Before, Outcome, fighter_in, winner};
 use crate::rules::{Pace, Rules};
 use crate::settings::{RewardSettings, Settings};
@@ -182,6 +182,10 @@ impl Arena {
         }
     }
 
+    pub fn driven(&self, drive: Drive, seat: usize) -> Choice {
+        driven(drive, &self.game, &self.eyes, seat)
+    }
+
     pub fn discount(&self) -> f32 {
         self.settings.learning.discount
     }
@@ -199,9 +203,10 @@ impl Arena {
         self.seconds_in_this_fight += seconds;
         self.seconds_until_the_next_decision -= seconds;
         let players = &self.game.controller_handler.players;
-        let inputs = self.waiting.iter_mut().zip(choices.iter().zip(aims)).zip(players);
-        let inputs = inputs.map(|((waiting, (choice, aims)), player)| {
-            waiting.push_back(choice.input(aims, is_first_frame));
+        let hands = (0..self.players).map(|seat| Hands::of(&self.game, seat));
+        let inputs = self.waiting.iter_mut().zip(choices.iter().zip(aims).zip(hands)).zip(players);
+        let inputs = inputs.map(|((waiting, ((choice, aims), hands)), player)| {
+            waiting.push_back(choice.input(aims, is_first_frame, hands));
             (player.device, waiting.pop_front().unwrap_or_default())
         });
         let controls = Controls { pressed: vec![], inputs: inputs.collect() };
@@ -296,7 +301,7 @@ impl Arena {
 }
 
 pub fn no_aims(players: usize) -> Vec<Aims> {
-    vec![[[1.0, 0.0]; TARGETS]; players]
+    vec![[[1.0, 0.0]; DIRECTIONS]; players]
 }
 
 fn worth(own: &Outcome, gained: f32, settings: &RewardSettings) -> f32 {

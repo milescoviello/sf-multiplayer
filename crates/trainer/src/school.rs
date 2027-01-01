@@ -68,11 +68,14 @@ impl Desk {
     }
 }
 
+// What the network drew says how good it is now. Ideas from elsewhere are only taught when they beat that: it would hardly have
+// drawn the others.
 fn compared(decision: &Decision) -> Vec<(Choice, f32)> {
     let drawn = || decision.ideas.iter().filter(|idea| idea.times_drawn > 0);
     let count = drawn().map(|idea| idea.times_drawn).sum::<u32>().max(1) as f32;
     let mean = drawn().map(|idea| idea.worth * idea.times_drawn as f32).sum::<f32>() / count;
-    drawn().map(|idea| (idea.choice, (idea.worth - mean) * idea.times_drawn as f32 / count)).collect()
+    let taught = decision.ideas.iter().filter(|idea| idea.times_drawn > 0 || idea.worth > mean);
+    taught.map(|idea| (idea.choice, (idea.worth - mean) * idea.times_drawn.max(1) as f32 / count)).collect()
 }
 
 impl Lessons {
@@ -108,5 +111,26 @@ impl Library {
             (Arc::clone(lessons), random.usize(..lessons.samples.len()))
         };
         (0..count).map(one).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compared;
+    use crate::actions::Choice;
+    use crate::foresight::{Decision, Idea};
+
+    #[test]
+    fn a_plan_is_taught_when_it_beats_what_the_network_drew_and_only_then() {
+        let of = |jumps: u8, times_drawn: u32, worth: f32| Idea {
+            choice: Choice([0, 0, jumps, 0, 0, 0, 0, 0]),
+            drive: None,
+            times_drawn,
+            worth,
+        };
+        let decision = |ideas: Vec<Idea>| Decision { ideas, aims: crate::arena::no_aims(1)[0] };
+        let lessons = compared(&decision(vec![of(0, 4, 1.0), of(1, 0, 3.0), of(1, 0, 0.5)]));
+        let worth: Vec<f32> = lessons.iter().map(|(_, better)| *better).collect();
+        assert_eq!(worth, [0.0, 0.5]);
     }
 }
