@@ -105,6 +105,27 @@ fn a_frozen_body_is_carried_along_by_the_body_it_hangs_from() {
 }
 
 #[test]
+fn a_frozen_body_goes_back_to_its_place_while_what_it_hangs_from_is_still_shown_behind_its_own() {
+    const ALONG_IN_A_STEP: f32 = 3.0 / 60.0;
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let numbers = numbers(&stage.switch_on(&whip(1, FROZEN_ACROSS), Transform::IDENTITY));
+    let [above, below] = numbers[..] else { panic!("two bodies") };
+    stage.scene.bodies[above].velocity = vec3(3.0, 0.0, 0.0);
+    stage.scene.bodies[below].velocity = vec3(0.0, 0.0, 3.0);
+    stage.scene.smooth_every_object();
+    let mut ahead_after = |share: f32| {
+        stage.scene.show_objects_between_steps(share);
+        stage.scene.put_objects_back_to_their_bodies();
+        stage.step();
+        let [above, below] = [above, below].map(|body| stage.scene.bodies[body].pose().position.x);
+        below - above
+    };
+    let ahead = [1.0, 0.75, 1.0, 0.5].map(&mut ahead_after);
+    let wanted = [0.0, 0.25, 0.25, 0.75].map(|steps| steps * ALONG_IN_A_STEP);
+    assert!(ahead.iter().zip(wanted).all(|(ahead, wanted)| (ahead - wanted).abs() < 1e-5), "{ahead:?}");
+}
+
+#[test]
 fn a_body_that_comes_back_takes_its_own_collider_before_those_below_it() {
     let mut tree = whip(1, FREE);
     tree.nodes[0].parts.push(block([0.0; 3]));

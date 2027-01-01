@@ -234,3 +234,28 @@ fn a_body_whose_collider_comes_first_is_placed_after_it_is_weighed() {
     stage.scene.place(own, &level.object_of(0).place());
     assert_eq!(stage.scene.bodies[own].center_to_world, center);
 }
+
+#[test]
+fn what_gets_another_parent_tells_its_body_the_last_bits_of_its_new_place() {
+    let (crate_x, group_x) = (-0.863_281_3, 0.690_625);
+    let nodes = vec![
+        Node { scale: [0.8; 3], ..node("Group", None, [group_x, 0.0, 0.0], vec![Part::GathersWhatIsBelow]) },
+        node("Ice", Some(0), [crate_x, 0.0, 0.0], vec![]),
+        node("Piece", Some(1), [0.0; 3], vec![body(true), block()]),
+    ];
+    let untouched = crate_x * 0.8 + group_x;
+    let (stage, level) = level(nodes);
+    let piece = stage.scene.bodies[level.added.bodies[2].expect("a body")].pose().position;
+    assert_eq!(level.tree.nodes[2].parent, Some(0));
+    assert_eq!(piece, level.place_of(2).position);
+    assert_ne!(piece.x.to_bits(), untouched.to_bits());
+}
+
+#[test]
+fn what_shrinks_starts_from_its_size_before_the_frame_ends() {
+    let (mut stage, mut level) = level(vec![node("Barrel", None, [0.0; 3], vec![Part::RemovedOnLevelChange])]);
+    level.shrink_what_goes_with_the_level();
+    level.tree.nodes[0].scale = [3.0; 3];
+    level.go_on_shrinking(&mut stage, 0.25);
+    assert_eq!(level.tree.nodes[0].scale, [0.75; 3]);
+}

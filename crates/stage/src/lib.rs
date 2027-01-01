@@ -412,6 +412,11 @@ impl Stage {
         self.write(tree, root, added, (top, Change::Size), |_, _, object| object);
     }
 
+    /// An object that gets another parent stays where it is but for its last bits, and the engine tells its body of those.
+    pub(crate) fn follow_a_new_parent(&mut self, tree: &Tree, added: &Added, node: usize) {
+        self.write(tree, None, added, (node, Change::Place), |_, _, object| object);
+    }
+
     /// The engine makes a target for a held body of what a write changed, and a turn also moves what hangs below.
     fn write(
         &mut self,

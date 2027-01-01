@@ -2,7 +2,6 @@ mod add_force;
 mod add_force_over_time;
 mod add_force_to_all_rigidbody_children;
 mod add_shake;
-mod animation_events;
 mod animation_target;
 mod animator;
 mod any_input_event;
@@ -66,7 +65,6 @@ use add_force::AddForce;
 use add_force_over_time::AddForceOverTime;
 use add_force_to_all_rigidbody_children::AddForceToAllRigidbodyChildren;
 use add_shake::AddShake;
-use animation_events::AnimationEvents;
 use animator::Animator;
 pub use any_input_event::AnyInputEvent;
 use billboard::Billboard;
@@ -235,7 +233,6 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         }
         Part::StateAnimation(own) => Box::new(CodeStateAnimation::start(own, moment)),
         Part::Animator(own) => Box::new(Animator::new(own, moment)),
-        Part::AnimationEvents { events } => Box::new(AnimationEvents::of(events)),
         Part::FacesTheCamera => Box::new(Billboard),
         Part::Spin { degrees_per_second, start_seconds, delay, curve } => {
             Box::new(Spin::start(*degrees_per_second, [*start_seconds, *delay], curve))

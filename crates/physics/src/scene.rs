@@ -403,7 +403,7 @@ impl Scene {
         let resting_at_first = self.resting();
         self.give_back_ids_of_sleepers(&resting_at_first);
         let has_no_number = |key: &Key| self.pairs.get(key).is_some_and(|pair| pair.id.is_none());
-        let mut listed_last = self.groups.members_of_groups_with(has_no_number);
+        let mut listed_last = self.groups.members_of_whole_groups_with(has_no_number);
         listed_last.retain(|body| !resting_at_first[*body]);
         let resting = self.wake(idle, poses);
         listed_last.extend(sleepers.iter().filter(|body| resting_at_first[**body] && !resting[**body]));

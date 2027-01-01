@@ -133,6 +133,12 @@ impl Object {
         self.holding(self.local(place, scale))
     }
 
+    pub(crate) fn standing_at(&self, Local { position, rotation, .. }: &Local) -> Self {
+        let mut moved = self.clone();
+        (moved.own_and_parents[0].position, moved.own_and_parents[0].rotation) = (*position, *rotation);
+        moved
+    }
+
     #[must_use]
     pub fn moved_to(&self, place: &Transform) -> Self {
         let above = Self { own_and_parents: self.own_and_parents[1..].to_vec() };
