@@ -60,7 +60,7 @@ pub use voice::{Laser, OneShots, Songs, Voice};
 pub use wind_zone::WindZone;
 
 use crate::animation::{ANIMATOR, animator};
-use crate::extract::components::{BODY, body};
+use crate::extract::components::{BODY, CONFIGURABLE_JOINT, body};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Settings, Value};
 use crate::model::Part;
@@ -85,6 +85,8 @@ pub struct Scene {
     pub needed_objects: HashMap<usize, Vec<usize>>,
     pub sources: Vec<usize>,
     pub drawables: Vec<Drawable>,
+    pub listed: Vec<usize>,
+    pub tied: Vec<usize>,
     pub particles: Vec<Particles>,
     pub wind_zones: Vec<(usize, WindZone)>,
     pub lines: Vec<(usize, LineLook)>,
@@ -168,6 +170,8 @@ impl Scene {
             sources,
             needed_objects: self.needed_objects.iter().filter_map(needed).collect(),
             drawables: self.drawables.iter().filter_map(drawable).collect(),
+            listed: self.listed.iter().filter_map(|node| new(*node)).collect(),
+            tied: self.tied.iter().filter_map(|node| new(*node)).collect(),
             particles: self.particles.iter().filter_map(|own| own.at_new_places(new)).collect(),
             wind_zones: self.wind_zones.iter().filter_map(|(node, wind)| Some((new(*node)?, *wind))).collect(),
             lines: self.lines.iter().filter_map(|(node, line)| Some((new(*node)?, line.at_new_places(new)?))).collect(),
@@ -431,6 +435,8 @@ impl Art {
             needed_objects,
             sources,
             drawables,
+            listed: renderer::listed(hierarchy)?,
+            tied: hierarchy.nodes_with(CONFIGURABLE_JOINT).collect(),
             particles,
             wind_zones,
             lines,
