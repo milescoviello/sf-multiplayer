@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
-use sf_maps::Result;
 use sf_maps::managed::Record;
+use sf_maps::{Result, UnityRandom};
 use sf_physics::math::Vec3;
 use sf_physics::{BodyId, Scene};
 use sf_stage::Stage;
@@ -124,6 +124,13 @@ impl PunchForce {
             Some(struck) => own.hit_a_player(brawl, stage, collision, hit, struck),
             None => own.push_a_thing(brawl, stage, index, hit),
         }
+    }
+
+    pub(crate) fn play_punch_sound(fighter: &mut Fighter, random: &mut UnityRandom) {
+        const SHAKES: f32 = 0.02;
+        let Some(clips) = fighter.first_punch_force().map(|own| own.clips) else { return };
+        fighter.play_one_shot(random, Clips::Punches { weapon: None }, clips, 1.0);
+        fighter.shakes.push(fighter.aim.forward * FORCE * SHAKES);
     }
 
     fn hit_the_ground(fighter: &mut Fighter, collision: &Collision) {
@@ -265,12 +272,44 @@ impl PunchForce {
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::PhysicsSettings;
-    use sf_physics::math::Vec3;
+    use sf_maps::{PhysicsSettings, UnityRandom};
+    use sf_physics::math::{Vec3, vec3};
+    use sf_physics::script::turn_vector;
+    use sf_physics::unity::{from_euler_degrees, stored_rotation};
     use sf_stage::Stage;
 
+    use crate::answers::compare;
+    use crate::fighter::Event;
     use crate::puppet::puppet;
     use crate::{Brawl, Limb, Moment};
+
+    #[test]
+    fn a_punch_that_another_player_tells_of_is_heard_as_in_the_game() {
+        let words = |value: Vec3| value.to_array().map(|part| format!("{:08x}", (part + 0.0).to_bits())).join(",");
+        compare("PunchForce.PlayPunchSound", |dice, told| {
+            let mut stage = Stage::new(&PhysicsSettings::default());
+            let mut brawl = Brawl::new(puppet());
+            brawl.join(&mut stage, Vec3::ZERO);
+            stage.random = UnityRandom::new(dice.roll(1_000_000) as i32);
+            let clips = dice.roll(4) as i32;
+            for body in brawl.fighters[0].bodies.clone() {
+                brawl.fighters[0].punch_force_of(body).into_iter().for_each(|own| own.clips = clips);
+            }
+            for _ in 0..6 {
+                let turned = stored_rotation(from_euler_degrees([dice.roll(1440) as f32 / 4.0, 0.0, 0.0]));
+                brawl.fighters[0].aim.forward = turn_vector(turned, vec3(0.0, 0.0, 1.0));
+                brawl.play_punch_sound(&mut stage, 0);
+                for event in std::mem::take(&mut brawl.fighters[0].events) {
+                    if let Event::PlayedOneShot(sound) = event {
+                        told.say(format_args!("plays punch {}", sound.chosen));
+                    }
+                }
+                for shake in std::mem::take(&mut brawl.fighters[0].shakes) {
+                    told.say(format_args!("shakes {}", words(shake)));
+                }
+            }
+        });
+    }
 
     #[test]
     fn the_time_between_hits_passes_for_someone_who_lies_down() {

@@ -51,6 +51,7 @@ static partial class Fractures
         answers.Row("UltimateFracturing.Fracturer.FractureToChunks", 80, _ => Make());
         answers.Row("UltimateFracturing.Fracturer.SplitMeshUsingPlane.OfAnObject", 200, _ => Halve());
         answers.Row("UltimateFracturing.Fracturer.VoronoiCellKey", 100, _ => Know());
+        RecordTheCombined(answers);
         RecordTheHulls(answers);
         Objects.ParentsTurn = false;
         Objects.ChildrenTurnAlong = turnsAlong;

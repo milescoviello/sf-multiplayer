@@ -1,5 +1,6 @@
 pub mod boss_behaviour;
 pub mod camera_color;
+pub mod combined_mesh;
 pub mod constrain_selection;
 pub mod debug_extensions;
 pub mod digit_validator;
@@ -7,6 +8,7 @@ pub mod dynamic_cam;
 pub mod example_wheel_controller;
 pub mod extensions;
 pub mod god;
+pub mod hit_stop;
 pub mod moves;
 pub mod object_destruction_type;
 pub mod particles;
