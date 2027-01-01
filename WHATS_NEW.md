@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: the count down of the pumpkin
+
+- In the client without Unity, the four maps with a pumpkin boss show their 3, 2, 1 in the middle of the picture when it comes.
+
 ## 2027-01-01: barrels, piles and explosions as in the game
 
 - Barrels that are thrown into a map wobble as fast as in the game. They had the speed of another barrel.

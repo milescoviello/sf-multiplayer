@@ -26,14 +26,21 @@ pub enum MapTurn {
 
 enum Drawn {
     Room { places: Vec<Option<NodeId>> },
-    Map { places_in_file: Vec<NodeId> },
+    Map { scene: u32, places_in_file: Vec<NodeId> },
 }
 
 impl Drawn {
     fn place_of(&self, node: usize) -> Option<usize> {
         match self {
             Self::Room { places } => places.get(node).copied().flatten().map(|place| place as usize),
-            Self::Map { places_in_file } => places_in_file.get(node).map(|place| *place as usize),
+            Self::Map { places_in_file, .. } => places_in_file.get(node).map(|place| *place as usize),
+        }
+    }
+
+    fn scene(&self) -> Option<u32> {
+        match self {
+            Self::Room { .. } => None,
+            Self::Map { scene, .. } => Some(*scene),
         }
     }
 
@@ -168,6 +175,7 @@ impl MatchView {
         }
         self.show.hold_the_shields(&Fight::of(game), frame);
         self.show.count_the_bombs_down(&Fight::of(game), frame);
+        self.show.count_down_in_the_maps(&Fight::of(game), self.scenes(game));
         self.show.remember_who_is_drawn(&Fight::of(game));
         turn
     }
@@ -195,7 +203,7 @@ impl MatchView {
                 let files = &game.files.pack;
                 let maps = files.maps.iter().chain(files.start.iter().map(|start| &start.statistics));
                 let map = maps.into_iter().find(|map| map.scene == scene);
-                self.coming = map.map(|map| Drawn::Map { places_in_file: map.places_in_file.clone() });
+                self.coming = map.map(|map| Drawn::Map { scene, places_in_file: map.places_in_file.clone() });
                 Some(MapTurn::Load(scene))
             }
             Happening::OldMapLeaves => Some(MapTurn::Leave),
@@ -215,8 +223,8 @@ impl MatchView {
                 None
             }
             Happening::MapComes => {
-                self.shown = self.coming.take().unwrap_or(Drawn::Map { places_in_file: vec![] });
-                if let Drawn::Map { places_in_file } = &self.shown {
+                self.shown = self.coming.take().unwrap_or(Drawn::Map { scene: 0, places_in_file: vec![] });
+                if let Drawn::Map { places_in_file, .. } = &self.shown {
                     self.map_sounds.arrive(places_in_file, game.brawl.levels.get(&MAP));
                 }
                 Some(MapTurn::Show)
@@ -346,6 +354,12 @@ impl MatchView {
             let cues = self.cues.clone();
             [None, Some(MapNow { playing_particles: playing, cues, ..self.shown.places(&fight, level) })]
         }
+    }
+
+    fn scenes(&self, game: &Game) -> impl Iterator<Item = (u64, u32)> + use<> {
+        let shown = if self.coming.is_some() { game.map_that_leaves() } else { Some(MAP) };
+        let coming = self.coming.as_ref().and_then(Drawn::scene).map(|scene| (MAP, scene));
+        shown.zip(self.shown.scene()).into_iter().chain(coming)
     }
 
     pub fn map_slid_to(&self, game: &Game) -> Option<Vec3> {

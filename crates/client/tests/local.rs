@@ -80,6 +80,7 @@ fn local_match() -> Playing {
         announcer: None,
         talk: None,
         bombs: None,
+        count_downs: None,
         boss_bars: None,
         shields: None,
         crown: Affine3A::IDENTITY,
