@@ -17,6 +17,8 @@ use crate::place::facing;
 use crate::view::EYE_AT_REST;
 use crate::weapons::{Model, Thing};
 
+const ONE: math::Vec3 = vec3(1.0, 1.0, 1.0);
+
 pub type Limbs = [Object; Limb::ALL.len()];
 
 pub const OF_A_LEVEL: u64 = 1 << 61;
@@ -196,7 +198,7 @@ impl<'a> Fight<'a> {
             let bodies = nodes.iter().zip(device.bodies()).filter(|(node, _)| has_body(node));
             let root = device.bodies().first().and_then(place).unwrap_or_else(|| device.root());
             Made {
-                bodies: bodies.map(|(_, body)| place(body)).collect(),
+                bodies: bodies.map(|(_, body)| body.map(|body| self.object(body, ONE))).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),
                 hole: device.size_of_the_hole(),
@@ -228,7 +230,7 @@ impl<'a> Fight<'a> {
         let held = fighter.held.as_ref()?;
         let armament = &self.brawl.anatomy.armory[held.weapon];
         let below = |part: usize| part - armament.parts[armament.node];
-        let weapon = self.object(held.body(), vec3(1.0, 1.0, 1.0));
+        let weapon = self.object(held.body(), ONE);
         let spun = armament.spin.map(|(node, _)| (below(armament.parts[node]), weapon.holding(held.place_of(node))));
         let rotation = follow_rotation::update(&weapon, fighter.aim.rotation());
         let nodes = &self.brawl.anatomy.tree.nodes;
@@ -256,7 +258,7 @@ impl<'a> Fight<'a> {
         let id = NOT_A_DEVICE | u64::from(slot) << 32 | held.weapon as u64;
         Some(Made {
             saw: self.saw_of(slot, fighter, hits),
-            bodies: held.bodies.iter().map(|own| Some(self.stage.scene.place_of_the_object(*own))).collect(),
+            bodies: held.bodies.iter().map(|own| Some(self.object(*own, ONE))).collect(),
             on_the_root: spun.into_iter().chain(reached).chain(aimed).collect(),
             switched_on: zone
                 .filter(|(_, reach)| reach.is_on)
@@ -284,7 +286,7 @@ impl<'a> Fight<'a> {
         let (world, scene) = (Object::world(), &self.stage.scene);
         let character = scene.parents.get(&self.fighter(slot)?.bodies[Limb::Torso as usize]).unwrap_or(&world);
         let root = Transform { position: kept(torso), rotation: math::Quat::IDENTITY };
-        let root = character.holding_at(&root, vec3(1.0, 1.0, 1.0));
+        let root = character.holding_at(&root, ONE);
         let nodes = &self.brawl.anatomy.tree.nodes;
         let turned = |part: usize| {
             let own = wings.wobble_rotations.iter().find(|own| own.part == part);
@@ -312,7 +314,7 @@ impl<'a> Fight<'a> {
         let saw = anatomy.armory[held.weapon].saw.as_ref()?;
         let state = held.saw.as_ref()?;
         let pose = |body: BodyId| self.stage.scene.bodies[body].pose();
-        let root_object = Object::world().holding_at(&pose(held.body()), vec3(1.0, 1.0, 1.0));
+        let root_object = Object::world().holding_at(&pose(held.body()), ONE);
         let local = |node: usize| {
             let world = object_for(anatomy, saw, state, node);
             (node, root_object.local(&world.place(), world.scale()))

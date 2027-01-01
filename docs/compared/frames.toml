@@ -1,4 +1,4 @@
-code = "e21087692ead5370"
+code = "61c2a3949705daed"
 
 [results]
 "frames/boss-1100" = [2073600, 2073600]
@@ -450,7 +450,7 @@ code = "e21087692ead5370"
 "frames/western6-810" = [2073600, 2073600]
 "frames/western7-330" = [2073600, 2073600]
 "frames/western7-450" = [2073600, 2073600]
-"frames/western7-610" = [2073598, 2073600]
+"frames/western7-610" = [2073600, 2073600]
 "frames/western7-810" = [2073600, 2073600]
 "frames/western8-330" = [2073600, 2073600]
 "frames/western8-450" = [2073600, 2073600]
