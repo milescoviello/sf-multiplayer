@@ -823,7 +823,7 @@ impl<'a> Builder<'a> {
                 let there = self.collider_place(node, center, outline);
                 self.stage.scene.move_shape(shape, there);
             }
-            if self.holder(node) != Some(node) {
+            if change == Change::Size || self.holder(node) != Some(node) {
                 self.weigh_the_holder_of(node);
                 if let Some(body) = self.holder(node).and_then(|holder| self.added.bodies[holder]) {
                     self.stage.scene.bodies[body].sleep.disturb();

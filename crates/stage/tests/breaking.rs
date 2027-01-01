@@ -201,3 +201,17 @@ fn a_random_size_is_drawn_before_the_thing_starts_to_shrink() {
     play(&mut stage, &mut level, 60);
     assert!((level.tree.nodes[0].scale[0] - 0.75).abs() < 1e-3, "{:?}", level.tree.nodes[0].scale);
 }
+
+#[test]
+fn a_body_that_shrinks_weighs_its_own_collider_again() {
+    let turns_by = |scale: f32, seconds_of_shrinking: Option<f32>| {
+        let block = Node { scale: [scale; 3], ..node("Block", None, [0.0; 3], vec![body(false), block()]) };
+        let (mut stage, mut level) = level(vec![block]);
+        if let Some(seconds) = seconds_of_shrinking {
+            level.shrink();
+            level.go_on_shrinking(&mut stage, seconds);
+        }
+        stage.scene.bodies[level.added.bodies[0].expect("a body")].inverse_inertia
+    };
+    assert_eq!(turns_by(1.0, Some(0.5)), turns_by(0.5, None));
+}
