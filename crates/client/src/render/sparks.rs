@@ -6,6 +6,7 @@ use super::ribbons::Ribbon;
 use super::surfaces::{Instance, Surface, Surfaces, Vertex};
 use super::uploads::Uploaded;
 use super::{Draw, Drawing, Gpu, RuntimeNumbers};
+use crate::line::CameraMatrices;
 use crate::particles::{Emitter, Particle};
 
 const TOWARDS_VIEWER: Vec3 = Vec3::NEG_X;
@@ -154,14 +155,14 @@ impl Sparks {
         &self,
         drawing: &mut Drawing<'_>,
         emitters: impl IntoIterator<Item = (usize, &'a Emitter)>,
-        eye: Vec3,
+        (eye, camera): (Vec3, &CameraMatrices),
     ) -> Vec<Draw> {
         let emitters = emitters.into_iter().filter(|(_, emitter)| !emitter.particles.is_empty());
         let mut strips = Vec::new();
         let of_an_emitter = |(kind, emitter): (usize, &Emitter)| {
             let kind = self.kinds[kind].as_ref()?;
             strips.extend(kind.strip.iter().flat_map(|strip| {
-                let own = emitter.strips(kind.shape);
+                let own = emitter.strips(kind.shape, camera);
                 own.filter_map(|own| strip.draw(drawing, &self.numbers, &own.outline, own.color)).collect::<Vec<_>>()
             }));
             let instances = kind.instances(emitter, eye);

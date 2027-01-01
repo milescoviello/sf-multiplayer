@@ -10,7 +10,7 @@ use sf_maps::{AnimationType, Call};
 use sf_physics::math::{self, Vec3 as PhysicsVec3, vec3 as physics_vec3};
 use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property};
 
-use crate::figure::Outline;
+use crate::line::Stroke;
 use crate::noises::{Hum, Noise, Sounding};
 use crate::particles::{Emitter, Obstacles};
 use crate::place::facing;
@@ -437,7 +437,7 @@ impl Shots {
         })
     }
 
-    pub fn ribbons(&self) -> impl Iterator<Item = (Option<usize>, Outline)> {
+    pub fn ribbons(&self) -> impl Iterator<Item = Stroke<'_>> {
         self.each().flat_map(|(kind, flying)| {
             kind.sight.ribbons(&flying.seen, |node| !kind.is_gone(node, &flying.bullets, flying))
         })
