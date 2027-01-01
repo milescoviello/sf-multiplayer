@@ -73,10 +73,10 @@ impl Announcer {
         })
     }
 
-    pub fn praise(&mut self, winner: Option<[f32; 4]>, words: usize) {
+    pub fn praise(&mut self, winner: Option<[f32; 4]>, words: usize, unscaled_seconds: f32) {
         self.color = winner.unwrap_or(self.color);
         self.board.write(self.winner, self.words.get(words).map_or("", String::as_str), self.color);
-        self.board.show(self.winner, true);
+        self.board.show_since(self.winner, unscaled_seconds);
     }
 
     pub fn change_map_size(&mut self, scale: f32) {

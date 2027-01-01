@@ -182,12 +182,12 @@ impl MatchView {
 
     fn tell(&mut self, game: &Game, happening: &Happening) -> Option<MapTurn> {
         match *happening {
-            Happening::Won { winner, text, sound } => {
+            Happening::Won { winner, text, sound, unscaled_seconds } => {
                 self.show.make(Sounding { by: None, noise: Noise::Won { choice: Some(sound) } });
                 let slot = winner.and_then(|winner| Fight::of(game).slot_of(winner));
                 let color = slot.map(|slot| self.show.color(slot));
                 if let Some((announcer, text)) = self.show.props.announcer.as_mut().zip(text) {
-                    announcer.praise(color, text);
+                    announcer.praise(color, text, unscaled_seconds);
                 }
                 None
             }

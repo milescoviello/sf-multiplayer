@@ -141,7 +141,7 @@ impl Round {
         }
         for happening in &self.game.happened {
             match happening {
-                Happening::Won { winner, text, sound } => {
+                Happening::Won { winner, text, sound, .. } => {
                     answers.say(format_args!("plays clip{sound}"));
                     self.words = text.map(|text| WORDS[text]).or(self.words);
                     self.color = winner.map_or(self.color, |winner| index(&self.players, Some(winner)) as usize);
