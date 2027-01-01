@@ -192,7 +192,7 @@ impl Script {
         }
     }
 
-    fn choose_the_maps(&self, game: &mut Game) {
+    pub fn choose_the_maps(&self, game: &mut Game) {
         if self.maps.is_empty() {
             return;
         }

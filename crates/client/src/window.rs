@@ -8,8 +8,8 @@ use glam::Vec2;
 use sf_game::aspect_fix::USUAL_MAP_SIZE;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
-use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Preferences, Resolution, Script, WeaponSelectionHandler};
-use sf_incontrol::{CharacterActions, Input};
+use sf_game::{Bumpers, Game, NonStaticOptions, OnScreen, Passed, Preferences, Resolution, Script};
+use sf_incontrol::{CharacterActions, Input, InputControlType};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene, Songs};
 use sf_maps::editor::CustomLevel;
@@ -47,7 +47,9 @@ use crate::picture;
 use crate::pictures::{NOISE_SEED, recorded_numbers};
 use crate::render::{Gpu, Player};
 use crate::replay::Replay;
+use crate::saved_choices::SavedChoices;
 use crate::select_me::Pad;
+use crate::selection_pages::SelectionPages;
 use crate::shields::Shields;
 use crate::soundtrack::Soundtrack;
 use crate::speaker::Speaker;
@@ -56,7 +58,6 @@ use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
 use crate::unity_input::{Key, key_code};
 use crate::view::View;
-use crate::weapon_choices::WeaponChoices;
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -99,7 +100,8 @@ struct Viewer {
     random: UnityRandom,
     songs: Songs,
     options: Options,
-    weapon_choices: WeaponChoices,
+    saved_choices: [SavedChoices; 2],
+    selection_pages: Option<SelectionPages>,
     open: Option<Open>,
     dragging: bool,
     cursor: Vec2,
@@ -135,7 +137,8 @@ impl Viewer {
             random: UnityRandom::new(fastrand::i32(..)),
             songs: Songs::default(),
             options: Options::default(),
-            weapon_choices: WeaponChoices::default(),
+            saved_choices: SavedChoices::of_weapons_and_maps(),
+            selection_pages: None,
             open: None,
             dragging: false,
             cursor: Vec2::ZERO,
@@ -188,7 +191,6 @@ pub fn go_local(game_data: &Path, speaker: Option<Speaker>, bots: Option<Bots>) 
     let mut viewer = Viewer::new(game_data, art, 0, None, speaker);
     viewer.inputs = Inputs::with_pads();
     viewer.local_match = Some(local_match);
-    viewer.load_weapon_choices()?;
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -208,8 +210,8 @@ fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dy
     local_match.game.stage.random = UnityRandom::new(SEED);
     local_match.follow_a_script(script);
     let mut viewer = Viewer::new(game_data, art, 0, None, None);
+    viewer.saved_choices = SavedChoices::of_a_first_start(&local_match.game);
     viewer.local_match = Some(local_match);
-    viewer.load_weapon_choices()?;
     Ok(viewer)
 }
 
@@ -567,8 +569,8 @@ impl Viewer {
         own.look_through(View::clip_from_menu(aspect), size);
         own.rights.is_network_match = self.online.is_some();
         let Inputs { manager, unity, .. } = &mut self.inputs;
-        self.mouse.position =
-            if self.cursor_is_over_the_window { open.in_the_picture(self.cursor) } else { Vec2::splat(-1.0) };
+        let is_pointed_at = self.cursor_is_over_the_window && self.album.is_none();
+        self.mouse.position = if is_pointed_at { open.in_the_picture(self.cursor) } else { Vec2::splat(-1.0) };
         let devices: Vec<Pad> = manager.devices().map(Pad::from).collect();
         let now = self.frames_drawn + 1;
         let done = self.album.iter().flat_map(|album| &album.menu).filter(|(frame, _)| *frame == now);
@@ -665,40 +667,6 @@ impl Viewer {
         }
     }
 
-    fn load_weapon_choices(&mut self) -> Result<(), Box<dyn Error>> {
-        let text = self.weapon_choices.load()?;
-        if let Some(playing) = &mut self.local_match {
-            let game = &mut playing.game;
-            game.weapon_selection_handler = WeaponSelectionHandler::of_the_game(&game.files.pack, &text)?;
-        }
-        self.save_the_choices()
-    }
-
-    fn save_the_choices(&mut self) -> Result<(), Box<dyn Error>> {
-        let handler = self.local_match.as_mut().map(|playing| &mut playing.game.weapon_selection_handler);
-        handler.and_then(|handler| handler.saves.take()).map_or(Ok(()), |saves| self.weapon_choices.save(&saves))
-    }
-
-    fn update_weapon_choice(&mut self, element: usize, is_on: bool, category: bool) -> Result<(), Box<dyn Error>> {
-        let text = self.pause_manager.as_ref().and_then(|menu| menu.board.text_below(element));
-        let Some((text, playing)) = text.zip(self.local_match.as_mut()) else { return Ok(()) };
-        let handler = &mut playing.game.weapon_selection_handler;
-        let own = handler.categories.iter().position(|own| own.category.eq_ignore_ascii_case(&text));
-        if let Some(own) = own.filter(|_| category) {
-            handler.on_weapon_category_toggle(own, &text, is_on);
-        } else {
-            handler.on_single_weapon_toggle(&text, is_on);
-        }
-        self.save_the_choices()
-    }
-
-    fn select_weapon(&mut self, element: usize, selected: bool) {
-        let geometry = self.pause_manager.as_ref().and_then(|menu| menu.board.selection_geometry(element));
-        let Some(((position, width), playing)) = geometry.zip(self.local_match.as_mut()) else { return };
-        let handler = &mut playing.game.weapon_selection_handler;
-        if selected { handler.on_select(position, width) } else { handler.on_deselect(position) }
-    }
-
     fn check_options(&mut self) {
         let Some(menu) = &mut self.pause_manager else { return };
         let played_with = match (&mut self.online, &mut self.local_match) {
@@ -778,26 +746,47 @@ impl Viewer {
 
     fn do_what_the_menu_asks(&mut self, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         let mut begins_to_leave = false;
-        let requests = self.pause_manager.as_mut().map_or(vec![], PauseManager::take_requests);
-        for request in requests {
+        while let Some(request) = self.pause_manager.as_mut().and_then(PauseManager::next_request) {
             match request {
                 Request::Quit => events.exit(),
                 Request::Restart => self.restart()?,
                 Request::CheckOptions => self.check_options(),
-                Request::Select(element) => self.select_weapon(element, true),
-                Request::Deselect(element) => self.select_weapon(element, false),
-                Request::ToggleWeapon { element, on } => self.update_weapon_choice(element, on, false)?,
-                Request::ToggleWeaponCategory { element, on } => self.update_weapon_choice(element, on, true)?,
                 Request::GoToLevelEditor => {
                     self.online.iter_mut().try_for_each(Online::leave)?;
                     begins_to_leave = true;
                 }
-                Request::OpenMapSelect | Request::CloseMapSelect => {}
+                _ => self.ask_the_selection_pages(&request)?,
             }
         }
         self.lower_the_sound(begins_to_leave)?;
+        self.turn_the_pages_with_a_pad()?;
         let menu = self.pause_manager.as_ref().filter(|_| self.stopwatch.is_none());
         menu.map_or(Ok(()), |menu| self.options.save(&menu.preferences))
+    }
+
+    fn ask_the_selection_pages(&mut self, request: &Request) -> Result<(), Box<dyn Error>> {
+        match (&mut self.selection_pages, &mut self.pause_manager, &mut self.local_match) {
+            (Some(pages), Some(menu), Some(playing)) => pages.answer(request, menu, (&mut playing.game).into()),
+            _ => Ok(()),
+        }
+    }
+
+    fn turn_the_pages_with_a_pad(&mut self) -> Result<(), Box<dyn Error>> {
+        let Some(menu) = &mut self.pause_manager else { return Ok(()) };
+        let device = self.inputs.manager.active_device();
+        let was_pressed =
+            |button| device.and_then(|device| device.get_control(button)).is_some_and(|control| control.was_pressed());
+        let bumpers = Bumpers {
+            left_bumper: was_pressed(InputControlType::LeftBumper),
+            right_bumper: was_pressed(InputControlType::RightBumper),
+            action3: was_pressed(InputControlType::Action3),
+        };
+        match (&mut self.selection_pages, &mut self.local_match) {
+            (Some(pages), Some(playing)) => {
+                pages.listen_for_controller_input(bumpers, menu, (&mut playing.game).into())
+            }
+            _ => Ok(()),
+        }
     }
 
     fn lower_the_sound(&mut self, begins: bool) -> Result<(), Box<dyn Error>> {
@@ -815,7 +804,6 @@ impl Viewer {
     fn restart(&mut self) -> Result<(), Box<dyn Error>> {
         (self.online, self.level) = (None, 0);
         self.local_match = Some(LocalMatch::open(&mut self.art, &self.game_data)?);
-        self.load_weapon_choices()?;
         self.hang_the_menu()?;
         let camera_rig = self.art.camera_rig()?;
         self.hang_the_loading_screen(&camera_rig)?;
@@ -829,6 +817,11 @@ impl Viewer {
         let menu = self.art.pause_menu()?;
         let mut own = PauseManager::new(Board::new(&self.art, menu.screen.clone()), &menu, preferences);
         own.set_resolutions(self.options.resolutions());
+        if let Some(playing) = &mut self.local_match {
+            let pages = SelectionPages::start(&menu, self.saved_choices.clone(), &mut own, &mut playing.game)?;
+            playing.choose_the_maps();
+            self.selection_pages = Some(pages);
+        }
         self.pause_manager = Some(own);
         Ok(())
     }

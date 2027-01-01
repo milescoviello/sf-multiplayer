@@ -1,5 +1,6 @@
 use super::dont_be_rude::DontBeRude;
 use super::selectable::{Button, Trigger};
+use super::selection_pages::{MapPage, SelectionPage};
 use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::{CANVAS, RECT_TRANSFORM};
@@ -147,6 +148,8 @@ pub struct PauseMenu {
     pub keybindings: Panel,
     pub weapon_selection: Panel,
     pub map_selection: Panel,
+    pub weapon_page: SelectionPage,
+    pub map_page: MapPage,
     pub hidden_on_unpause: Option<usize>,
 }
 
@@ -248,7 +251,7 @@ fn lying_down(element: Element, picture: Picture) -> Element {
 
 type Rect = ([f32; 2], [f32; 2]);
 
-fn rects_of(elements: &[Element]) -> Vec<Rect> {
+pub(super) fn rects_of(elements: &[Element]) -> Vec<Rect> {
     let mut rects = vec![([0.0; 2], [0.0; 2]); elements.len()];
     for (index, element) in elements.iter().enumerate() {
         let frame = element.frame.unwrap_or_default();
@@ -461,8 +464,7 @@ impl Art {
         Ok(())
     }
 
-    pub fn option_buttons(&mut self, name: &str) -> Result<Vec<OptionButton>> {
-        let branch = Hierarchy::scene(&self.files, MAIN_SCENE)?.branch(&self.files, name)?;
+    fn option_buttons(&mut self, branch: &Hierarchy) -> Result<Vec<OptionButton>> {
         let mut buttons = Vec::new();
         for (index, raw) in branch.nodes.iter().enumerate() {
             let Some(part) = raw.components.iter().find(|part| part.script.as_deref() == Some("OptionsButton")) else {
@@ -524,9 +526,10 @@ impl Art {
     fn screen_of(&mut self, branch: &Hierarchy) -> Result<Screen> {
         let mut elements: Vec<_> = branch.nodes.iter().map(|raw| self.element(raw)).collect::<Result<_>>()?;
         self.vertical_layouts(branch, &mut elements)?;
+        self.grid_layouts(branch, &mut elements)?;
         for (index, (raw, element)) in branch.nodes.iter().zip(&mut elements).enumerate() {
             element.button = self.button(branch, raw, index)?;
-            element.triggers = self.triggers(branch, raw)?;
+            element.triggers = self.triggers(branch, raw, index)?;
         }
         Ok(Screen { elements })
     }
@@ -535,7 +538,7 @@ impl Art {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
         let at = main.find_script("PauseManager")?.1.at.clone();
         let settings = self.settings.read(&self.files, &at)?.values;
-        let branch = main.branch(&self.files, "Menu")?;
+        let branch = main.branch_with(&self.files, "Menu", self.cells_of_the_map_page(&main)?)?;
         let element = |name: &str| {
             let owner = branch.owner(&self.files, &at, reference(&settings, name)?)?;
             owner.map_or_else(|| fail(format!("{name} is not in the menu")), Ok)
@@ -552,8 +555,8 @@ impl Art {
         let hidden_on_unpause = branch.owner(&self.files, &at, reference(&settings, "HideOnUnpause")?)?;
         Ok(PauseMenu {
             update_order: scripts_in_the_order_of_the_file(&main, &branch)?,
-            screen: self.screen("Menu")?,
-            options_buttons: self.option_buttons("Menu")?,
+            screen: self.screen_of(&branch)?,
+            options_buttons: self.option_buttons(&branch)?,
             arrows: self.arrows(&branch)?,
             keybinding_handler: self.keybinding_handler(&branch)?,
             pause,
@@ -562,6 +565,8 @@ impl Art {
             keybindings,
             weapon_selection,
             map_selection,
+            weapon_page: self.weapon_page(&main, &branch)?,
+            map_page: self.map_page(&main, &branch)?,
             hidden_on_unpause,
         })
     }

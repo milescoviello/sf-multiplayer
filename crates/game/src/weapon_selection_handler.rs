@@ -117,8 +117,13 @@ fn without_spaces(name: &str) -> String {
 }
 
 impl WeaponSelectionHandler {
-    pub fn of_the_game(pack: &MapPack, saved_weapons: &str) -> Result<Self, String> {
-        let mut own = Self::with_player(player_with(&pack.weapons));
+    pub fn of_the_game(
+        pack: &MapPack,
+        saved_weapons: &str,
+        [category_active_color, category_deactive_color]: [[f32; 4]; 2],
+    ) -> Result<Self, String> {
+        let player_object = player_with(&pack.weapons);
+        let mut own = Self { category_active_color, category_deactive_color, ..Self::with_player(player_object) };
         own.start(&menu_of(&pack.weapons), saved_weapons)?;
         Ok(own)
     }

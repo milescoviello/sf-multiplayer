@@ -101,9 +101,16 @@ impl LocalMatch {
     }
 
     pub fn let_bots_play(&mut self, bots: Bots) {
-        self.game.map_selection_handler.random_order_maps = true;
         self.controller_handler.expects_somebody_on_the_keyboard = bots.is_against_me();
         self.bots = Some(bots);
+        self.choose_the_maps();
+    }
+
+    pub fn choose_the_maps(&mut self) {
+        self.game.map_selection_handler.random_order_maps |= self.bots.is_some();
+        if let Some(script) = &self.script {
+            script.choose_the_maps(&mut self.game);
+        }
     }
 
     fn controls_of_the_players(&mut self, seconds: f32, inputs: &mut Inputs, preferences: &Preferences) -> Controls {

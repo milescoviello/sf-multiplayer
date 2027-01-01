@@ -118,11 +118,11 @@ fn navigation(own: &Record, element: impl Fn(&Record, &str) -> Result<Option<usi
     })
 }
 
-fn click(branch: &Hierarchy, art: &Art, at: &Pointer, call: &Value) -> Result<Click> {
+fn click(branch: &Hierarchy, art: &Art, (index, at): (usize, &Pointer), call: &Value) -> Result<Click> {
     let Value::Record(call) = call else { return fail("a click that calls nothing") };
     let arguments = record(call, "m_Arguments")?;
     Ok(Click {
-        element: branch.owner(&art.files, at, reference(call, "m_Target")?)?,
+        element: branch.owner_beside(index, &art.files, at, reference(call, "m_Target")?)?,
         method: text(call, "m_MethodName")?,
         flag: arguments.flag("m_BoolArgument")?,
         number: arguments.integer("m_IntArgument")? as i32,
@@ -136,7 +136,9 @@ impl Art {
         let (button, toggle) = (script(raw, "Button"), script(raw, "Toggle"));
         let Some(part) = button.or(toggle) else { return Ok(None) };
         let settings = self.settings.read(&self.files, &part.at)?.values;
-        let element = |settings: &Record, name: &str| branch.owner(&self.files, &part.at, reference(settings, name)?);
+        let element = |settings: &Record, name: &str| {
+            branch.owner_beside(index, &self.files, &part.at, reference(settings, name)?)
+        };
         let Some(graphic) = element(&settings, "m_TargetGraphic")? else {
             return fail(format!("button {} has no picture", raw.object.name));
         };
@@ -150,7 +152,7 @@ impl Art {
         };
         let mut on_click = Vec::new();
         for call in calls(&settings, if toggle.is_some() { "onValueChanged" } else { "m_OnClick" })? {
-            let own = click(branch, self, &part.at, call)?;
+            let own = click(branch, self, (index, &part.at), call)?;
             on_click.push(if toggle.is_some() { Click { element: Some(index), ..own } } else { own });
         }
         let toggle = || -> Result<Toggle> {
@@ -174,7 +176,7 @@ impl Art {
         }))
     }
 
-    pub(super) fn triggers(&self, branch: &Hierarchy, raw: &RawNode) -> Result<Option<Vec<Trigger>>> {
+    pub(super) fn triggers(&self, branch: &Hierarchy, raw: &RawNode, index: usize) -> Result<Option<Vec<Trigger>>> {
         let Some(part) = script(raw, "EventTrigger") else { return Ok(None) };
         let settings = self.settings.read(&self.files, &part.at)?.values;
         let Value::List(entries) = settings.get("m_Delegates")? else {
@@ -188,7 +190,8 @@ impl Art {
                 return fail("event trigger waits for an unknown event");
             };
             let calls = calls(entry, "callback")?;
-            let calls = calls.iter().map(|call| click(branch, self, &part.at, call)).collect::<Result<Vec<_>>>()?;
+            let calls =
+                calls.iter().map(|call| click(branch, self, (index, &part.at), call)).collect::<Result<Vec<_>>>()?;
             triggers.push(Trigger { event: *event, calls });
         }
         Ok(Some(triggers))

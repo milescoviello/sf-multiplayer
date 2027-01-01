@@ -1,7 +1,7 @@
 use sf_game::{
-    Bumpers, LocalWorkshopWrapper, MapCategoryUI, MapSelectionHandler, MapSelectionPreviewUI, MapType, MapWorldsEnum,
-    Navigation, PresetMapCategoryUI, PresetSingleMapUI, PreviewTexture, SaveableCategory, SavedMaps, SingleMapUI,
-    SingleWeaponCellUI, Steam, SteamRequest, Toggle, WorkshopMapWrapper,
+    Bumpers, LocalWorkshopWrapper, MapCategoryUI, MapSelectionHandler, MapSelectionMenu, MapSelectionPreviewUI,
+    MapType, MapWorldsEnum, Navigation, PresetMapCategoryUI, PresetSingleMapUI, PreviewTexture, SaveableCategory,
+    SavedMaps, SingleMapUI, SingleWeaponCellUI, Steam, SteamRequest, Toggle, WorkshopMapWrapper,
 };
 use sf_maps::UnityRandom;
 use sf_protocol::SteamId;
@@ -127,13 +127,13 @@ fn saved(dice: &mut Dice) -> String {
 fn place_of(toggle: Toggle) -> [f32; 3] {
     match toggle {
         Toggle::Category(index) => [-300.25, (100.0 - f64::from(17.3_f32) * index as f64) as f32, 0.5],
-        Toggle::Map(..) => [0.0; 3],
+        Toggle::Map(..) | Toggle::RandomOrder => [0.0; 3],
     }
 }
 
 fn is_there(own: &MapSelectionHandler, toggle: Toggle) -> bool {
     match toggle {
-        Toggle::Category(_) => true,
+        Toggle::Category(_) | Toggle::RandomOrder => true,
         Toggle::Map(category, map) => own.categories[category].category_maps[map].map_toggle.is_some(),
     }
 }
@@ -168,7 +168,7 @@ fn menu(dice: &mut Dice, answers: &mut Answers) -> (MapSelectionHandler, UnityRa
         image_data: Some(vec![0; index as usize]),
         created_on: "made on a day".into(),
     });
-    let presets = if dice.one_in(3) {
+    let preset_maps = if dice.one_in(3) {
         let maps = dice.some(0, 5, |_, index| PresetSingleMapUI { map_name: format!("preset {index}") });
         vec![PresetMapCategoryUI { world_enum: MapWorldsEnum::Lava, maps }]
     } else {
@@ -178,7 +178,13 @@ fn menu(dice: &mut Dice, answers: &mut Answers) -> (MapSelectionHandler, UnityRa
     let tags: Vec<String> = (0..count).map(|_| if dice.one_in(6) { "Lava" } else { "blubb" }.to_owned()).collect();
     let used_keyboard = dice.chance();
     let saved = if dice.one_in(3) { String::new() } else { saved(dice) };
-    let own = MapSelectionHandler::start(&saved, &tags, (presets, [RED, BLUE]), &levels, &local_levels);
+    let menu = MapSelectionMenu {
+        preset_maps,
+        category_active_color: RED,
+        category_deactive_color: BLUE,
+        random_order_maps_toggle: false,
+    };
+    let own = MapSelectionHandler::start(&saved, &tags, menu, &levels, &local_levels);
     answers.ask("Start", Some("nothing".into()));
     (own.expect("the saved maps can be read"), random, used_keyboard)
 }

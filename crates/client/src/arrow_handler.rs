@@ -50,7 +50,7 @@ impl PauseManager {
         } else {
             options_button.move_index_left(&mut self.board, &mut self.preferences);
         }
-        self.requests.push(Request::CheckOptions);
+        self.requests.push_back(Request::CheckOptions);
         self.board.play(element);
     }
 }

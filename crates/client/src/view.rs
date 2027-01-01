@@ -39,7 +39,7 @@ impl View {
     }
 
     pub fn clip_from_menu(aspect: f32) -> Mat4 {
-        clip_from_world(Vec2::ZERO, HALF_HEIGHT, aspect)
+        clip_from_camera(HALF_HEIGHT, aspect) * pause_from_world()
     }
 }
 
@@ -56,15 +56,29 @@ fn camera_from_world(center: Vec2) -> Mat4 {
     )
 }
 
-fn clip_from_world(center: Vec2, half_height: f32, aspect: f32) -> Mat4 {
+fn pause_from_world() -> Mat4 {
+    const TILT: f32 = 2.980_232_2e-8;
+    const PAUSE_AT: f32 = -2.28;
+    Mat4::from_cols(
+        Vec4::new(1.0, 0.0, TILT, 0.0),
+        Vec4::new(0.0, 1.0, 0.0, 0.0),
+        Vec4::new(TILT, 0.0, -1.0, 0.0),
+        Vec4::new(0.0, 0.0, PAUSE_AT, 1.0),
+    )
+}
+
+fn clip_from_camera(half_height: f32, aspect: f32) -> Mat4 {
     let into = 1.0 / (FAR - NEAR);
-    let clip_from_camera = Mat4::from_cols(
+    Mat4::from_cols(
         Vec4::new(1.0 / (half_height * aspect), 0.0, 0.0, 0.0),
         Vec4::new(0.0, 1.0 / half_height, 0.0, 0.0),
         Vec4::new(0.0, 0.0, into, 0.0),
         Vec4::new(0.0, 0.0, FAR * into, 1.0),
-    );
-    clip_from_camera * camera_from_world(center)
+    )
+}
+
+fn clip_from_world(center: Vec2, half_height: f32, aspect: f32) -> Mat4 {
+    clip_from_camera(half_height, aspect) * camera_from_world(center)
 }
 
 pub fn depth(place: Vec3) -> f32 {

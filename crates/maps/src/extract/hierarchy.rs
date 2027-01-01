@@ -34,7 +34,10 @@ pub struct Hierarchy {
     owners: Vec<HashMap<(Rc<str>, i64), usize>>,
     components: HashMap<(Rc<str>, i64), usize>,
     instances: Vec<usize>,
+    made_later: MadeLater,
 }
+
+pub type MadeLater = HashMap<(Rc<str>, i64), Vec<Pointer>>;
 
 impl Hierarchy {
     pub fn scene(files: &GameFiles, name: &str) -> Result<Self> {
@@ -63,6 +66,10 @@ impl Hierarchy {
     }
 
     pub fn branch(&self, files: &GameFiles, name: &str) -> Result<Self> {
+        self.branch_with(files, name, MadeLater::new())
+    }
+
+    pub fn branch_with(&self, files: &GameFiles, name: &str, made_later: MadeLater) -> Result<Self> {
         let is_it = |node: &&RawNode| {
             let above = std::iter::successors(Some(*node), |node| node.parent.map(|parent| &self.nodes[parent]));
             name.rsplit('/').zip(above).all(|(name, node)| name == node.object.name)
@@ -70,8 +77,7 @@ impl Hierarchy {
         let Some(node) = self.nodes.iter().find(is_it) else {
             return fail(format!("no {name} in the scene"));
         };
-        let mut branch = Self::default();
-        branch.owners.push(HashMap::new());
+        let mut branch = Self { owners: vec![HashMap::new()], made_later, ..Self::default() };
         branch.add(files, &node.components[0].at, None, 0)?;
         Ok(branch)
     }
@@ -110,12 +116,12 @@ impl Hierarchy {
         let object = components::game_object(object_at.read()?)?;
         let index = self.nodes.len();
         self.owners[instance].insert(object_at.key(), index);
-        self.components.insert(object_at.key(), index);
+        self.components.entry(object_at.key()).or_insert(index);
         let mut found = Vec::new();
         for component in &object.components {
             let Some(at) = files.follow(&object_at, *component)? else { continue };
             self.owners[instance].insert(at.key(), index);
-            self.components.insert(at.key(), index);
+            self.components.entry(at.key()).or_insert(index);
             let class = at.class().unwrap_or_default();
             let script = (class == components::BEHAVIOUR).then(|| files.script_name(&at)).flatten();
             found.push(Component { at, class, script });
@@ -128,6 +134,11 @@ impl Hierarchy {
                 let child = self.add(files, &child, Some(index), instance)?;
                 self.nodes[index].children.push(child);
             }
+        }
+        for copied in self.made_later.get(&at.key()).cloned().unwrap_or_default() {
+            self.owners.push(HashMap::new());
+            let copy = self.add(files, &copied, Some(index), self.owners.len() - 1)?;
+            self.nodes[index].children.push(copy);
         }
         Ok(index)
     }
@@ -186,20 +197,30 @@ impl Hierarchy {
     }
 
     pub fn owner(&self, files: &GameFiles, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
+        self.owner_in(self.node_of(from), files, from, target)
+    }
+
+    pub fn owner_beside(
+        &self,
+        node: usize,
+        files: &GameFiles,
+        from: &Pointer,
+        target: LocalPointer,
+    ) -> Result<Option<usize>> {
+        self.owner_in(Some(node), files, from, target)
+    }
+
+    fn owner_in(
+        &self,
+        beside: Option<usize>,
+        files: &GameFiles,
+        from: &Pointer,
+        target: LocalPointer,
+    ) -> Result<Option<usize>> {
         let Some(target) = files.follow(from, target)? else { return Ok(None) };
         let key = target.key();
-        if let Some(&node) = self.components.get(&from.key()) {
-            let instance = self.instances[node];
-            if let Some(found) = self.owners[instance].get(&key) {
-                return Ok(Some(*found));
-            }
-        }
-        for owners in &self.owners {
-            if let Some(found) = owners.get(&key) {
-                return Ok(Some(*found));
-            }
-        }
-        Ok(None)
+        let own = beside.and_then(|node| self.owners[self.instances[node]].get(&key));
+        Ok(own.or_else(|| self.owners.iter().find_map(|owners| owners.get(&key))).copied())
     }
 
     pub fn script(&self, node: usize, name: &str) -> Option<&Component> {

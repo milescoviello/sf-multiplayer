@@ -1,6 +1,6 @@
 match
 steps 60
-pictures 30 130 530 630 730
+pictures 30 130 330 430 530 630 730
 player 0
 player 1
 menu 40 Escape

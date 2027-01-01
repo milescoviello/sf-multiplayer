@@ -1,4 +1,4 @@
-code = "5a51bd0909da800d"
+code = "7ae8535cbec284aa"
 
 [results]
 "frames/boss-1100" = [2073600, 2073600]
@@ -72,8 +72,10 @@ code = "5a51bd0909da800d"
 "frames/intro-90" = [2073600, 2073600]
 "frames/menu-130" = [2073600, 2073600]
 "frames/menu-30" = [2073600, 2073600]
-"frames/menu-530" = [2073197, 2073600]
-"frames/menu-630" = [2073377, 2073600]
+"frames/menu-330" = [2073600, 2073600]
+"frames/menu-430" = [2073600, 2073600]
+"frames/menu-530" = [2073600, 2073600]
+"frames/menu-630" = [2073600, 2073600]
 "frames/menu-730" = [2073600, 2073600]
 "frames/online-room-100" = [2073600, 2073600]
 "frames/online-room-232" = [2073600, 2073600]

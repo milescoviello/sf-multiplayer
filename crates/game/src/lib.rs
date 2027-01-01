@@ -76,8 +76,8 @@ pub use hoard_handler::HoardHandler;
 pub use host_lever_handler::HostLeverHandler;
 pub use level_selection::LevelSelection;
 pub use map_selection_handler::{
-    Bumpers, MapCategoryUI, MapSelectionHandler, Navigation, PresetMapCategoryUI, PresetSingleMapUI, SaveableCategory,
-    SavedMaps, Toggle, ToggleUI,
+    Bumpers, MapCategoryUI, MapSelectionHandler, MapSelectionMenu, Navigation, PresetMapCategoryUI, PresetSingleMapUI,
+    SaveableCategory, SavedMaps, Toggle, ToggleUI,
 };
 pub use map_selection_preview_ui::{MapSelectionPreviewUI, PreviewTexture};
 pub use map_worlds_enum::MapWorldsEnum;

@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: the pages for weapons and maps
+
+- In the client without Unity, the map page lists every map under its world, eight on a page, and the arrows or the bumpers of
+  a controller turn the pages. The page was empty and named the worlds wrongly.
+- Weapons, maps and whole rows can be switched on and off, and stay that way after the next start. A click did nothing.
+- The pages of the menu are the same as in the game in every pixel.
+
 ## 2027-01-01: the picture behind the menu
 
 - In the client without Unity, the picture behind the open menu is blurred as in the game. It was sharp and only darker.

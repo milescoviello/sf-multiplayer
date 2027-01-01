@@ -19,7 +19,7 @@ use crate::hoard_handler::HoardHandler;
 use crate::host_lever_handler::{HostLeverHandler, host_lever_in};
 use crate::level_selection::LevelSelection;
 use crate::map_info_syncable_base::MapInfoSyncableBase;
-use crate::map_selection_handler::MapSelectionHandler;
+use crate::map_selection_handler::{MapSelectionHandler, MapSelectionMenu};
 use crate::map_wrapper::MapWrapper;
 use crate::matchmaking_handler;
 use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
@@ -132,14 +132,14 @@ impl Game {
         stage.random = UnityRandom::new(seed);
         brawl.open_the_start_scene(&mut stage, start);
         let level_selection = LevelSelection::new(files.pack.levels.clone());
-        let map_selection_handler =
-            MapSelectionHandler::start("", &files.pack.map_categories, (vec![], [[0.0; 4]; 2]), &level_selection, &[])?;
+        let (categories, menu) = (&files.pack.map_categories, MapSelectionMenu::default());
+        let map_selection_handler = MapSelectionHandler::start("", categories, menu, &level_selection, &[])?;
         let door = brawl.place_of_the_level(START, start.door as usize).ok_or("the start scene has no door")?;
         Ok(Self {
             manager: GameManager::new(&start.travel),
             hoard_handler: HoardHandler::default(),
             map_selection_handler,
-            weapon_selection_handler: WeaponSelectionHandler::of_the_game(&files.pack, "")?,
+            weapon_selection_handler: WeaponSelectionHandler::of_the_game(&files.pack, "", [[0.0; 4]; 2])?,
             online_room: OnlineRoom::new(door),
             online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
             host_lever_handler: HostLeverHandler::new(host_lever_in(start).is_some_and(|own| own.is_on)),
