@@ -246,18 +246,24 @@ impl Arena {
         true
     }
 
-    pub fn moment(self, known: &[Choice], seat: usize, seconds: f32) -> Moment {
+    pub fn moment(self, (known, aimed): (&[Choice], &[Aims]), seat: usize, seconds: f32) -> Moment {
         let seconds_per_decision = self.settings.seconds_per_decision();
         let now = |other: usize| {
             if other == seat { known[seat] } else { Choice::seen(&self.game, other, seconds_per_decision) }
         };
         let choices = (0..self.players).map(now).collect();
-        let aims = (0..self.players).map(|other| aims(&self.game, other)).collect();
+        let sight = |other: usize| if other == seat { aimed[seat] } else { aims(&self.game, other) };
+        let aims = (0..self.players).map(sight).collect();
         Moment { choices, aims, seconds, is_new: false, arena: self }
     }
 
     pub fn note(&mut self, choices: &[Choice]) {
         self.eyes.note(&mut self.game, choices);
+        self.seconds_until_the_next_decision = 0.0;
+    }
+
+    pub fn whole_frames_in(&self, seconds: f32) -> f32 {
+        (seconds * self.rules.pace.frames_a_second).round() / self.rules.pace.frames_a_second
     }
 
     pub fn seconds_per_decision(&self) -> f32 {

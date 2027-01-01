@@ -4,7 +4,6 @@ use sf_game::Game;
 use crate::aim::{Aims, TARGETS, aims, guard, turned};
 use crate::instinct::Drive;
 use crate::outcome::fighter_in;
-use crate::view::hip;
 
 pub const HEADS: [usize; 8] = [3, 3, 2, 2, 2, 2, TARGETS, OFFSETS_DEGREES.len()];
 pub const LOGITS: usize = 14 + TARGETS + OFFSETS_DEGREES.len();
@@ -141,14 +140,18 @@ pub fn nearest_offset(degrees: f32) -> usize {
 
 impl Choice {
     pub fn seen(game: &Game, seat: usize, seconds_per_decision: f32) -> Self {
-        const RUNS: f32 = 1.0;
         let fighter = fighter_in(game, seat);
-        let along = hip(game, seat).1.z;
-        let across = if along > RUNS { 1 } else { 2 * u8::from(along < -RUNS) };
+        let across = match (fighter.info.pace_state, fighter.rotation.looking_right) {
+            (0, _) => 0,
+            (_, false) => 1,
+            (_, true) => 2,
+        };
         let is_new = |seconds: f32| u8::from((0.0..=seconds_per_decision).contains(&seconds));
-        let forward = fighter.aim.forward;
+        let (forward, aims) = (fighter.aim.forward, aims(game, seat));
+        let is_blocking = fighter.block_handler.is_blocking;
         let away = |target: usize, offset: usize| {
-            let [aim_across, aim_up] = turned(aims(game, seat)[target], OFFSETS_DEGREES[offset]);
+            let aim = aims[if is_blocking { guard(target) } else { target }];
+            let [aim_across, aim_up] = turned(aim, OFFSETS_DEGREES[offset]);
             (aim_across + forward.z).hypot(aim_up - forward.y)
         };
         let nearest = |of: &dyn Fn(usize) -> f32, count: usize| {
@@ -162,7 +165,7 @@ impl Choice {
             is_new(fighter.info.since_jumped),
             is_new(fighter.fighting.counter),
             0,
-            u8::from(fighter.block_handler.is_blocking),
+            u8::from(is_blocking),
             target as u8,
             offset as u8,
         ])

@@ -31,6 +31,8 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
 - **Test several frame rates,** from 20 to 1,000 and uneven ones. There is no usual one.
 - **A decision has 33 ms.** One that comes later is lost, and the bot falls back on what the network does without thinking. It
   begins as late as it can, so that it plans from what really happens and not from a guess.
+- **Compare each way around the real one with the real one.** `late:12` lost 22 to 77 against `think`, which was far too much for 12 ms:
+  skipping to the decision had used up its clock, so the move that was judged lasted one frame instead of eight.
 - **Count the answers that come in time, at several frame rates.** At 60 frames a second none of 600 did, because one late answer
   held back all that followed. The wins did not show it.
   Build a window for players with full optimization: without it 11 % of the decisions came too late with two fighters, 45 %
@@ -114,6 +116,8 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | Three whole plans beside the single moves | 92 : 25 |
 | Six plans instead of three | 63 : 37 |
 | Others that follow the instinct in every second try | 60 : 36 |
+| From what happens now instead of a guess of the next decision, 33 ms ahead | 86 : 34 |
+| The same, but 12 ms ahead, as in the window | 44 : 55 |
 | Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
 
 ## Tried, and it brought nothing
