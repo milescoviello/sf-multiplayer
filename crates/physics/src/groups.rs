@@ -156,6 +156,7 @@ pub struct Groups {
     passing_nodes: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
     listed_last: BTreeSet<usize>,
+    fell_apart: BTreeSet<usize>,
     taken: usize,
     places: usize,
     ids_until: usize,
@@ -180,6 +181,7 @@ impl Default for Groups {
             passing_nodes: vec![],
             by_id: BTreeMap::new(),
             listed_last: BTreeSet::new(),
+            fell_apart: BTreeSet::new(),
             taken: 0,
             places: PLACES_AT_FIRST,
             ids_until: PLACES_AT_FIRST,
@@ -375,15 +377,17 @@ impl Groups {
     }
 
     /// The engine lists the groups that are awake before it looks at the touches that wake with them. A group with such a
-    /// touch, and one that another wakes only then, is listed behind all others in that step.
+    /// touch, and one that another wakes only then, is listed behind all others in that step. What is left of a group that
+    /// falls apart in the same step is listed anew with the others.
     pub fn note_who_is_listed_last(&mut self, bodies: impl IntoIterator<Item = usize>) {
         self.listed_last = bodies.into_iter().filter_map(|body| self.of(body)).collect();
     }
 
-    pub fn members_of_groups_with(&self, is_wanted: impl Fn(&(usize, usize)) -> bool) -> Vec<usize> {
+    pub fn members_of_whole_groups_with(&self, is_wanted: impl Fn(&(usize, usize)) -> bool) -> Vec<usize> {
         let has_it =
-            |group: &&Group| group.links.iter().any(|link| matches!(&link.hold, Hold::Touch(key) if is_wanted(key)));
-        self.by_id.values().filter(has_it).flat_map(|group| &group.members).copied().collect()
+            |group: &Group| group.links.iter().any(|link| matches!(&link.hold, Hold::Touch(key) if is_wanted(key)));
+        let whole = self.by_id.iter().filter(|(id, group)| !self.fell_apart.contains(id) && has_it(group));
+        whole.flat_map(|(_, group)| &group.members).copied().collect()
     }
 
     fn rank(&self, id: usize) -> (bool, usize) {
@@ -464,6 +468,7 @@ impl Groups {
     }
 
     pub fn build_again_around(&mut self, bodies: &[usize]) {
+        self.fell_apart.clear();
         let changed: BTreeSet<usize> = bodies.iter().filter_map(|body| self.with_the_held(*body)).collect();
         for id in changed {
             self.build_again(id);
@@ -521,6 +526,9 @@ impl Groups {
         let mut joined = std::mem::take(&mut self.joined);
         joined.join_all(&ends);
         let last = |id: usize| joined.end_of(id).id;
+        if own.iter().any(|id| last(*id) != last(own[0])) {
+            self.fell_apart.extend(own.iter().map(|id| last(*id)));
+        }
         for (place, id) in places.iter().zip(&own) {
             let group = self.by_id.entry(last(*id)).or_default();
             if let Place::Own(body) = *place {
@@ -611,6 +619,18 @@ mod tests {
         assert_eq!(packed(&groups), [vec![chained], vec![alone, woken]]);
         groups.note_who_is_listed_last([]);
         assert_eq!(packed(&groups), [vec![woken, chained], vec![alone]]);
+    }
+
+    #[test]
+    fn what_falls_apart_is_no_whole_group_until_the_next_time_groups_are_built() {
+        let mut groups = groups(4, &[[0, 1], [1, 2], [0, 2], [2, 3]]);
+        let whole = |groups: &Groups| groups.members_of_whole_groups_with(|_| true).len();
+        part(&mut groups, Hold::Touch((0, 2)));
+        assert_eq!(whole(&groups), 4);
+        part(&mut groups, Hold::Touch((2, 3)));
+        assert_eq!(whole(&groups), 0);
+        groups.build_again_around(&[]);
+        assert_eq!(whole(&groups), 3);
     }
 
     #[test]

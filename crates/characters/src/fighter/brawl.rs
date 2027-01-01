@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, VecDeque};
+use std::ops::Range;
 use std::sync::Arc;
 
 use sf_maps::Hazard;
@@ -378,7 +379,7 @@ impl Brawl {
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         self.update(stage, moment);
-        self.go_on_grabbing(stage);
+        self.go_on_grabbing(stage, 0..u64::MAX);
         self.resume_coroutines(stage);
         self.late_update(stage);
         self.end_of_frame(stage);
@@ -499,10 +500,10 @@ impl Brawl {
     }
 
     /// Unity goes on with coroutines once the `Update` of everything is over, first with those that wait only for a frame.
-    pub fn go_on_grabbing(&mut self, stage: &mut Stage) {
+    pub fn go_on_grabbing(&mut self, stage: &mut Stage, began: Range<u64>) {
         let Some(Unfinished { seconds, .. }) = self.unfinished else { return };
         for fighter in present(&mut self.fighters) {
-            Fighting::go_on_grabbing(fighter, &self.anatomy, stage, seconds);
+            Fighting::go_on_grabbing(fighter, &self.anatomy, stage, seconds, &began);
         }
     }
 
@@ -797,6 +798,28 @@ mod tests {
         brawl.lay_down_what_was_tossed(&mut stage);
         let lying = brawl.loose.values().next().expect("the gun").turn;
         assert!(lying < brawl.fighters[0].held.as_ref().expect("the sword").turn);
+    }
+
+    #[test]
+    fn a_hand_reaches_for_its_weapon_when_its_turn_among_the_coroutines_comes() {
+        const UP: Vec3 = vec3(0.0, 50.0, 0.0);
+        let (mut brawl, mut stage) = with_a_gun();
+        brawl.fighters[0].fighting.grabs.clear();
+        let out_of_reach = Transform { position: -UP, rotation: Quat::IDENTITY };
+        stage.scene.place(brawl.fighters[0].body(Limb::RightHand), &out_of_reach);
+        let began = stage.next_in_the_order_of_updates();
+        brawl.hand_over(&mut stage, 0, SWORD);
+        let sword = brawl.fighters[0].held.as_ref().expect("the sword").body();
+        let moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
+        brawl.every_frame(&mut stage, moment);
+        brawl.update(&mut stage, moment);
+        brawl.fighters[0].aim.carry_to(UP);
+        let mut height_after = |turns: Range<u64>| {
+            brawl.go_on_grabbing(&mut stage, turns);
+            stage.scene.bodies[sword].pose().position.y
+        };
+        assert!(height_after(0..began) < 10.0);
+        assert!(height_after(began..u64::MAX) > 40.0);
     }
 
     #[test]

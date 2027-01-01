@@ -1,9 +1,10 @@
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use crate::body::UNIT;
 use crate::math::{Quat, Transform};
 use crate::trig::{arc_cosine, sine};
-use crate::unity::{Local, stored_rotation};
+use crate::unity::{Local, Object, stored_rotation};
 use crate::{BodyId, Scene};
 
 /// The engine smooths objects and never bodies. Scripts read the objects, so what they do in slow motion depends on it.
@@ -74,23 +75,49 @@ impl Scene {
     }
 
     pub fn show_objects_between_steps(&mut self, share: f32) {
-        let bodies = self.smoothing.before.keys();
-        let shown = Shown::BetweenSteps { share };
-        let shown: Vec<_> = bodies.filter_map(|body| Some((*body, self.place_shown(*body, shown)?))).collect();
-        for (body, there) in shown {
-            let local = self.local_of(body, &there);
-            self.stored_places.insert(body, local);
+        for body in self.smoothed_from_the_leaves() {
+            if let Some(there) = self.place_shown(body, Shown::BetweenSteps { share }) {
+                let local = self.local_of(body, &there);
+                self.stored_places.insert(body, local);
+            }
         }
     }
 
     pub fn put_objects_back_to_their_bodies(&mut self) {
-        let awake: Vec<BodyId> = self.smoothing.before.keys().filter(|body| !self.sleeps(**body)).copied().collect();
-        for body in awake {
-            self.stored_places.remove(&body);
+        for body in self.smoothed_from_the_leaves() {
+            if self.sleeps(body) {
+                continue;
+            }
+            match self.parent_where_it_is_shown(body) {
+                Some(parent) => {
+                    let local = parent.local(&self.bodies[body].pose(), UNIT);
+                    self.stored_places.insert(body, local);
+                }
+                None => {
+                    self.stored_places.remove(&body);
+                }
+            }
         }
     }
 
+    /// The engine goes through its smoothed objects with the newest first, and what hangs from an object is newer. So each
+    /// takes its place while its parent still has the one before, and then the parent carries it along.
+    fn smoothed_from_the_leaves(&self) -> Vec<BodyId> {
+        let mut bodies: Vec<BodyId> = self.smoothing.before.keys().copied().collect();
+        bodies.sort_by_key(|body| Reverse(self.parents.get(body).map_or(0, Object::depth)));
+        bodies
+    }
+
+    fn parent_where_it_is_shown(&self, body: BodyId) -> Option<Object> {
+        let shown = self.stored_places.get(self.hangs_from.get(&body)?)?;
+        let parent = self.parents.get(&body)?;
+        Some(parent.standing_at(shown))
+    }
+
     pub fn local_of(&self, body: BodyId, place: &Transform) -> Local {
+        if let Some(parent) = self.parent_where_it_is_shown(body) {
+            return parent.local(place, UNIT);
+        }
         match self.parents.get(&body) {
             Some(parent) => parent.local(place, UNIT),
             None => Local { position: place.position, rotation: stored_rotation(place.rotation), scale: UNIT },
@@ -104,6 +131,9 @@ impl Scene {
 
     pub fn place_of_the_object(&self, body: BodyId) -> Transform {
         let local = self.local_of_the_object(body);
+        if let Some(parent) = self.parent_where_it_is_shown(body) {
+            return parent.place_of_a_child(local);
+        }
         self.parents.get(&body).map_or(Transform { rotation: local.rotation, position: local.position }, |parent| {
             parent.place_of_a_child(local)
         })

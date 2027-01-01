@@ -9,6 +9,7 @@ scripts = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionE
   "BluntCollision", "ParticleTrigger", "LaserSpecialBehaviour"]
 [section.group.compared_in]
 BlackHole = ["snk/*"]
+BluntCollision = ["matches/weapons-08-to-15-devices", "matches/four-weapons-08-to-11-devices"]
 CollisionDamage = ["arms/*", "blasts/*"]
 DamageEvent = ["arms/*", "blasts/*"]
 DamagerHolder = ["arms/*", "blasts/*"]

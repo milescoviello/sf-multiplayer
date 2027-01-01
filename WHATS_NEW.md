@@ -12,6 +12,16 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In the client without Unity, the blades of a dropped fan keep turning on the ground, as in the game.
 
+## 2027-01-01: every weapon flies as in the game, to the last bit
+
+- A map that leaves takes its walls along before the shots fly, as in the game. A shot that grazed such a wall stopped a
+  little too early.
+- In slow motion the golden sword keeps its inner part where the game has it, and stuck in somebody it shakes the camera at
+  the right moment.
+- A weapon that is still on its way into a hand when the round ends, a barrel that burns while the map changes, and ice that
+  has just arrived lie where they lie in the game.
+- All weapons were recorded in the game in 25 matches. Every one of these matches plays the same here, bit for bit.
+
 ## 2027-01-01: the ball and chain holds who it hits
 
 - The ball of the ball launcher chains the first player it hits to itself, as in the game. It only bumped into players.

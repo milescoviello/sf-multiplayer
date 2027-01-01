@@ -426,7 +426,8 @@ impl Level {
 
     fn shrink_from(&mut self, node: usize) {
         self.shrinking.insert(self.scripts.len());
-        self.add_script(node, Box::new(ShrinkOverTime::default()));
+        let scale = vector(self.tree.nodes[node].scale);
+        self.add_script(node, Box::new(ShrinkOverTime::default().started_at(scale)));
     }
 
     pub fn is_shrinking(&self) -> bool {

@@ -53,7 +53,6 @@ pub struct Maps {
     asked_for: Option<MapWrapper>,
     old: Option<u64>,
     has_come: bool,
-    lets_things_shrink: bool,
     blown_away: Vec<usize>,
 }
 
@@ -70,7 +69,6 @@ impl Maps {
             asked_for: None,
             old: None,
             has_come: true,
-            lets_things_shrink: false,
             blown_away: vec![],
         }
     }
@@ -78,7 +76,7 @@ impl Maps {
 
 #[derive(Clone, Debug)]
 pub enum Routine {
-    StartMapSequence { next: MapWrapper, move_players: bool, at: Sequence },
+    StartMapSequence { next: MapWrapper, move_players: bool, began: u64, at: Sequence },
     LoadMap { at: Loading },
     RemoveMap { map: u64, until: f64 },
     PrepareMapForTravel { until: f64 },
@@ -157,8 +155,8 @@ impl Game {
         let started_in_this_frame = self.manager.routines.split_off(self.manager.routines_to_resume);
         for routine in std::mem::take(&mut self.manager.routines) {
             match routine {
-                Routine::StartMapSequence { next, move_players, at } => {
-                    self.go_on_with_the_sequence(next, move_players, at);
+                Routine::StartMapSequence { next, move_players, began, at } => {
+                    self.go_on_with_the_sequence(next, move_players, began, at);
                 }
                 Routine::LoadMap { at } => self.load_map(at),
                 Routine::RemoveMap { map, until } => self.remove_map(map, until),
@@ -179,9 +177,6 @@ impl Game {
         let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds, pause_time: self.time.pause_time };
         let maps = &mut self.manager.maps;
         maps.animation.end_of_frame(frame, &mut maps.holder);
-        if std::mem::take(&mut maps.lets_things_shrink) {
-            self.brawl.shrink_what_goes_with_the_level(&mut self.stage);
-        }
         let blown_away = std::mem::take(&mut maps.blown_away);
         if let Some(scene) = self.brawl.levels.get_mut(&START) {
             for node in blown_away {
@@ -207,10 +202,20 @@ impl Game {
     }
 
     pub(crate) fn start_map_sequence(&mut self, next: MapWrapper, move_players: bool) {
-        self.go_on_with_the_sequence(next, move_players, Sequence::SlowsDown);
+        let began = self.stage.next_in_the_order_of_updates();
+        self.go_on_with_the_sequence(next, move_players, began, Sequence::SlowsDown);
     }
 
-    fn go_on_with_the_sequence(&mut self, next: MapWrapper, move_players: bool, at: Sequence) {
+    /// The engine goes on with coroutines in the order in which they began, and a weapon that a hand puts in its place once
+    /// everything is held is rounded in another way than before that.
+    pub(crate) fn when_the_map_sequence_began(&self) -> Option<u64> {
+        self.manager.routines.iter().find_map(|routine| match routine {
+            Routine::StartMapSequence { began, .. } => Some(*began),
+            _ => None,
+        })
+    }
+
+    fn go_on_with_the_sequence(&mut self, next: MapWrapper, move_players: bool, began: u64, at: Sequence) {
         const SLOWEST: f32 = 0.01;
         const SLOWS_PER_SECOND: f32 = 3.0;
         const NEW_MAP_COMES_AFTER: f64 = 1.1;
@@ -243,7 +248,7 @@ impl Game {
             Sequence::Waits { until } if self.is_waiting(until) => at,
             Sequence::Waits { .. } => return self.let_the_map_come(next),
         };
-        self.manager.routines.push(Routine::StartMapSequence { next, move_players, at });
+        self.manager.routines.push(Routine::StartMapSequence { next, move_players, began, at });
     }
 
     pub fn load_map_courotine(&mut self, map: &MapWrapper) {
@@ -281,7 +286,7 @@ impl Game {
             self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
         }
         self.time.manager_time = 1.0;
-        self.manager.maps.lets_things_shrink = true;
+        self.brawl.shrink_what_goes_with_the_level(&mut self.stage);
         let Some(start) = &self.files.pack.start else { return };
         if let Some(scene) = self.brawl.levels.get_mut(&START) {
             for node in &start.under_the_manager {

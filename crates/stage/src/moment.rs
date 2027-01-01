@@ -176,6 +176,7 @@ impl Moment<'_> {
     }
 
     fn hang(&mut self, node: usize, parent: Option<usize>, there: Local) {
+        let before = self.object_of(node).place();
         self.added.ranks[node] = self.added.ranks.iter().max().map_or(0, |last| last + 1);
         let own = &mut self.tree.nodes[node];
         let Quat { x, y, z, w } = there.rotation;
@@ -186,6 +187,9 @@ impl Moment<'_> {
                 Some(parent) => self.stage.scene.parents.insert(body, object(&self.tree.nodes, None, parent)),
                 None => self.stage.scene.parents.remove(&body),
             };
+        }
+        if self.object_of(node).place() != before {
+            self.stage.follow_a_new_parent(self.tree, self.added, node);
         }
     }
 
