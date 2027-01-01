@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: nobody stands behind the railing
+
+- In the client without Unity, parts of a map that move are drawn behind or in front of the fighters as in the game. A house
+  that had been pushed a little covered the fighter on its roof.
+
 ## 2027-01-01: the count down of the pumpkin
 
 - In the client without Unity, the four maps with a pumpkin boss show their 3, 2, 1 in the middle of the picture when it comes.

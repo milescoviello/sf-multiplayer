@@ -279,23 +279,23 @@ impl Painter {
     pub fn move_maps(&mut self, [leaving, newest]: &[Option<MapNow>; 2]) {
         if let (Some(leaving), Some(_)) = (leaving, &self.next_map) {
             let map = self.map.take();
-            self.map = map.map(|map| self.move_objects(map, leaving));
+            self.map = map.map(|map| Self::move_objects(map, leaving));
         }
         let Some(newest) = newest else { return };
         let is_next = self.next_map.is_some();
         let Some(map) = self.next_map.take().or_else(|| self.map.take()) else { return };
-        let map = self.move_objects(map, newest);
+        let map = Self::move_objects(map, newest);
         *(if is_next { &mut self.next_map } else { &mut self.map }) = Some(map);
     }
 
-    fn move_objects(&mut self, mut map: Map, now: &MapNow) -> Map {
+    fn move_objects(mut map: Map, now: &MapNow) -> Map {
         let MapNow { places, animated, switched, looks, stand_ins, playing_particles, cues } = now;
-        for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
+        for particle in map.stage.switch_materials(looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
             }
         }
-        map.stage.switch_nodes(&self.gpu, &mut self.surfaces, switched);
+        map.stage.switch_nodes(switched);
         let world = map.stage.place_nodes(places.clone(), animated.clone());
         map.swarm.place(&map.particles, &world, map.slid);
         for (emitter, node) in map.particles.iter().enumerate() {
