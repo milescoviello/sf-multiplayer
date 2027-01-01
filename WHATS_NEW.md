@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: what stays when the map changes
+
+- The ring of the ring gun, grenades and explosions go on when a round ends, as in the game: only what the game marks goes with
+  the map. Everything a gun had made shrank away.
+
 ## 2027-01-01: trails as long as in the game
 
 - In the client without Unity the trail behind a bullet has the length and the thickness of the game's. It was too thin, and

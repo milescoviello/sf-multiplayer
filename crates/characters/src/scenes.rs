@@ -7,6 +7,7 @@ use std::iter;
 
 use crate::fighter::Brawl;
 use crate::levels::{MAP, News, Thing};
+use crate::shots::Volley;
 
 pub const START: u64 = u64::MAX;
 
@@ -57,13 +58,9 @@ impl Brawl {
         for shrinks in loose.chain(self.empties.values_mut().map(|empty| &mut empty.shrinks)) {
             *shrinks = Some(ShrinkOverTime::default());
         }
-        self.devices.values_mut().for_each(|device| device.level.shrink());
-        for mut volley in std::mem::take(&mut self.volleys) {
-            if self.shot_of(volley.source).is_some_and(|shot| shot.goes_with_the_level) {
-                volley.start_to_shrink();
-            }
-            self.volleys.push(volley);
-        }
+        self.devices.values_mut().for_each(|device| device.level.shrink_what_goes_with_the_level());
+        let volleys = self.volleys.iter_mut().filter(|volley| volley.goes_with_the_level);
+        volleys.for_each(Volley::start_to_shrink);
         self.levels.values_mut().for_each(Level::shrink_what_goes_with_the_level);
     }
 

@@ -36,8 +36,12 @@ impl SpawnObject {
         let rotation = if self.identity_rotation { Quat::IDENTITY } else { bullet.turn };
         let place = Transform { position: bullet.at, rotation };
         let source = Source::Effect(self.obj);
-        if !brawl.fire_bullets(stage, source, place, (None, controller.filter(|_| self.mirror_layers)), None) {
-            brawl.make(stage, source, place, None);
+        if brawl.fire_bullets(stage, source, place, (None, controller.filter(|_| self.mirror_layers)), None) {
+            if let Some(volley) = brawl.volleys.last_mut() {
+                volley.goes_with_the_level = true;
+            }
+        } else if let Some(device) = brawl.make(stage, source, place, None).and_then(|id| brawl.devices.get_mut(&id)) {
+            device.level.go_with_the_level();
         }
         bullet.has_spawned_its_object = self.can_only_be_called_once;
     }

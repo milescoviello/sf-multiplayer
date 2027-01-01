@@ -1,5 +1,5 @@
 use sf_characters::puppet::puppet;
-use sf_characters::{Brawl, MAP, Moment, Thing};
+use sf_characters::{Brawl, MAP, Moment, Source, Thing};
 use sf_maps::{Body, Collider, Destructible, Explosion, Makes, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::Touched;
 use sf_physics::math::{Quat, Transform, vec3};
@@ -97,6 +97,21 @@ fn an_explosion_breaks_the_ice_and_moves_it() {
     sf_characters::Explosion::new(&explosion, None).explode(&mut brawl, &mut stage, vec3(0.0, 6.0, -7.0));
     pass(&mut stage, &mut brawl, 60);
     assert!(ice(&brawl).y < 2.0, "{:?}", ice(&brawl));
+}
+
+#[test]
+fn an_effect_outlives_its_map_unless_it_goes_with_it() {
+    let (mut stage, mut brawl) = field();
+    let effect = |parts| Tree { name: "effect".into(), nodes: vec![node(None, [0.0; 2], [1.0; 3], parts)] };
+    let effects = vec![effect(vec![]), effect(vec![Part::RemovedOnLevelChange])];
+    brawl.anatomy = brawl.anatomy.clone().with_makes(Makes { effects, ..Makes::default() });
+    let root = Transform { position: vec3(0.0, 1.0, 10.0), rotation: Quat::IDENTITY };
+    let [stays, goes] = [0, 1].map(|effect| brawl.make(&mut stage, Source::Effect(effect), root, None).expect("made"));
+    brawl.shrink_what_goes_with_the_level();
+    pass(&mut stage, &mut brawl, 30);
+    assert_eq!([stays, goes].map(|id| brawl.devices[&id].size() < 0.6), [false, true]);
+    pass(&mut stage, &mut brawl, 40);
+    assert_eq!([stays, goes].map(|id| brawl.devices.contains_key(&id)), [true, false]);
 }
 
 #[test]

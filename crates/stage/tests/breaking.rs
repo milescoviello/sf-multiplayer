@@ -208,7 +208,8 @@ fn a_body_that_shrinks_weighs_its_own_collider_again() {
         let block = Node { scale: [scale; 3], ..node("Block", None, [0.0; 3], vec![body(false), block()]) };
         let (mut stage, mut level) = level(vec![block]);
         if let Some(seconds) = seconds_of_shrinking {
-            level.shrink();
+            level.go_with_the_level();
+            level.shrink_what_goes_with_the_level();
             level.go_on_shrinking(&mut stage, seconds);
         }
         stage.scene.bodies[level.added.bodies[0].expect("a body")].inverse_inertia

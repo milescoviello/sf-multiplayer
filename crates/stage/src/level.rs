@@ -410,8 +410,8 @@ impl Level {
         self.add_script(0, Box::new(RemoveOffScreen::default()));
     }
 
-    pub fn shrink(&mut self) {
-        self.shrink_from(0);
+    pub fn go_with_the_level(&mut self) {
+        self.tree.nodes[0].parts.push(Part::RemovedOnLevelChange);
     }
 
     fn shrink_from(&mut self, node: usize) {
