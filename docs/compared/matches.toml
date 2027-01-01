@@ -1,4 +1,4 @@
-code = "adef2a87b962db30"
+code = "13d7cea2aa88e57c"
 
 [results]
 "matches/black-hole-bars" = [1055, 1055]
@@ -1088,7 +1088,7 @@ code = "adef2a87b962db30"
 "matches/western3-weapons" = [819, 819]
 "matches/western4-bars" = [818, 818]
 "matches/western4-camera" = [823, 823]
-"matches/western4-devices" = [257, 294]
+"matches/western4-devices" = [294, 294]
 "matches/western4-manager" = [823, 823]
 "matches/western4-map-bodies" = [406, 406]
 "matches/western4-players" = [823, 823]

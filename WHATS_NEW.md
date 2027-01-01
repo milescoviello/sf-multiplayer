@@ -12,6 +12,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In the client without Unity, the blades of a dropped fan keep turning on the ground, as in the game.
 
+## 2027-01-01: barrels fly as in the game while a map leaves
+
+- A barrel that is hit by the map that leaves went another way on one of the western maps. All but five of the 166 recorded
+  matches now play the same here in every bit, and those five differ only in numbers too small to see (issue 814).
+
 ## 2027-01-01: every weapon flies as in the game, to the last bit
 
 - A map that leaves takes its walls along before the shots fly, as in the game. A shot that grazed such a wall stopped a
