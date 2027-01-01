@@ -1,5 +1,6 @@
 pub mod action;
 pub mod custom_level_wrapper;
+pub mod custom_map;
 pub mod dialouge_panel_ui;
 pub mod editor;
 pub mod editor_camera_handler;
@@ -39,3 +40,4 @@ pub mod workshop_data;
 pub mod workshop_item_creator;
 pub mod workshop_level_manager;
 pub mod workshop_state_handler;
+pub mod world;

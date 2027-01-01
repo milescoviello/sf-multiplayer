@@ -11,10 +11,11 @@ pub const SPHERE_COLLIDER: i32 = 135;
 pub const CAPSULE_COLLIDER: i32 = 136;
 pub const CHARACTER_JOINT: i32 = 144;
 pub const CONFIGURABLE_JOINT: i32 = 153;
+pub const COLLIDERS: [i32; 4] = [MESH_COLLIDER, BOX_COLLIDER, SPHERE_COLLIDER, CAPSULE_COLLIDER];
 pub const RECT_TRANSFORM: i32 = 224;
 pub const CANVAS: i32 = 223;
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct GameObject {
     pub components: Vec<LocalPointer>,
     pub layer: u8,
@@ -31,7 +32,7 @@ pub fn game_object(mut data: Reader) -> Result<GameObject> {
     Ok(GameObject { components, layer, name, tag, active: data.flag()? })
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Transform {
     pub object: LocalPointer,
     pub rotation: [f32; 4],

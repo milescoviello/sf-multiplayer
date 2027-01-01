@@ -35,7 +35,7 @@ LEVEL opens one level to look at: arrow keys change the level, drag and scroll t
 switches the effects.
 SF_CLIENT_OPTIONS overrides the options file path.
 --pictures saves LEVEL-plain.png without effects and LEVEL-screen.png as on the screen per level, and shows each one in a
-window.
+window. LEVEL is a number or the folder of a map from the level editor.
 --watch joins a lobby on a server (default MAIN) and follows it.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
@@ -104,7 +104,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         [data, "--replay", file] => window::go_replay(Path::new(data), Path::new(file), speaker(data, silent)),
         [data, "--pictures", folder, ref levels @ ..] if !levels.is_empty() => {
-            let levels = levels.iter().map(|level| level.parse()).collect::<Result<Vec<u32>, _>>()?;
+            let levels = levels.iter().map(|level| (*level).to_owned()).collect();
             pictures::save(Art::open(Path::new(data))?, folder.into(), levels)
         }
         [data, "--speed", play] => window::race_through_a_match(Path::new(data), recorded(Path::new(play))?),

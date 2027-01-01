@@ -1,4 +1,4 @@
-use crate::unity::{Pointer, Reader, Result, fail};
+use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
 type Geometry = (Vec<[f32; 3]>, Vec<[u32; 3]>);
 
@@ -11,18 +11,27 @@ struct Channel {
 }
 
 /// Unity keeps the bounds of each part of a mesh, and the bounds of a renderer start from them.
-pub fn middle(mesh: &Pointer) -> Result<[f32; 3]> {
+pub fn bounds(mesh: &Pointer) -> Result<[[f32; 3]; 2]> {
     let mut data = mesh.read()?;
     data.string()?;
     let bounds = data.list(|data| {
         data.floats::<5>()?;
         data.floats::<6>()
     })?;
+    if let [[x, y, z, half @ ..]] = bounds[..] {
+        return Ok([[x, y, z], half]);
+    }
     let ends = |axis: usize, sign: f32| bounds.iter().map(move |own| own[axis] + sign * own[axis + 3]);
-    Ok(std::array::from_fn(|axis| {
-        let (low, high) = (ends(axis, -1.0).fold(f32::MAX, f32::min), ends(axis, 1.0).fold(f32::MIN, f32::max));
-        if bounds.len() == 1 { bounds[0][axis] } else { f32::midpoint(low, high) }
-    }))
+    let sides = std::array::from_fn::<_, 3, _>(|axis| {
+        (ends(axis, -1.0).fold(f32::MAX, f32::min), ends(axis, 1.0).fold(f32::MIN, f32::max))
+    });
+    Ok([sides.map(|(low, high)| f32::midpoint(low, high)), sides.map(|(low, high)| (high - low) * 0.5)])
+}
+
+pub fn bounds_of_the_filter(files: &GameFiles, filter: &Pointer) -> Result<[[f32; 3]; 2]> {
+    let mut data = filter.read()?;
+    data.pointer()?;
+    files.follow(filter, data.pointer()?)?.map_or(Ok([[0.0; 3]; 2]), |mesh| bounds(&mesh))
 }
 
 pub fn geometry(mesh: &Pointer) -> Result<Geometry> {

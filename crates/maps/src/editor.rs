@@ -1,12 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use glam::{Mat4, Quat, Vec3};
-
-use crate::UnityRandom;
-use crate::extract::{Hierarchy, TreeReader, drop_by_index, prefabs};
-use crate::model::{GameMap, Part, Source};
-use crate::unity::{FormatError, GameFiles, Pointer, Result, fail};
+use crate::unity::{FormatError, Result, fail};
 
 mod binder;
 mod write;
@@ -541,199 +536,6 @@ pub fn read_custom_level(bytes: &[u8]) -> Result<CustomLevel> {
     })
 }
 
-pub(crate) fn euler(x: f32, y: f32, z: f32) -> [f32; 4] {
-    const DEGREES: f32 = f32::from_bits(0x3c8e_fa35);
-    let (x, y, z) = (x * DEGREES * 0.5, y * DEGREES * 0.5, z * DEGREES * 0.5);
-    let (s1, c1) = x.sin_cos();
-    let (s2, c2) = y.sin_cos();
-    let (s3, c3) = z.sin_cos();
-    [
-        s1 * c2 * c3 + c1 * s2 * s3,
-        c1 * s2 * c3 - s1 * c2 * s3,
-        -(c1 * c2 * s3 + s1 * s2 * c3),
-        c1 * c2 * c3 - s1 * s2 * s3,
-    ]
-}
-
-fn apply_transform(hierarchy: &mut Hierarchy, position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) {
-    for node in hierarchy.nodes.iter_mut().filter(|node| node.parent.is_none()) {
-        node.transform.position = position;
-        node.transform.rotation = rotation;
-        node.transform.scale = scale;
-    }
-}
-
-fn apply_position(hierarchy: &mut Hierarchy, position: [f32; 3]) {
-    for node in hierarchy.nodes.iter_mut().filter(|node| node.parent.is_none()) {
-        node.transform.position = position;
-    }
-}
-
-fn find_prefab<'a>(prefabs: &'a [(String, Pointer)], id: &str) -> Result<&'a Pointer> {
-    prefabs
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case(id))
-        .map(|(_, prefab)| prefab)
-        .ok_or_else(|| FormatError(format!("no placeable object named {id}")))
-}
-
-fn local_transform(
-    parent_position: [f32; 3],
-    parent_rotation: [f32; 4],
-    parent_scale: [f32; 3],
-    world_position: [f32; 3],
-    world_rotation: [f32; 4],
-    world_scale: [f32; 3],
-) -> ([f32; 3], [f32; 4], [f32; 3]) {
-    let parent = Mat4::from_scale_rotation_translation(
-        Vec3::from(parent_scale),
-        Quat::from_xyzw(parent_rotation[0], parent_rotation[1], parent_rotation[2], parent_rotation[3]),
-        Vec3::from(parent_position),
-    );
-    let world = Mat4::from_scale_rotation_translation(
-        Vec3::from(world_scale),
-        Quat::from_xyzw(world_rotation[0], world_rotation[1], world_rotation[2], world_rotation[3]),
-        Vec3::from(world_position),
-    );
-    let (scale, rotation, position) = (parent.inverse() * world).to_scale_rotation_translation();
-    (position.to_array(), rotation.to_array(), scale.to_array())
-}
-
-pub(crate) struct CustomHierarchy {
-    pub(crate) hierarchy: Hierarchy,
-    pub(crate) spawnables: HashMap<String, u16>,
-    pub(crate) networked: Vec<(usize, usize, i32)>,
-}
-
-fn add_vegetation(
-    files: &GameFiles,
-    combined: &mut Hierarchy,
-    object_root: usize,
-    parent: ([f32; 3], [f32; 4], [f32; 3]),
-    vegetation: &[Pointer],
-    object_position: [f32; 2],
-    seed: i32,
-) -> Result<()> {
-    if vegetation.is_empty() {
-        return Ok(());
-    }
-    let mut random = UnityRandom::new(seed);
-    let count = random.range(1, 4);
-    for _ in 0..count {
-        let index = random.range(0, vegetation.len() as i32) as usize;
-        let mut hierarchy = Hierarchy::prefab(files, &vegetation[index])?;
-        let Some(root) = hierarchy.nodes.iter_mut().find(|node| node.parent.is_none()) else { continue };
-        let (position, rotation, scale) = local_transform(
-            parent.0,
-            parent.1,
-            parent.2,
-            [1.0, object_position[0], object_position[1]],
-            root.transform.rotation,
-            root.transform.scale,
-        );
-        root.transform.position = position;
-        root.transform.rotation = rotation;
-        root.transform.scale = scale;
-        root.object.active = true;
-        let start = combined.nodes.len();
-        combined.extend(hierarchy);
-        for index in start..combined.nodes.len() {
-            if combined.nodes[index].parent.is_none() {
-                combined.nodes[index].parent = Some(object_root);
-                combined.nodes[object_root].children.push(index);
-            }
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn custom_hierarchy(files: &GameFiles, level: &CustomLevel) -> Result<CustomHierarchy> {
-    let main = Hierarchy::scene(files, "level0")?;
-    let found = prefabs(files, &main)?;
-    let spawnables: HashMap<String, u16> =
-        found.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect();
-    let mut combined = Hierarchy::default();
-    let mut networked = Vec::new();
-    for object in &level.objects {
-        let prefab = find_prefab(&found.placeable, &object.object_id)?;
-        let mut hierarchy = Hierarchy::prefab(files, prefab)?;
-        apply_transform(
-            &mut hierarchy,
-            [0.0, object.position[0], object.position[1]],
-            euler(object.rotation[0], object.rotation[1], 0.0),
-            [1.0, object.scale[1], object.scale[0]],
-        );
-        let parent = hierarchy
-            .nodes
-            .iter()
-            .find(|node| node.parent.is_none())
-            .map(|node| (node.transform.position, node.transform.rotation, node.transform.scale));
-        let start = combined.nodes.len();
-        combined.extend(hierarchy);
-        if object.network_id >= 0 {
-            networked.push((start, combined.nodes.len(), object.network_id));
-        }
-        if object.props_seed != i32::MIN {
-            let theme = usize::try_from(level.theme)
-                .ok()
-                .and_then(|index| found.themes.get(index))
-                .ok_or_else(|| FormatError(format!("theme {} does not exist", level.theme)))?;
-            if let Some(parent) = parent {
-                add_vegetation(files, &mut combined, start, parent, &theme.1, object.position, object.props_seed)?;
-            }
-        }
-    }
-    for weapon in &level.weapons {
-        let prefab = drop_by_index(files, &found.character, weapon.weapon_index)?
-            .ok_or_else(|| FormatError(format!("weapon index {} has no drop", weapon.weapon_index)))?;
-        let mut hierarchy = Hierarchy::prefab(files, &prefab)?;
-        apply_position(&mut hierarchy, [0.0, weapon.position[0], weapon.position[1]]);
-        let start = combined.nodes.len();
-        combined.extend(hierarchy);
-        if weapon.network_id >= 0 {
-            networked.push((start, combined.nodes.len(), weapon.network_id));
-        }
-    }
-    Ok(CustomHierarchy { hierarchy: combined, spawnables, networked })
-}
-
-pub fn custom_map_with_source(files: &GameFiles, level: &CustomLevel, name: &str, source: Source) -> Result<GameMap> {
-    let custom = custom_hierarchy(files, level)?;
-    let mut reader = TreeReader::new(files, &custom.spawnables);
-    reader.keep_all = true;
-    let (mut tree, places_in_file) = reader.tree_and_places(name, &custom.hierarchy)?;
-    for (start, end, network_id) in custom.networked {
-        let index = u16::try_from(network_id)
-            .map_err(|_| FormatError(format!("network id {network_id} does not fit in a synced index")))?;
-        for node in &mut tree.nodes[start..end] {
-            for part in &mut node.parts {
-                if let Part::Synced(synced) = part {
-                    synced.index = index;
-                }
-            }
-        }
-    }
-    let spawn_points = level.spawn_points.iter().map(|[x, y]| [-1.0, *y, *x]).collect();
-    Ok(GameMap {
-        scene: 0,
-        name: name.to_owned(),
-        world: "Custom".to_owned(),
-        spawn_points,
-        no_weapon_drops: false,
-        dont_spawn_bots: false,
-        extra_weapon_delay: 0.0,
-        map_size: level.map_size_unless_missing(),
-        tree,
-        places_in_file,
-        meta_data: vec![],
-        source: Some(source),
-    })
-}
-
-pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<GameMap> {
-    custom_map_with_source(files, level, name, Source::Folder(name.to_owned()))
-}
-
 pub fn custom_levels_in(directory: &Path) -> Result<Vec<(String, CustomLevel)>> {
     let mut levels = Vec::new();
     for entry in std::fs::read_dir(directory)? {
@@ -777,19 +579,10 @@ pub fn workshop_levels_in(directory: &Path) -> Result<Vec<(u64, CustomLevel)>> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
-    use super::{UnityRandom, custom_map, custom_map_with_source, euler, read_custom_level, workshop_levels_in};
-    use crate::draw::Art;
-    use crate::model::Node;
-    use crate::model::Source;
-    use crate::unity::GameFiles;
+    use super::{read_custom_level, workshop_levels_in};
+    use crate::UnityRandom;
 
     const SAMPLE: &[u8] = include_bytes!("../tests/fixtures/custom-level.bin");
-
-    fn at(nodes: &[Node], position: [f32; 3]) -> bool {
-        nodes.iter().any(|node| node.position.iter().zip(position).all(|(left, right)| (left - right).abs() < 1e-6))
-    }
 
     fn close<const N: usize>(actual: [f32; N], expected: [f32; N]) -> bool {
         actual.into_iter().zip(expected).all(|(left, right)| (left - right).abs() < 1e-6)
@@ -831,42 +624,6 @@ mod tests {
     }
 
     #[test]
-    fn a_custom_level_builds_from_the_installed_game() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let level = read_custom_level(SAMPLE).expect("the sample reads");
-        let map = custom_map(&files, &level, "sample").expect("the custom map builds");
-        let mut without_vegetation = level.clone();
-        without_vegetation.objects[0].props_seed = i32::MIN;
-        let plain = custom_map(&files, &without_vegetation, "sample").expect("the plain map builds");
-        assert!(map.tree.nodes.len() > plain.tree.nodes.len(), "the seeded object adds vegetation");
-        assert_eq!(map.spawn_points.len(), 4);
-        for (actual, expected) in
-            map.spawn_points.iter().zip([[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]])
-        {
-            assert!(close(*actual, expected));
-        }
-        assert!(at(&map.tree.nodes, [0.0, -4.0, -2.0]));
-        assert!(at(&map.tree.nodes, [0.0, -2.0, 1.0]));
-        assert!(map.tree.nodes.len() > level.objects.len() + level.weapons.len());
-    }
-
-    #[test]
-    fn a_custom_level_draws_from_the_installed_game() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let mut art = Art::open(Path::new(&data)).expect("game art");
-        let level = read_custom_level(SAMPLE).expect("the sample reads");
-        let scene = art.custom_scene(&level).expect("the custom scene draws");
-        assert!(!scene.nodes.is_empty());
-        assert_eq!(scene.spawn_points.len(), 4);
-        for (actual, expected) in
-            scene.spawn_points.iter().zip([[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]])
-        {
-            assert!(close(*actual, expected));
-        }
-    }
-
-    #[test]
     fn unity_random_matches_the_game() {
         let cases = [
             (0, [26, 46, 52, 22, 21, 3, 2, 2]),
@@ -888,23 +645,6 @@ mod tests {
     }
 
     #[test]
-    fn euler_matches_unity() {
-        let cases = [
-            ((0.0, 0.0), [0.0, 0.0, 0.0, 1.0]),
-            ((0.0, 15.0), [0.0, 0.130_526_2, 0.0, 0.991_444_9]),
-            ((10.0, 20.0), [0.085_831_64, 0.172_987_4, -0.015_134_44, 0.981_060_3]),
-            ((45.0, 30.0), [0.369_643_8, 0.239_117_6, -0.099_045_77, 0.892_399_1]),
-            ((90.0, 90.0), [0.5, 0.5, -0.5, 0.5]),
-        ];
-        for ((x, y), expected) in cases {
-            let actual = euler(x, y, 0.0);
-            for (actual, expected) in actual.into_iter().zip(expected) {
-                assert!((actual - expected).abs() < 1e-6, "euler({x}, {y}) gave {actual}, expected {expected}");
-            }
-        }
-    }
-
-    #[test]
     fn workshop_folders_read_the_first_file() {
         let directory = std::env::temp_dir().join(format!("sf-workshop-{}", std::process::id()));
         let item = directory.join("42");
@@ -915,15 +655,6 @@ mod tests {
         assert_eq!(levels[0].0, 42);
         assert_eq!(levels[0].1.objects.len(), 6);
         let _ = std::fs::remove_dir_all(&directory);
-    }
-
-    #[test]
-    fn workshop_source_is_kept() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let level = read_custom_level(SAMPLE).expect("the sample reads");
-        let map = custom_map_with_source(&files, &level, "42", Source::Workshop(42)).expect("the map builds");
-        assert_eq!(map.source, Some(Source::Workshop(42)));
     }
 
     #[test]

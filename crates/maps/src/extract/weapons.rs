@@ -79,11 +79,21 @@ fn normal(name: &str) -> String {
     name.replace(' ', "").to_lowercase()
 }
 
-pub(crate) fn drop_by_index(files: &GameFiles, character: &Pointer, index: i32) -> Result<Option<Pointer>> {
-    Ok(held_weapons(files, character)?
-        .into_iter()
-        .find(|weapon| i32::from(weapon.id) == index)
-        .and_then(|weapon| weapon.drop))
+pub(crate) struct SelectableDrop {
+    pub(crate) index: u8,
+    pub(crate) name: String,
+    pub(crate) drop: Pointer,
+}
+
+pub(crate) fn selectable_drops(
+    files: &GameFiles,
+    main: &Hierarchy,
+    character: &Pointer,
+) -> Result<Vec<SelectableDrop>> {
+    let held = held_weapons(files, character)?;
+    let drop = |index: u8| held.iter().find(|weapon| weapon.id == index)?.drop.clone();
+    let listed = weapons(files, main, character)?.into_iter();
+    Ok(listed.filter_map(|Weapon { id, name, .. }| Some(SelectableDrop { index: id, name, drop: drop(id)? })).collect())
 }
 
 fn held_weapons(files: &GameFiles, character: &Pointer) -> Result<Vec<HeldWeapon>> {
