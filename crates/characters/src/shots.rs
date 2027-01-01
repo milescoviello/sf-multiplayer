@@ -135,6 +135,7 @@ pub struct Volley {
     pub only_bosses: bool,
     pub solid: Option<SolidShot>,
     pub size: Vec3,
+    pub(crate) goes_with_the_level: bool,
     shrinks: Option<ShrinkOverTime>,
 }
 
@@ -419,6 +420,7 @@ impl Brawl {
         }
         let shot = self.shot_of(source);
         let seconds_left = shot.map_or(0.0, |shot| shot.seconds);
+        let goes_with_the_level = shot.is_some_and(|shot| shot.goes_with_the_level);
         let shakes = shot.map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
         for (place, shake) in shakes {
             self.shake_at_start(&stage.scene, &shake, &Object::alone(&root.child(&place)));
@@ -443,6 +445,7 @@ impl Brawl {
             only_bosses,
             solid,
             size: FULL_SIZE,
+            goes_with_the_level,
             shrinks: None,
         });
         true
