@@ -19,7 +19,7 @@ const SKY: f32 = 11.0;
 pub struct Routes {
     decisions: usize,
     ground: Option<Arc<Ground>>,
-    keeps_its_ground: bool,
+    keeps_its_ways: bool,
     to_players: Vec<Arc<Field>>,
     to_weapons: Vec<Arc<Field>>,
     to_the_next_drop: Option<Arc<Field>>,
@@ -41,17 +41,17 @@ fn place_of(game: &Game, body: BodyId) -> Vec3 {
 }
 
 impl Routes {
-    pub fn keep_the_ground(&mut self) {
-        self.keeps_its_ground = true;
+    pub fn keep_the_ways(&mut self) {
+        self.keeps_its_ways = true;
     }
 
     pub fn update(&mut self, game: &Game, view: &View) {
-        let is_due = self.decisions.is_multiple_of(DECISIONS_BETWEEN_GROUNDS) && !self.keeps_its_ground;
+        let is_due = self.decisions.is_multiple_of(DECISIONS_BETWEEN_GROUNDS) && !self.keeps_its_ways;
         if self.ground.is_none() || is_due {
             let scale = game.manager.last_applied_scale.max(0.1);
             self.ground = Some(Arc::new(Ground::of(&View::solids(game), &view.dangers, scale)));
         }
-        let weapons = weapons_to_take(&game.stage.scene, &game.brawl);
+        let weapons = weapons_to_take(game);
         self.weapons_given.get_or_insert(weapons.len());
         for (body, _) in &weapons {
             const STILL_IN_THE_SKY: f32 = 7.0;
@@ -64,7 +64,8 @@ impl Routes {
             }
         }
         let weapons: Vec<BodyId> = weapons.into_iter().map(|(body, _)| body).collect();
-        if self.decisions.is_multiple_of(DECISIONS_BETWEEN_FIELDS) || self.weapons != weapons {
+        let is_due = self.decisions.is_multiple_of(DECISIONS_BETWEEN_FIELDS) && !self.keeps_its_ways;
+        if is_due || self.weapons != weapons {
             self.weapons.clone_from(&weapons);
             self.measure(game, weapons);
         }
@@ -80,15 +81,14 @@ impl Routes {
             away.fold(f32::INFINITY, f32::min)
         };
         weapons.sort_by(|one, other| nearest(one).total_cmp(&nearest(other)));
-        weapons.truncate(MOST_WEAPONS);
-        let drops = game.options.weapons_spawn != WeaponsSpawn::NEVER && weapons.is_empty();
+        let drops = game.options.weapons_spawn != WeaponsSpawn::NEVER;
         // The game drops its weapons by turns to the right and to the left of the middle, up to 8 away from it.
         let side = if self.next_drop_is_on_the_left { -1.0 } else { 1.0 };
         let sky = SKY * game.manager.last_applied_scale;
         let places = || ground.field_to_high_places(sky, (0..=FARTHEST).map(|along| side * along as f32));
         self.to_the_next_drop = if drops { places().map(Arc::new) } else { None };
         let falls = weapons.into_iter().filter_map(|body| ground.field_to_the_fall(place_of(game, body)));
-        self.to_weapons = falls.map(Arc::new).collect();
+        self.to_weapons = falls.map(Arc::new).take(MOST_WEAPONS).collect();
     }
 
     pub fn ways(&self, game: &Game, seat: usize) -> Ways {

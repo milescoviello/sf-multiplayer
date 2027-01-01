@@ -68,19 +68,35 @@ pub fn hip(game: &Game, seat: usize) -> (Vec3, Vec3) {
     (body.center_to_world.position, body.velocity)
 }
 
-pub fn weapons_to_take(scene: &Scene, brawl: &Brawl) -> Vec<(BodyId, usize)> {
-    let loose = brawl.loose.iter().map(|(body, loose)| (*body, loose.weapon));
+struct Lying {
+    body: BodyId,
+    weapon: usize,
+    locked_for: f32,
+}
+
+fn weapons_that_lie(scene: &Scene, brawl: &Brawl) -> Vec<Lying> {
+    let loose = brawl.loose.iter().map(|(body, loose)| Lying { body: *body, weapon: loose.weapon, locked_for: 0.0 });
     let on_the_map = brawl.levels.values().flat_map(|level| {
         level.tree.nodes.iter().enumerate().filter_map(|(node, own)| {
-            let weapon = own.parts.iter().find_map(|part| match part {
-                Part::WeaponPickup { id, .. } => usize::try_from(*id).ok(),
+            let (weapon, locked_for) = own.parts.iter().find_map(|part| match part {
+                Part::WeaponPickup { id, cant_be_pickled_up_for, .. } => {
+                    usize::try_from(*id).ok().map(|weapon| (weapon, *cant_be_pickled_up_for))
+                }
                 _ => None,
             })?;
             let body = level.added.bodies.get(node).copied().flatten()?;
-            (level.is_active(node) && scene.is_here(body)).then_some((body, weapon))
+            (level.is_active(node) && scene.is_here(body)).then_some(Lying { body, weapon, locked_for })
         })
     });
     loose.chain(on_the_map).collect()
+}
+
+// Some weapons that lie on the maps with ghosts are locked for the first 6 to 9 seconds of a round.
+pub fn weapons_to_take(game: &Game) -> Vec<(BodyId, usize)> {
+    const TIME_TO_GET_THERE: f32 = 1.5;
+    let soon = game.manager.match_time + TIME_TO_GET_THERE;
+    let all = weapons_that_lie(&game.stage.scene, &game.brawl).into_iter();
+    all.filter(|lying| lying.locked_for <= soon).map(|lying| (lying.body, lying.weapon)).collect()
 }
 
 fn belongs_to_players(scene: &Scene, brawl: &Brawl) -> Vec<bool> {
@@ -88,8 +104,8 @@ fn belongs_to_players(scene: &Scene, brawl: &Brawl) -> Vec<bool> {
     for (body, found) in found.iter_mut().enumerate() {
         *found = brawl.fighters.iter().any(|fighter| fighter.holds_body(body));
     }
-    for (body, _) in weapons_to_take(scene, brawl) {
-        found[body] = true;
+    for lying in weapons_that_lie(scene, brawl) {
+        found[lying.body] = true;
     }
     for body in brawl.fighters.iter().flat_map(|fighter| &fighter.bodies) {
         found[*body] = true;

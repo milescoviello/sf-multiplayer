@@ -253,7 +253,7 @@ impl Writer<'_> {
     fn put_loose_weapons(&mut self, game: &Game, from: Vec3) {
         let bodies = &game.stage.scene.bodies;
         let away = |body: BodyId| bodies[body].center_to_world.position - from;
-        let mut found = weapons_to_take(&game.stage.scene, &game.brawl);
+        let mut found = weapons_to_take(game);
         found.sort_by(|one, other| away(one.0).magnitude_squared().total_cmp(&away(other.0).magnitude_squared()));
         let begin = self.at;
         for (place, (body, weapon)) in found.into_iter().take(LOOSE_WEAPONS).enumerate() {

@@ -28,6 +28,16 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Leaves, sand and fireflies drift in the wind and in the currents of the game, smoke rises as it does there, and about
   300 effects that never turned now do.
 
+## 2026-12-31: bots that plan, and blocks that meet the punch
+
+- A bot that thinks ahead compares whole plans and not only the next move: fight on, get away, go straight at the enemy,
+  climb, wait behind a block, come from the air. With the first three it won 92 of 120 fights against the same bot without
+  plans, and with all six 63 of 100 against the one with three.
+- A bot blocks against the direction a punch or a shot comes from, not toward where the enemy stands. It meets almost twice as
+  many, and hits back in the same moment.
+- It no longer fires shots that hurt badly when they come back at somebody who can block them, and waits high up for the next
+  weapon when it cannot reach the last one.
+
 ## 2026-12-31: bots that survive a gun and use their own
 
 - In sight of a loaded gun a bot with bare hands blocks one time after the other, toward whoever holds it, also when somebody

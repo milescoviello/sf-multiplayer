@@ -1,7 +1,7 @@
 use sf_characters::Input;
 use sf_game::Game;
 
-use crate::aim::{Aims, TARGETS, aims, turned};
+use crate::aim::{Aims, TARGETS, aims, guard, turned};
 use crate::outcome::fighter_in;
 use crate::view::hip;
 
@@ -10,7 +10,8 @@ pub const LOGITS: usize = 14 + TARGETS + OFFSETS_DEGREES.len();
 const OFFSETS_DEGREES: [f32; 17] =
     [0.0, 1.0, -1.0, 2.5, -2.5, 4.5, -4.5, 7.0, -7.0, 10.0, -10.0, 14.0, -14.0, 18.5, -18.5, 23.0, -23.0];
 const STICK: [f32; 3] = [0.0, -1.0, 1.0];
-const PUNCH: usize = HEADS[0] + HEADS[1] + HEADS[2];
+const JUMP: usize = HEADS[0] + HEADS[1];
+const PUNCH: usize = JUMP + HEADS[2];
 const THROW: usize = PUNCH + HEADS[3];
 const BLOCK: usize = THROW + HEADS[4];
 const TARGET_OF_THE_AIM: usize = BLOCK + HEADS[5];
@@ -96,6 +97,34 @@ pub fn usual_shares(Urge { before, instinct, may_throw, trigger, guards_against 
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hands {
+    pub are_full: bool,
+    pub are_blocking: bool,
+    pub block_is_spent: bool,
+    pub are_ready: bool,
+}
+
+impl Hands {
+    pub fn of(game: &Game, seat: usize) -> Self {
+        const TURNS_BACK_FOR: f32 = 0.3;
+        const BETWEEN_PUNCHES: f32 = 0.3;
+        let fighter = fighter_in(game, seat);
+        Self {
+            are_full: fighter.held.is_some(),
+            are_blocking: fighter.block_handler.is_blocking,
+            block_is_spent: fighter.block_handler.since_block_start >= TURNS_BACK_FOR,
+            are_ready: fighter.held.is_some() || fighter.fighting.counter > BETWEEN_PUNCHES,
+        }
+    }
+
+    // A frame handles the punch before the block, so one that begins both strikes from behind a fresh guard. A block that is
+    // let go for a single frame can begin again at once.
+    fn hold_the_block(self, punches: bool) -> bool {
+        if self.are_blocking { !self.block_is_spent } else { self.are_ready || !punches }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Choice(pub [u8; HEADS.len()]);
 
 pub fn nearest_offset(degrees: f32) -> usize {
@@ -132,16 +161,21 @@ impl Choice {
         ])
     }
 
-    pub fn input(self, aims: &Aims, is_first_frame: bool) -> Input {
+    pub fn input(self, aims: &Aims, is_first_frame: bool, hands: Hands) -> Input {
         let [across, up, jumps, punches, throws, blocks, target, offset] = self.0.map(usize::from);
+        let blocks = blocks == 1 && !hands.are_full;
+        let (target, offset) = match guard(target) {
+            exact if blocks && exact != target => (exact, 0),
+            _ => (target, offset),
+        };
         Input {
             movement: [STICK[across], STICK[up]],
             aim: turned(aims[target], OFFSETS_DEGREES[offset]),
             jump_pressed: jumps == 1 && is_first_frame,
-            punch_pressed: punches == 1 && is_first_frame,
+            punch_pressed: punches == 1 && (is_first_frame || blocks),
             punch_held: punches == 1,
             throw_pressed: throws == 1 && is_first_frame,
-            block_held: blocks == 1,
+            block_held: blocks && hands.hold_the_block(punches == 1),
             ..Input::default()
         }
     }
@@ -192,8 +226,8 @@ pub fn draw(logits: &[f32], random: &mut fastrand::Rng) -> (Choice, f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Choice, HEADS, LOGITS, PUNCH, THROW, Trigger, Urge, draw, heads, usual_shares};
-    use crate::aim::TARGETS;
+    use super::{Choice, HEADS, Hands, LOGITS, PUNCH, THROW, Trigger, Urge, draw, heads, usual_shares};
+    use crate::aim::{DIRECTIONS, NEAREST_ENEMY, guard};
 
     #[test]
     fn every_logit_belongs_to_one_head_and_the_usual_shares_of_a_head_make_one() {
@@ -238,14 +272,42 @@ mod tests {
 
     #[test]
     fn a_button_is_pressed_once_and_the_aim_is_the_target_and_its_offset() {
-        let mut aims = [[1.0, 0.0]; TARGETS];
+        let mut aims = [[1.0, 0.0]; DIRECTIONS];
         aims[2] = [0.0, 1.0];
-        let choice = Choice([2, 1, 1, 1, 1, 1, 2, 0]);
-        let (first, second) = (choice.input(&aims, true), choice.input(&aims, false));
-        assert!(first.jump_pressed && first.punch_pressed && first.throw_pressed && first.block_held);
+        let ready = Hands { are_ready: true, ..Hands::default() };
+        let choice = Choice([2, 1, 1, 1, 1, 0, 2, 0]);
+        let (first, second) = (choice.input(&aims, true, ready), choice.input(&aims, false, ready));
+        assert!(first.jump_pressed && first.punch_pressed && first.throw_pressed && !first.block_held);
         assert!(!second.jump_pressed && !second.punch_pressed && second.punch_held && !second.throw_pressed);
         assert!(first.aim[0].abs() < 1e-6 && (first.aim[1] - 1.0).abs() < 1e-6, "{:?}", first.aim);
-        let turned = Choice([0, 0, 0, 0, 0, 0, 2, 11]).input(&aims, true).aim;
+        let turned = Choice([0, 0, 0, 0, 0, 0, 2, 11]).input(&aims, true, ready).aim;
         assert!((turned[0] + 14.0_f32.to_radians().sin()).abs() < 1e-6, "{turned:?}");
+    }
+
+    #[test]
+    fn a_punch_begins_together_with_a_block_and_a_spent_block_is_let_go_for_one_frame() {
+        let both = Choice([0, 0, 0, 1, 0, 1, 0, 0]);
+        let buttons = |are_blocking: bool, block_is_spent: bool, are_ready: bool| {
+            let hands = Hands { are_blocking, block_is_spent, are_ready, ..Hands::default() };
+            let input = both.input(&[[1.0, 0.0]; DIRECTIONS], false, hands);
+            (input.punch_pressed, input.block_held)
+        };
+        assert_eq!(buttons(false, true, true), (true, true), "both begin in one frame");
+        assert_eq!(buttons(true, false, false), (true, true), "a fresh block stays");
+        assert_eq!(buttons(true, true, true), (true, false), "a spent one is let go");
+        assert!(!buttons(false, true, false).1, "a block that begins now would hold the next punch back");
+        let blocks_with_an_offset = Choice([0, 0, 0, 0, 0, 1, 0, 11]);
+        let aim = blocks_with_an_offset.input(&[[1.0, 0.0]; DIRECTIONS], true, Hands::default()).aim;
+        assert_eq!(aim, [1.0, 0.0], "a worn block covers 12 degrees, less than many an offset");
+    }
+
+    #[test]
+    fn a_gun_keeps_its_aim_when_the_button_for_a_block_is_held_as_well() {
+        let mut aims = [[1.0, 0.0]; DIRECTIONS];
+        aims[guard(NEAREST_ENEMY)] = [0.0, 1.0];
+        let shoots_and_blocks = Choice([0, 0, 0, 1, 0, 1, NEAREST_ENEMY as u8, 0]);
+        let aim_with =
+            |are_full: bool| shoots_and_blocks.input(&aims, true, Hands { are_full, ..Hands::default() }).aim;
+        assert_eq!((aim_with(true), aim_with(false)), ([1.0, 0.0], [0.0, 1.0]));
     }
 }

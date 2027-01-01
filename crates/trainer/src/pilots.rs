@@ -1,7 +1,7 @@
 use sf_characters::Input;
 use sf_game::Game;
 
-use crate::actions::Choice;
+use crate::actions::{Choice, Hands};
 use crate::aim::Aims;
 use crate::arena::{Arena, no_aims};
 use crate::diary::Diary;
@@ -66,8 +66,11 @@ impl Pilots {
             let seats = 0..self.heads.len().min(game.controller_handler.players.len());
             self.decide(game, seats.map(|seat| (seat, seat)));
         }
-        let acts = self.choices.iter().zip(&self.aims).take(self.heads.len());
-        acts.map(|(choice, aims)| choice.input(aims, is_first_frame)).collect()
+        let acts =
+            self.choices.iter().zip(&self.aims).take(self.heads.len().min(game.controller_handler.players.len()));
+        acts.enumerate()
+            .map(|(seat, (choice, aims))| choice.input(aims, is_first_frame, Hands::of(game, seat)))
+            .collect()
     }
 
     pub fn input_in(&mut self, seat: usize, game: &mut Game, seconds: f32) -> Input {
@@ -75,7 +78,7 @@ impl Pilots {
         if is_first_frame || self.choices.len() <= seat {
             self.decide(game, std::iter::once((0, seat)));
         }
-        self.choices[seat].input(&self.aims[seat], is_first_frame)
+        self.choices[seat].input(&self.aims[seat], is_first_frame, Hands::of(game, seat))
     }
 
     fn decide(&mut self, game: &mut Game, seats: impl Iterator<Item = (usize, usize)>) {
