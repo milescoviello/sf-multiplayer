@@ -1,5 +1,7 @@
 use sf_stage::{Coroutines, Yield};
 
+use crate::real_time::RealTime;
+
 const SECONDS_AFTER_THE_LAST: f32 = 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +26,7 @@ pub struct AnimationSequence {
     delay_before_playing_event: Vec<f32>,
     delay_before_playing_event_when_returning: Vec<f32>,
     coroutines: Coroutines<Playing>,
-    realtime: f32,
+    realtime: RealTime,
 }
 
 impl AnimationSequence {
@@ -36,12 +38,12 @@ impl AnimationSequence {
             delay_before_playing_event,
             delay_before_playing_event_when_returning,
             coroutines: Coroutines::default(),
-            realtime: 0.0,
+            realtime: RealTime::default(),
         }
     }
 
     pub fn begin_a_frame(&mut self, seconds: f32, realtime_seconds: f32) {
-        self.realtime += realtime_seconds;
+        self.realtime.pass(realtime_seconds);
         self.coroutines.begin_a_frame(seconds);
     }
 
@@ -65,7 +67,7 @@ impl AnimationSequence {
 
     pub fn go_on(&mut self, state1_of_the_animations: &mut [bool]) {
         for own in self.coroutines.due_after_the_updates() {
-            if self.realtime < own.until {
+            if self.realtime.since_startup() < own.until {
                 self.coroutines.wait(Yield::Null, own);
             } else {
                 self.play_the_next(own, state1_of_the_animations);
@@ -84,7 +86,7 @@ impl AnimationSequence {
             Way::ToTheFirst | Way::Open => self.delay_before_playing_event.get(played),
             Way::Close => self.delay_before_playing_event_when_returning.iter().rev().nth(played),
         };
-        let until = self.realtime + delay.copied().unwrap_or(SECONDS_AFTER_THE_LAST);
+        let until = self.realtime.since_startup() + delay.copied().unwrap_or(SECONDS_AFTER_THE_LAST);
         self.coroutines.wait(Yield::Null, Playing { way, played, until });
     }
 

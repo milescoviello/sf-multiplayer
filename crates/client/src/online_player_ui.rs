@@ -2,6 +2,7 @@ use glam::Vec3;
 use sf_stage::{Coroutines, Yield};
 
 use crate::board::Board;
+use crate::real_time::RealTime;
 
 const ABOVE_THE_TORSO: Vec3 = Vec3::new(0.0, 1.5, 0.0);
 const SECONDS_UNTIL_IT_SHOWS: f32 = 0.5;
@@ -35,7 +36,7 @@ pub struct OnlinePlayerUI {
     has_clients: bool,
     is_staying: bool,
     coroutines: Coroutines<ShowText>,
-    realtime: f32,
+    realtime: RealTime,
 }
 
 impl OnlinePlayerUI {
@@ -47,7 +48,7 @@ impl OnlinePlayerUI {
     }
 
     pub fn begin_a_frame(&mut self, seconds: f32, realtime_seconds: f32) {
-        self.realtime += realtime_seconds;
+        self.realtime.pass(realtime_seconds);
         self.coroutines.begin_a_frame(seconds);
     }
 
@@ -108,7 +109,7 @@ impl OnlinePlayerUI {
                 continue;
             };
             board.write_text(*text, &format!("{player_name}{ping}"));
-            let stage = Stage::Waits { until: self.realtime + SECONDS_UNTIL_IT_SHOWS };
+            let stage = Stage::Waits { until: self.realtime.since_startup() + SECONDS_UNTIL_IT_SHOWS };
             self.coroutines.wait(Yield::Null, ShowText { text: *text, player: *player, stage });
         }
     }
@@ -121,7 +122,7 @@ impl OnlinePlayerUI {
         target: Option<Vec3>,
     ) -> Option<Stage> {
         if let Stage::Waits { until } = stage {
-            if self.realtime < until {
+            if self.realtime.since_startup() < until {
                 return Some(stage);
             }
             board.switch(text, true);

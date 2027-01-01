@@ -2,6 +2,7 @@ use sf_game::{ConnectionErrorType, Passed};
 use sf_stage::{Coroutines, Yield};
 
 use crate::board::Board;
+use crate::real_time::RealTime;
 
 const HELP_WITH_THE_FIREWALL: &str = "https://support.steampowered.com/kb_article.php?ref=8571-GLVN-8711";
 
@@ -62,7 +63,7 @@ pub struct LoadingScreenManager {
     is_part_playing: bool,
     connection_tries: Vec<(ConnectionErrorType, u16)>,
     coroutines: Coroutines<Routine>,
-    realtime: f32,
+    realtime: RealTime,
     requests: Vec<LoadingRequest>,
 }
 
@@ -76,7 +77,7 @@ impl LoadingScreenManager {
     }
 
     pub fn begin_a_frame(&mut self, passed: &Passed) {
-        self.realtime += passed.realtime_seconds;
+        self.realtime.pass(passed.realtime_seconds);
         self.coroutines.begin_a_frame(passed.seconds);
     }
 
@@ -132,7 +133,7 @@ impl LoadingScreenManager {
         }
         self.is_showing_loading_screen = true;
         self.requests.push(LoadingRequest::Disconnect);
-        let until = Until::Failure { realtime: self.realtime + SECONDS_UNTIL_IT_FAILS };
+        let until = Until::Failure { realtime: self.realtime.since_startup() + SECONDS_UNTIL_IT_FAILS };
         let own = LoadFail { error, extra_argument: extra_argument.into(), until };
         self.coroutines.wait(Yield::Null, Routine::LoadFail(own));
     }
@@ -141,14 +142,14 @@ impl LoadingScreenManager {
         const SECONDS_AFTER_IT_HAS_FAILED: f32 = 1.0;
         const SECONDS_TO_READ: f32 = 3.0;
         match own.until {
-            Until::Failure { realtime } if self.realtime >= realtime => {
+            Until::Failure { realtime } if self.realtime.since_startup() >= realtime => {
                 self.requests.push(LoadingRequest::PlayCrossPart);
                 if let Some(error) = own.error {
                     self.tell_the_error(board, error, &own.extra_argument);
                 }
-                own.until = Until::Reading { realtime: self.realtime + SECONDS_AFTER_IT_HAS_FAILED };
+                own.until = Until::Reading { realtime: self.realtime.since_startup() + SECONDS_AFTER_IT_HAS_FAILED };
             }
-            Until::Reading { realtime } if self.realtime >= realtime => {
+            Until::Reading { realtime } if self.realtime.since_startup() >= realtime => {
                 own.until = Until::Restart { current_time: if own.error.is_some() { 0.0 } else { SECONDS_TO_READ } };
             }
             _ => {}
