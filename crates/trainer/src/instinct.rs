@@ -74,11 +74,7 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
 
 pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let Some(view) = eyes.view() else { return Choice::default() };
-    let is_in_the_line = |enemy: usize| view.lines_of_fire[seat][enemy] != LineOfFire::Blocked;
-    let shot_at = enemies_to_aim_at(game, seat).find(|(_, enemy)| is_in_the_line(*enemy));
-    let Some((aims_at, enemy)) = shot_at.or_else(|| enemies_to_aim_at(game, seat).next()) else {
-        return Choice::default();
-    };
+    let Some((aims_at, enemy)) = nearest_in_the_line_of_fire(game, view, seat) else { return Choice::default() };
     let me = fighter_in(game, seat);
     let away = hip(game, enemy).0 - hip(game, seat).0;
     let distance = length(away);
@@ -110,9 +106,9 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let across = if backs_off && better.is_none() { back } else { across };
     let stops = is_before_a_beam(game, view, seat, across);
     let (is_gap, is_wall) = ahead(&view.rays[seat], across);
-    let is_clear = if holds_a_gun { is_in_the_line(enemy) } else { view.is_clear[seat][enemy] };
+    let is_clear = if holds_a_gun { is_in_the_line(view, seat, enemy) } else { view.is_clear[seat][enemy] };
     let is_ready = me.fighting.counter + A_DECISION > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
-    let throws = !is_close && may_throw(game, eyes, seat);
+    let throws = may_throw(game, eyes, seat);
     let sees_a_gun = gunner_in_sight(game, view, seat)
         .filter(|(_, gunner)| !goes_all_in || *gunner != enemy)
         .map(|(target, _)| Threat::Enemy { target });
@@ -139,8 +135,11 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     // goes 7.0 high, without the block 5.2, and a plain one 2.9. Over pits it lands more often than punches along the run.
     let soars = (climbs || leaps) && threat.is_none() && (is_ready || !me.info.is_grounded);
     let grabs = grab(game, eyes, seat).filter(|_| distance > TOO_CLOSE_TO_GRAB);
-    let attacks =
-        if holds_a_gun { hits && !throws } else { is_ready && (is_close || sprints || climbs || grabs.is_some()) };
+    let attacks = if holds_a_gun {
+        hits && !throws
+    } else {
+        is_ready && !throws && (is_close || sprints || climbs || grabs.is_some())
+    };
     let rides = drive.rides_the_recoil() && kicks(game, seat);
     let stays = better.is_none()
         && holds_a_gun
@@ -220,6 +219,15 @@ fn grab(game: &Game, eyes: &Eyes, seat: usize) -> Option<(usize, usize)> {
     Some((target, nearest_offset(rest)))
 }
 
+fn is_in_the_line(view: &View, seat: usize, enemy: usize) -> bool {
+    view.lines_of_fire[seat][enemy] != LineOfFire::Blocked
+}
+
+fn nearest_in_the_line_of_fire(game: &Game, view: &View, seat: usize) -> Option<(usize, usize)> {
+    let mut enemies = enemies_to_aim_at(game, seat);
+    enemies.find(|(_, enemy)| is_in_the_line(view, seat, *enemy)).or_else(|| enemies_to_aim_at(game, seat).next())
+}
+
 fn gunner_in_sight(game: &Game, view: &View, seat: usize) -> Option<(usize, usize)> {
     enemies_to_aim_at(game, seat).find(|(_, enemy)| view.lines_of_fire[*enemy][seat] == LineOfFire::Free)
 }
@@ -240,9 +248,8 @@ pub fn guards_against(game: &Game, eyes: &Eyes, seat: usize) -> Option<u8> {
     gunner_in_sight(game, eyes.view()?, seat).map(|(target, _)| target as u8)
 }
 
-// Whoever holds a weapon cannot block, and up close a gun is worth more thrown: 51.5 % of 2,400 fights that begin with a
-// loaded one are won by throwing it from within 8, 39.5 % by keeping it to the last bullet. A bot that may throw from
-// anywhere throws 81 of 87 away.
+// Whoever holds a weapon cannot block, and no block stops a throw: 55 damage, from under 5 nearly every time. A bot that may
+// throw from anywhere throws 81 of 87 away.
 pub fn may_throw(game: &Game, eyes: &Eyes, seat: usize) -> bool {
     is_at_a_better_weapon(game, eyes, seat) || may_hit_with_a_throw(game, eyes, seat)
 }
