@@ -154,26 +154,13 @@ impl Swarm {
 #[cfg(test)]
 mod tests {
     use glam::Affine3A;
-    use sf_maps::draw::{Amount, Node, ParticleLook, ParticleShape, ParticleSystem, Particles, Scene};
+    use sf_maps::draw::{Amount, Node, ParticleSystem, Particles, Scene};
 
     use super::Swarm;
-    use crate::particles::tests::rain;
+    use crate::particles::tests::{billboard, rain};
 
     #[test]
     fn the_sparks_of_a_stand_in_and_of_what_comes_back_begin_anew() {
-        let look = ParticleLook {
-            enabled: true,
-            shape: ParticleShape::Billboard,
-            material: None,
-            material_of_strips: None,
-            mesh: None,
-            largest_share_of_screen: 1.0,
-            stretch_by_speed: 0.0,
-            stretch: 0.0,
-            pivot: [0.0; 3],
-            layer: 0,
-            order: 0,
-        };
         let node = Node {
             name: String::new(),
             parent: None,
@@ -186,7 +173,7 @@ mod tests {
             mass: None,
         };
         let system = ParticleSystem { per_second: Amount::Constant(120.0), ..rain() };
-        let own = Particles { node: 0, system, look };
+        let own = Particles { node: 0, system, look: billboard() };
         let scene = Scene { nodes: vec![node], ..Scene::default() };
         let mut swarm = Swarm::new(&scene, &[&own], &[Affine3A::IDENTITY], [0.0; 2], || 7);
         let mut living_after = |shows: bool, frames: usize| {
