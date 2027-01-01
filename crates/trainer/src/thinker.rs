@@ -5,9 +5,8 @@ use std::time::{Duration, Instant};
 use crate::actions::{Choice, draw};
 use crate::aim::{Aims, aims};
 use crate::arena::Arena;
-use crate::bot::Bot;
+use crate::bot::{Bot, Brain};
 use crate::foresight::Foresight;
-use crate::network::Network;
 use crate::rollout::Mind;
 
 pub struct Moment {
@@ -50,7 +49,7 @@ pub struct Punctuality {
 pub fn think_about(
     Moment { mut arena, choices, aims, seconds, is_new }: Moment,
     seat: usize,
-    network: &Network,
+    brain: &Brain,
     foresight: &Foresight,
     mind: &mut Mind,
     random: &mut fastrand::Rng,
@@ -59,7 +58,7 @@ pub fn think_about(
         return None;
     }
     arena.note(&choices);
-    Some(foresight.choose(&arena, seat, network, mind, random).0)
+    Some(foresight.choose(&arena, seat, brain, mind, random).0)
 }
 
 // An answer that comes after the next decision is worth nothing, and one thought up early starts from a guess: planning a whole
@@ -122,13 +121,13 @@ impl Thinker {
         let patience =
             Patience { seconds_per_decision, usually_takes: seconds_per_decision, goes_on_for: 0.0, share: 1.0 };
         std::thread::spawn(move || {
-            let (mut mind, mut random) = (Mind::of(&thinks.network), fastrand::Rng::with_seed(seed));
+            let (mut mind, mut random) = (Mind::of(thinks.about.shapes), fastrand::Rng::with_seed(seed));
             let mut patience = patience;
             for Question { number, moment, seat } in asked {
                 let began = Instant::now();
                 let until = began + patience.allows(moment.seconds);
                 let foresight = Foresight { until: Some(until), ..patience.shorten(foresight) };
-                let choice = think_about(moment, seat, &thinks.network, &foresight, &mut mind, &mut random);
+                let choice = think_about(moment, seat, &thinks.brain, &foresight, &mut mind, &mut random);
                 let took = began.elapsed();
                 patience.note(took);
                 patience.note_the_end(until.elapsed());
@@ -138,7 +137,7 @@ impl Thinker {
             }
         });
         Self {
-            mind: Box::new(Mind::of(&bot.network)),
+            mind: Box::new(Mind::of(bot.about.shapes)),
             bot,
             questions,
             answers,
@@ -176,7 +175,7 @@ impl Thinker {
         *if thought.is_some() { in_time } else { late } += 1;
         let choice = thought.unwrap_or_else(|| {
             arena.look(seat, &mut self.mind.features);
-            draw(self.mind.think(&self.bot.network, arena.urge(seat)).0, random).0
+            draw(self.mind.think(&self.bot.brain.mover, arena.urge(seat)), random).0
         });
         (choice, aims(&arena.game, seat))
     }
@@ -192,10 +191,9 @@ mod tests {
     use super::{Patience, Thinker};
     use crate::actions::Choice;
     use crate::arena::{Arena, no_aims};
-    use crate::bot::{About, Bot, shape};
+    use crate::bot::{About, Bot, Brain, Shapes};
     use crate::eyes::Eyes;
     use crate::foresight::Foresight;
-    use crate::network::Network;
     use crate::rollout::Mind;
     use crate::settings::Settings;
     use crate::starts::Starts;
@@ -205,10 +203,10 @@ mod tests {
         let random = &mut fastrand::Rng::with_seed(3);
         let game = Starts::new(&Arc::new(files()), &[(2, 1)], 1, random).and_then(|starts| starts.choose(2, random));
         let arena = Arena::around(game.expect("a fight"), &Settings::default(), Eyes::default(), 60.0, 5);
-        let settings = Settings { hidden: [4, 4], ..Settings::default() };
-        let shape = shape(&settings);
-        let about = About { shape, settings, round: 0, decisions: 0, rating: 0.0 };
-        let bot = Bot { about, network: Network::new(shape, random) };
+        let settings = Settings { hidden: [4, 4], hidden_of_the_judge: [4, 4], ..Settings::default() };
+        let shapes = Shapes::of(&settings);
+        let about = About { shapes, settings, round: 0, decisions: 0, rating: 0.0 };
+        let bot = Bot { about, brain: Brain::new(shapes, random) };
         let short = Foresight {
             ideas: 1,
             forced_ideas: 0,
@@ -262,9 +260,10 @@ mod tests {
         let random = &mut fastrand::Rng::with_seed(3);
         let game = Starts::new(&Arc::new(files()), &[(2, 1)], 1, random).and_then(|starts| starts.choose(2, random));
         let arena = Arena::around(game.expect("a fight"), &Settings::default(), Eyes::default(), 60.0, 5);
-        let network = Network::new(shape(&Settings { hidden: [4, 4], ..Settings::default() }), random);
+        let settings = Settings { hidden: [4, 4], hidden_of_the_judge: [4, 4], ..Settings::default() };
+        let brain = Brain::new(Shapes::of(&settings), random);
         let late = Foresight { until: Some(Instant::now()), ..Foresight::default() };
-        let decision = late.plan(&arena, 0, &network, &mut Mind::of(&network), random);
+        let decision = late.plan(&arena, 0, &brain, &mut Mind::of(brain.shapes()), random);
         assert!(decision.ideas.iter().all(|idea| idea.worth == f32::NEG_INFINITY));
         assert_eq!(decision.best(), decision.ideas[0].choice);
     }

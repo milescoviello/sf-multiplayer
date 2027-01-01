@@ -55,6 +55,8 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
 - **What the network gets wrong again and again can be a rule** in `usual_shares`, such as `trigger` and `may_throw`. A rule
   needs a measurement, and one that is too strict costs as much as none.
 - **The network jumps around its strength,** so the mean of the last rounds is saved.
+- **Mover and judge are two networks.** As one, every lesson for the moves disturbed what it knew about positions. Three hours after
+  they were split, the judge says better who wins: a correlation of 0.29 instead of 0.27, from both sides 0.30 instead of 0.29.
 - **Bots learn only from opponents that punish a mistake.** Against copies of itself a bot never learns to survive a gun.
 - A bot uses what a player can see or work out. The random numbers of the game stay unknown to it.
 
@@ -185,6 +187,8 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | The highest jump, punches and a block straight up with it | 145 : 93 |
 | Throws that wait for a step of the physics, and dodging them, at 360 frames a second | 125 : 73 |
 | Punches and shots as soon as they can begin | 130 : 109 |
+| The end of a future judged from both sides, two duels | 252 : 218 |
+| The judge after three hours of its own instead of the one before | 126 : 113 |
 | Getting out of the way of dangers | 126 : 108 |
 | Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
 
@@ -206,6 +210,10 @@ ahead shows only in a duel: coming for the helpless 116 : 120, running while hel
   or 13 instead of 8: 84, 83 and 82 %.
 - After a throw, taking the weapon again with the enemy near: within 2.5 81.7 %, within 4 82.9, against 82.9 % of 9,000 fights.
   Getting out of the way of grenades, rockets and bubbles as well: 39.0 to 39.7 %, against 39.8 with bare hands against such a gun.
+- A judge that learned from the results of 66,000 recorded fights: it said better who wins (0.33 instead of 0.30) and chose worse moves,
+  94 to 143. One result says little about one position, so it was wrong by 0.07 at each, and a move changes less than that. Learned
+  from what came within two seconds it was wrong by half as much, and won 122 to 113. **Knowing who wins is not knowing what to
+  do:** a judge has to be steady from one position to the next.
 - Own futures that go on by the instinct in every second try instead of by the network: 115 to 121.
 - More of the instinct in the first choices of a trained network (0.72 to 0.94 instead of 0.6): 83.9 to 84.5 %, like before.
 - A network of 512 x 512 instead of 256 x 256, widened so that it played the same at first: 50.0 to 49.5 % after 2.5 hours.

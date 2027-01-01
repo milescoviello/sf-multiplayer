@@ -70,7 +70,7 @@ fn train(data: &str, folder: &str, settings: Option<&str>) -> Result<(), String>
         "{} matches on {} threads, {} weights, {} rounds so far",
         training.settings.threads() * training.settings.matches_per_thread,
         training.settings.threads(),
-        training.learner.network.weights.len(),
+        training.learner.brain.shapes().count_of_weights(),
         training.totals.rounds,
     );
     training.run(&stop)?;
