@@ -175,6 +175,14 @@ impl MapSounds {
         self.sound_from(source, None, &sound, 1.0);
     }
 
+    pub fn play_the_source_at(&mut self, node: usize) {
+        let Some(source) = self.nodes_in_the_file.get(node).map(|node| *node as usize) else { return };
+        let own = self.now.on_the_map.iter().find(|own| own.voice.node == source);
+        if let Some(sound) = own.and_then(|own| own.voice.sound.clone()) {
+            self.sound_from(source, None, &sound, 1.0);
+        }
+    }
+
     pub fn update(&mut self, level: Option<&Level>, stage: &Stage, seconds: f32) {
         for own in &mut self.now.on_the_map {
             own.one_shot_is_heard_for = (own.one_shot_is_heard_for - seconds).max(0.0);
@@ -310,6 +318,14 @@ mod tests {
         assert_eq!(hums[1].origin, played[0].origin);
         own.play(OneShotOnTheMap { clip: 7, ..falls });
         assert!(own.take_played().is_empty(), "it has no such sound");
+        own.play_what_an_event_plays(1, 2);
+        own.play_the_source_at(2);
+        let played: Vec<_> = own.take_played().into_iter().map(|one| (one.sound, one.volume)).collect();
+        assert_eq!(
+            played,
+            [(clips[0].clone(), 1.0), (SoundId::new("hum", 1), 1.0)],
+            "what events call, a volume of its own"
+        );
     }
 
     #[test]

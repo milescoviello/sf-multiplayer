@@ -183,6 +183,8 @@ impl Script for CodeAnimation {
         if matches!(action, CallAction::RockGo | CallAction::PlayAnimation) {
             let can_wait = moment.is_active();
             self.play(moment.frame(), moment, can_wait);
+        } else if action == CallAction::StopAnimations {
+            self.coroutines.stop_all();
         }
     }
 

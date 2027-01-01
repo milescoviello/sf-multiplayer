@@ -530,7 +530,7 @@ fn an_effect_without_bullets_draws_the_numbers_of_its_animations_once() {
 fn everything_that_one_script_makes_awakes_before_the_first_of_it_starts() {
     let spawn = Spawn { spawnable: 0, rotation: [0.0; 3], position: [0.0; 3] };
     let maker = tree(vec![node(None, [0.0; 3], vec![Part::SnakeSpawner { spawns: vec![spawn; 2] }])]);
-    let heard = vec![Part::RandomPitch { min: 0.0, max: 1.0 }, Part::PlayRandomClip { clips: 5 }];
+    let heard = vec![Part::RandomPitch { min: 0.0, max: 1.0 }, Part::PlayRandomClip { clips: 5, enabled: true }];
     let made = tree(vec![node(None, [0.0; 3], heard)]);
     let mut field = Field::new(Makes { effects: vec![maker], spawnables: vec![made], ..Makes::default() }, &[0.0]);
     let mut before = field.stage.random.clone();

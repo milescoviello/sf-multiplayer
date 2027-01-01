@@ -628,3 +628,55 @@ fn any_button_hides_the_intro_and_starts_the_music_after_the_first_frames() {
     let (_, again) = level_on(after_a_match, nodes);
     assert!(!again.is_active(0), "it does not come again after a match");
 }
+
+#[test]
+fn an_event_stops_a_wave_and_its_rings_and_starts_a_clip_in_the_next_frame() {
+    const FRAMES_UNTIL_IT_CALLS: usize = 3;
+    let calls = [
+        (1, CallAction::EnableTranslate { on: false }),
+        (2, CallAction::StopAnimations),
+        (3, CallAction::GoOutOfBounds),
+        (3, CallAction::GoOutOfBounds),
+        (4, CallAction::EnableRandomClip),
+        (4, CallAction::PlaySound),
+    ];
+    let event = Part::TimeEvent {
+        seconds: 0.05,
+        calls: calls.map(|(node, action)| Call { node, action }).into(),
+        repeat: false,
+        disable_after: f32::MAX,
+        once: false,
+        enabled: true,
+    };
+    let runs = Part::Translate {
+        move_vector: [0.0, 0.0, 15.0],
+        start_curve: Curve { keys: vec![] },
+        seconds_to_start: 0.0,
+        seconds_before_starting: 0.0,
+    };
+    let leaves = Part::OutOfBoundsEvent {
+        calls: vec![Call { node: 3, action: CallAction::PlayOneShot { clip: 7 } }],
+        min: [-9.0; 2],
+        max: [9.0; 2],
+    };
+    let ring = Part::CodeAnimation(CodeAnimation { duration: 9.0, ..rise(true, 0.0, vec![]) });
+    let nodes = vec![
+        node("Waves", [0.0; 3], vec![event]),
+        node("Wave", [0.0; 3], vec![runs]),
+        node("Ring", [0.0; 3], vec![ring]),
+        node("Side", [0.0; 3], vec![leaves]),
+        node("Sound", [0.0; 3], vec![Part::PlayRandomClip { clips: 3, enabled: false }]),
+    ];
+    let (mut stage, mut level) = level(nodes);
+    play(&mut stage, &mut level, FRAMES_UNTIL_IT_CALLS);
+    let places = |level: &Level| [1, 2].map(|node| level.place_of(node).position);
+    let at = places(&level);
+    assert!(at[0].z > 0.5 && at[1].y > 0.0, "{at:?}");
+    let heard = format!("{:?}", std::mem::take(&mut level.happened));
+    let called = |node, action| Happening::Called { node, action };
+    let wanted = [called(3, CallAction::PlayOneShot { clip: 7 }), called(4, CallAction::PlaySound)];
+    assert_eq!(heard, format!("{wanted:?}"));
+    play(&mut stage, &mut level, 3);
+    assert_eq!(places(&level), at);
+    assert!(matches!(level.happened[..], [Happening::PlayedOneShot { node: 4, .. }]), "{:?}", level.happened);
+}

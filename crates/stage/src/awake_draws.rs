@@ -103,7 +103,7 @@ pub(crate) type SetAside = BTreeMap<(usize, usize), UnityRandom>;
 fn draws_when_it_starts(part: &Part) -> Option<usize> {
     match part {
         Part::ObjectSpawner { .. } => Some(1),
-        Part::PlayRandomClip { clips } => Some(usize::from(*clips != 0)),
+        Part::PlayRandomClip { clips, enabled: true } => Some(usize::from(*clips != 0)),
         Part::RandomMaterial { possible_materials } => Some(usize::from(*possible_materials != 0)),
         Part::RandomObjects { .. } => Some(3),
         Part::RandomVariation { .. } => Some(4),

@@ -1,4 +1,4 @@
-use sf_maps::{Curve, evaluate};
+use sf_maps::{CallAction, Curve, evaluate};
 use sf_physics::math::Vec3;
 
 use super::Script;
@@ -12,6 +12,7 @@ pub struct Translate {
     start_curve: Curve,
     seconds_to_start: f32,
     seconds_before_starting: f32,
+    enabled: bool,
 }
 
 impl Translate {
@@ -22,12 +23,16 @@ impl Translate {
             start_curve: start_curve.clone(),
             seconds_to_start,
             seconds_before_starting: before,
+            enabled: true,
         }
     }
 }
 
 impl Script for Translate {
     fn fixed_update(&mut self, moment: &mut Moment) {
+        if !self.enabled {
+            return;
+        }
         if self.seconds_before_starting > 0.0 {
             self.seconds_before_starting -= moment.seconds;
             return;
@@ -45,5 +50,11 @@ impl Script for Translate {
         let own = moment.object();
         let along = own.turned(self.move_vector * moment.seconds * speed);
         moment.set_position(moment.node, own.place().position + along);
+    }
+
+    fn called(&mut self, action: CallAction, _: &mut Moment) {
+        if let CallAction::EnableTranslate { on } = action {
+            self.enabled = on;
+        }
     }
 }

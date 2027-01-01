@@ -11,6 +11,8 @@ use crate::unity::{Result, fail};
 pub struct Pictures {
     pub effects: Vec<Shot>,
     pub spawnables: Vec<Scene>,
+    pub places_in_shots: Vec<Vec<NodeId>>,
+    pub places_in_effects: Vec<Vec<NodeId>>,
     pub places_in_spawnables: Vec<Vec<NodeId>>,
 }
 
@@ -47,10 +49,11 @@ impl Art {
     }
 
     pub fn makes(&mut self) -> Result<(Makes, Pictures)> {
-        let Made { makes, effects, spawnables } = everything_made(&self.files)?;
+        let Made { makes, effects, places_in_shots, spawnables } = everything_made(&self.files)?;
+        let (effects, places_in_effects): (Vec<_>, _) = effects.into_iter().unzip();
         let effects = effects.iter().map(|prefab| self.shot_of(prefab)).collect::<Result<_>>()?;
         let (spawnables, places_in_spawnables): (Vec<_>, _) = spawnables.into_iter().unzip();
         let spawnables = spawnables.iter().map(|prefab| Ok(self.prefab(prefab)?.copy_of(0))).collect::<Result<_>>()?;
-        Ok((makes, Pictures { effects, spawnables, places_in_spawnables }))
+        Ok((makes, Pictures { effects, spawnables, places_in_shots, places_in_effects, places_in_spawnables }))
     }
 }

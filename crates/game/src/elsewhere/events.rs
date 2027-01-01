@@ -84,7 +84,11 @@ impl Game {
                     self.multiplayer_manager.send_map_info(&info);
                 }
             }
-            News::Spawned { .. } | News::Happened { .. } | News::BossWeaponIsGone { .. } => {}
+            News::Spawned { .. }
+            | News::Happened { .. }
+            | News::OfADevice { .. }
+            | News::OfAShot { .. }
+            | News::BossWeaponIsGone { .. } => {}
         }
     }
 

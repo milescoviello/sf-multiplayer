@@ -3,7 +3,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use glam::{Affine3A, Quat, Vec3, Vec3A};
-use sf_characters::{Burst, Event};
+use sf_characters::{Burst, Event, Source};
 use sf_maps::draw::{Art, Voice};
 use sf_stage::Frame;
 
@@ -79,7 +79,9 @@ impl Props {
         let character = art.character()?;
         let (held, wings) = (in_hand(&character), art.wings()?);
         let devices = Devices::new(things(&shots, &pictures, &held, &wings), drawn.sparks, gravity)
-            .with_the_places_in_spawnables(&pictures.places_in_spawnables);
+            .with_the_places(Source::Shot, &pictures.places_in_shots)
+            .with_the_places(Source::Effect, &pictures.places_in_effects)
+            .with_the_places(Source::Spawned, &pictures.places_in_spawnables);
         Ok(Self {
             colors: art.player_colors()?,
             materials: art.player_materials()?,

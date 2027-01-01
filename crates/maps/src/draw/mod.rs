@@ -51,7 +51,7 @@ pub use shots::{
     ShotEvent, ShotEventAction, ShotEvents,
 };
 pub use sprite::Sprite;
-pub(crate) use voice::AudioSource;
+pub(crate) use voice::{AUDIO_SOURCE, AudioSource};
 pub use voice::{Laser, OneShots, Songs, Voice};
 pub use wind_zone::WindZone;
 

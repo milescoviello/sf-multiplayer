@@ -18,6 +18,8 @@ use crate::weapons::{Model, Thing};
 
 pub type Limbs = [Affine3A; Limb::ALL.len()];
 
+pub const OF_A_LEVEL: u64 = 1 << 61;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Seat {
     pub slot: u8,
@@ -182,12 +184,11 @@ impl<'a> Fight<'a> {
     }
 
     pub fn spawned(&self) -> impl Iterator<Item = Made> {
-        const NOT_A_DEVICE: u64 = 1 << 61;
         let spawnables = &self.brawl.anatomy.makes.spawnables;
         self.brawl.levels.iter().filter_map(|(id, level)| {
             let own = spawnables.iter().position(|own| own.name == level.tree.name)?;
             let now = LevelNow { places: self.places_on(*id, Some), switched: self.switched_on(*id, Some) };
-            let made = Made::new(NOT_A_DEVICE | id, Thing::Made(Source::Spawned(own)), *now.places.get(&0)?);
+            let made = Made::new(OF_A_LEVEL | id, Thing::Made(Source::Spawned(own)), *now.places.get(&0)?);
             Some(Made { level: Some(now), ..made })
         })
     }

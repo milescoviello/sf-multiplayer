@@ -23,6 +23,8 @@ pub enum News {
     Spawned { thing: Thing, spawnable: usize, place: Transform, is_shared: bool },
     AsksForASpawn { spawnable: usize, at: Vec3, degrees: Vec3, is_shared: bool },
     Happened { level: u64, what: Happening },
+    OfADevice { device: u64, what: Happening },
+    OfAShot { volley: u64, clip: usize },
     BossWeaponIsGone { ability: usize },
 }
 

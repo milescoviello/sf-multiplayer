@@ -4,12 +4,13 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, euler_degrees, look_along, stored_rotation};
 use sf_physics::{BodyId, ShapeId};
-use sf_stage::{ShrinkOverTime, Stage, draws_of_a_copy};
+use sf_stage::{PlayRandomClip, ShrinkOverTime, Stage, draws_of_a_copy};
 
 use crate::add_shake::AddShake;
 use crate::devices::{Birth, Source, explosions, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
+use crate::levels::News;
 use crate::projectile_bounce::ProjectileBounce;
 use crate::projectile_collision::ProjectileCollision;
 use crate::ray_cast_forward::RayCastForward;
@@ -41,6 +42,7 @@ pub struct OnHit {
     pub shakes: Option<Shake>,
     pub(crate) spawn_object: Option<SpawnObject>,
     pub hides: Option<usize>,
+    clips: i32,
 }
 
 impl OnHit {
@@ -58,6 +60,13 @@ impl OnHit {
                         CallAction::Shake { which } => shakes_called(tree, call.node as usize, which).next().copied(),
                         _ => None,
                     });
+                    let heard = impact.calls.iter().find(|call| call.action == CallAction::EnableRandomClip);
+                    let parts = heard.map_or(&[][..], |call| &tree.nodes[call.node as usize].parts);
+                    let clips = parts.iter().find_map(|part| match part {
+                        Part::PlayRandomClip { clips, .. } => Some(*clips),
+                        _ => None,
+                    });
+                    found.clips = clips.unwrap_or_default();
                     found.explodes = impact.calls.iter().find_map(|call| match call.action {
                         CallAction::Explode { which } => {
                             explosions(tree, call.node as usize).nth(which.unwrap_or_default()).copied()
@@ -108,6 +117,7 @@ pub struct Bullet {
     pub(crate) gravity: Option<Gravity>,
     pub(crate) has_spawned_its_object: bool,
     add_shake: Option<AddShake>,
+    clips_to_start: i32,
     seconds_left: f32,
     timed: f32,
 }
@@ -288,6 +298,7 @@ impl Bullet {
             gravity: settings.gravity.map(Gravity::new),
             has_spawned_its_object: false,
             add_shake: flight.on_hit.shakes.map(AddShake),
+            clips_to_start: 0,
             seconds_left: flight.lasts_seconds,
             timed: 0.0,
         };
@@ -502,6 +513,7 @@ impl Brawl {
         if let Some(spawn_object) = on_hit.spawn_object {
             spawn_object.go(self, stage, bullet, volley.shooter);
         }
+        bullet.clips_to_start = on_hit.clips;
         if let Some(explosion) = on_hit.explodes {
             crate::Explosion::new(&explosion, None).explode(self, stage, bullet.at);
         }
@@ -552,7 +564,7 @@ impl Brawl {
     pub(crate) fn pass_the_shots(&mut self, stage: &mut Stage, seconds: f32) {
         const LONGEST: f32 = 0.02;
         const SHORTEST_WAIT: f32 = 0.001;
-        let mut called = Vec::new();
+        let (mut called, mut heard) = (Vec::new(), Vec::new());
         for mut volley in std::mem::take(&mut self.volleys) {
             volley.age += seconds;
             let shot = self.shot_of(volley.source);
@@ -566,6 +578,11 @@ impl Brawl {
             for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
                 if bullet.state == BulletState::Gone {
                     continue;
+                }
+                if bullet.clips_to_start > 0 {
+                    let clips = std::mem::take(&mut bullet.clips_to_start);
+                    let clip = PlayRandomClip::clip(clips, |[low, high]| stage.random.range(low, high) as f32);
+                    heard.push(News::OfAShot { volley: volley.id, clip });
                 }
                 if let BulletState::Sits { seconds_left, has_just_hit } = &mut bullet.state
                     && !std::mem::take(has_just_hit)
@@ -599,6 +616,7 @@ impl Brawl {
                 solid.remove(stage, 0);
             }
         }
+        self.news.extend(heard);
         for (spawn_object, mut bullet, shooter) in called {
             spawn_object.go(self, stage, &mut bullet, shooter);
         }

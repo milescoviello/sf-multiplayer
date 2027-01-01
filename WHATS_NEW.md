@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: what happens a moment later is heard and seen
+
+- In the client without Unity the sounds and sparks that the game starts a moment later are there: the ring of a laser
+  explosion and the sticky swords after their delay, the two lava snipers, the pumpkin where it hits, the laugh on
+  Halloween maps, and the sparks that stay behind when the sword of light hits something.
+- Sound waves stop at the side of the map and rings stop growing when they should, also for fights on a server.
+- Of several clips, an effect plays the one that the fight has drawn, as in the game. The client drew its own before.
+- A shot that plays the moves of a part starts what is below it. It started what was above.
+
 ## 2026-12-31: words as sharp as in the game
 
 - In the client without Unity the edges of all letters are those of the game: their place, their sharpness and the way they

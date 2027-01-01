@@ -3,9 +3,9 @@ use std::rc::Rc;
 
 use super::components as unity_part;
 use super::hierarchy::{Component, Hierarchy, RawNode};
-use super::scripts::{self, EventCall};
+use super::scripts;
 use crate::animation::{ANIMATOR, animator};
-use crate::draw::{AudioSource, PARTICLE_SYSTEM};
+use crate::draw::AudioSource;
 use crate::model::{
     AnimationType, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion,
     Faces, Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, ShakeOnImpact, Snake, Spawn, SpawnObject,
@@ -13,12 +13,14 @@ use crate::model::{
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
+pub type PlacedTree = (Tree, Vec<NodeId>);
+
 pub struct TreeReader<'a> {
     pub files: &'a GameFiles,
     pub spawnables: &'a HashMap<String, u16>,
     pub ignored: BTreeSet<String>,
     pub effects: Vec<Tree>,
-    pub effect_prefabs: Vec<Pointer>,
+    pub effect_prefabs: Vec<(Pointer, Vec<NodeId>)>,
     pub effect_ids: HashMap<(Rc<str>, i64), Option<EffectId>>,
     pub keep_all: bool,
 }
@@ -40,7 +42,7 @@ impl<'a> TreeReader<'a> {
         Ok(self.tree_and_places(name, hierarchy)?.0)
     }
 
-    pub fn tree_and_places(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<(Tree, Vec<NodeId>)> {
+    pub fn tree_and_places(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<PlacedTree> {
         let expanded = hierarchy.with_references(self.files)?;
         let hierarchy = &expanded;
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
@@ -132,6 +134,8 @@ impl<'a> TreeReader<'a> {
         let Some(mut part) = part else { return Ok(vec![]) };
         data.finish()?;
         if let Part::TimeEvent { enabled: runs, .. } = &mut part {
+            *runs = enabled;
+        } else if let Part::PlayRandomClip { enabled: runs, .. } = &mut part {
             *runs = enabled;
         } else if !enabled {
             return Ok(vec![]);
@@ -507,10 +511,10 @@ impl<'a> TreeReader<'a> {
         }
         self.effect_ids.insert(key.clone(), None);
         let hierarchy = Hierarchy::prefab(self.files, &object)?;
-        let tree = self.tree(&hierarchy.nodes[0].object.name, &hierarchy)?;
+        let (tree, places_in_file) = self.tree_and_places(&hierarchy.nodes[0].object.name, &hierarchy)?;
         let id = self.effects.len() as EffectId;
         self.effects.push(tree);
-        self.effect_prefabs.push(object);
+        self.effect_prefabs.push((object, places_in_file));
         self.effect_ids.insert(key, Some(id));
         Ok(Some(id))
     }
@@ -523,69 +527,6 @@ impl<'a> TreeReader<'a> {
             self.ignored.insert(format!("spawning {name}"));
         }
         Ok(index)
-    }
-
-    fn place_among_its_kind(node: &RawNode, script: &str, target: Option<&Pointer>) -> Result<Option<usize>> {
-        let mut place = 0;
-        for own in node.components.iter().filter(|own| own.script.as_deref() == Some(script)) {
-            if target.is_some_and(|target| target.key() == own.at.key()) {
-                return Ok(Some(place));
-            }
-            place += usize::from(scripts::open(own.at.read()?)?.0);
-        }
-        Ok(None)
-    }
-
-    fn calls(&mut self, hierarchy: &Hierarchy, at: &Pointer, calls: Vec<EventCall>) -> Result<Vec<Call>> {
-        let mut found = Vec::new();
-        for call in calls {
-            let target = self.files.follow(at, call.target)?;
-            let script = target.as_ref().and_then(|target| self.files.script_name(target));
-            if let Some(node) = hierarchy.node_of(at).filter(|_| script.as_deref() == Some("MusicHandler")) {
-                found.push(Call { node: node as NodeId, action: CallAction::StartMusic });
-                continue;
-            }
-            let Some(node) = hierarchy.owner(self.files, at, call.target)? else { continue };
-            let on = call.flag;
-            let is_target = |own: &&Component| target.as_ref().is_some_and(|target| target.key() == own.at.key());
-            let class = hierarchy.nodes[node].components.iter().find(is_target).map(|own| own.class);
-            let action = match (script.as_deref(), call.method.as_str()) {
-                (None, "Play") if class == Some(PARTICLE_SYSTEM) => CallAction::PlayParticles,
-                (None, "Stop") if class == Some(PARTICLE_SYSTEM) => CallAction::StopParticles,
-                (None, "SetActive") => CallAction::SetActive { on },
-                (None, "PlayOneShot") => CallAction::PlayOneShot { clip: call.object.path },
-                (None, "set_isKinematic") => CallAction::SetKinematic { on },
-                (None, "set_enabled") => CallAction::EnableCollider { on },
-                (Some("CodeAnimation"), "Play") => CallAction::PlayAnimation,
-                (Some("FallingRock"), "Go") => CallAction::RockGo,
-                (Some("FallingRock"), "Fall") => CallAction::RockFall,
-                (Some("CodeStateAnimation"), "Switch") => CallAction::SwitchState,
-                (Some("SpawnObjectAfterDelay"), "StartCounting") => CallAction::StartCounting,
-                (Some("CountDown"), "Countdown") => CallAction::CountDown,
-                (Some("SpawnObjectAfterDelay"), "Spawn") => CallAction::Spawn,
-                (Some("SpawnObject"), "GO") => CallAction::SpawnObject,
-                (Some("Explosion"), "Explode") => CallAction::Explode {
-                    which: Self::place_among_its_kind(&hierarchy.nodes[node], "Explosion", target.as_ref())?,
-                },
-                (Some("DestroyObject"), "GO") => CallAction::Destroy,
-                (Some("PlayMoveAnimations"), "GO") => CallAction::PlayMoves,
-                (Some("DamageEvent"), "GO") => CallAction::DamageEvent,
-                (Some("ForceEvent"), "GO") => CallAction::ForceEvent,
-                (Some("AddShake"), "Shake") => CallAction::Shake {
-                    which: Self::place_among_its_kind(&hierarchy.nodes[node], "AddShake", target.as_ref())?,
-                },
-                (Some("KIllAllOutOfRange"), "GO") => CallAction::KillAllOutOfRange,
-                (Some("TimeEvent"), "Go") => CallAction::FireTimeEvent,
-                (Some("TimeEvent"), "Stop") => CallAction::StopTimeEvent,
-                (Some("TimeEvent"), "StopAndHide") => CallAction::StopAndHideTimeEvent,
-                (script, method) => {
-                    self.ignored.insert(format!("calling {}.{method}", script.unwrap_or("engine")));
-                    continue;
-                }
-            };
-            found.push(Call { node: node as NodeId, action });
-        }
-        Ok(found)
     }
 }
 
@@ -731,7 +672,7 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
             Part::RayCast { mask }
         }
         "SetScaleByRayCast" => Part::SetScaleByRayCast,
-        "PlayRandomClip" => Part::PlayRandomClip { clips: data.list(Reader::pointer)?.len() as i32 },
+        "PlayRandomClip" => Part::PlayRandomClip { clips: data.list(Reader::pointer)?.len() as i32, enabled: true },
         "IceDestructionAudio" => Part::IceDestructionAudio { clips: data.list(Reader::pointer)?.len() as i32 },
         "RandomMaterial" => Part::RandomMaterial { possible_materials: data.list(Reader::pointer)?.len() as i32 },
         "TriggerDamageOnce" => {
@@ -843,10 +784,17 @@ fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {
             Part::PathMover(mover) => mover.targets.clone(),
             Part::Animator(animator) => animator.nodes_mut().map(|node| *node).collect(),
             _ => {
-                let is_for_particles =
-                    |call: &&Call| matches!(call.action, CallAction::PlayParticles | CallAction::StopParticles);
+                let is_seen_or_heard = |call: &&Call| {
+                    matches!(
+                        call.action,
+                        CallAction::PlayParticles
+                            | CallAction::StopParticles
+                            | CallAction::PlaySound
+                            | CallAction::PlayOneShot { .. }
+                    )
+                };
                 called(part).map_or_else(Vec::new, |calls| {
-                    calls.iter().filter(is_for_particles).map(|call| call.node).collect()
+                    calls.iter().filter(is_seen_or_heard).map(|call| call.node).collect()
                 })
             }
         };

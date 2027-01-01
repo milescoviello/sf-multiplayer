@@ -8,7 +8,7 @@ use crate::managed::{Record, Value};
 use crate::sound::{Bus, SoundId};
 use crate::unity::{Pointer, Reader, Result, fail};
 
-const AUDIO_SOURCE: i32 = 82;
+pub(crate) const AUDIO_SOURCE: i32 = 82;
 const AUDIO_LOW_PASS_FILTER: i32 = 169;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -184,7 +184,8 @@ impl Art {
                 None
             };
             let source = other.unwrap_or(node);
-            found.push(OneShots { node, source, at_the_start: name == "PlayRandomClip", clips });
+            let at_the_start = name == "PlayRandomClip" && own.is_enabled()?;
+            found.push(OneShots { node, source, at_the_start, clips });
         }
         Ok(found)
     }

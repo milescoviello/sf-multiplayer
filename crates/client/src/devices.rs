@@ -4,11 +4,13 @@ use fastrand::Rng;
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
-use sf_maps::{NodeId, evaluate};
+use sf_maps::{CallAction, NodeId, evaluate};
+use sf_stage::Happening;
 
 use crate::enable_particle_if_active::EnableParticleIfActive;
 use crate::figure::Outline;
 use crate::line::Line;
+use crate::map_sounds::OneShotOnTheMap;
 use crate::mixer::Tone;
 use crate::noises::Hum;
 use crate::particles::{Emitter, Obstacles};
@@ -88,7 +90,7 @@ pub struct Lit {
 
 struct Kind {
     sight: Sight,
-    nodes_of_the_tree: Vec<usize>,
+    nodes_of_the_tree: Vec<Option<usize>>,
     sources: Vec<usize>,
     bodies: Vec<usize>,
     drawn: Vec<usize>,
@@ -126,6 +128,7 @@ pub struct Devices {
     kinds: HashMap<Thing, Kind>,
     gravity: f32,
     shown: BTreeMap<u64, Shown>,
+    told: HashMap<u64, Vec<Happening>>,
     random: Rng,
     fire_began: bool,
     pub sparks: usize,
@@ -211,6 +214,32 @@ impl Kind {
         std::iter::successors(Some(node), |node| self.sight.parents[*node]).all(|node| is_on(&node))
     }
 
+    fn hear(&self, shown: &mut Shown, is_on: &[bool], id: u64, what: &Happening) {
+        match *what {
+            Happening::PlayedParticles { node } => {
+                let Some(node) = self.in_the_picture(node) else { return };
+                shown.seen.play(&self.sight, |own| is_on[own] && self.sight.is_under(own, node));
+            }
+            Happening::StoppedParticles { node } => {
+                let Some(node) = self.in_the_picture(node) else { return };
+                shown.seen.stop(&self.sight, |own| self.sight.is_under(own, node));
+            }
+            Happening::Called { node, action: CallAction::PlaySound } => {
+                let Some(node) = self.in_the_picture(node) else { return };
+                self.sight.play_the_sound_at(&mut shown.seen, id, node);
+            }
+            Happening::Called { node, action: CallAction::PlayOneShot { clip } } => {
+                let Some(node) = self.in_the_picture(node) else { return };
+                self.sight.play_the_sound_of_an_event(&mut shown.seen, id, node, clip);
+            }
+            Happening::PlayedOneShot { node, clip, volume, pitch } => {
+                let Some(node) = self.in_the_picture(node) else { return };
+                self.sight.play_one_shot(&mut shown.seen, id, OneShotOnTheMap { node, clip, volume, pitch });
+            }
+            _ => {}
+        }
+    }
+
     fn holds_the_hole(&self, node: usize) -> bool {
         self.hole.is_some_and(|(hole, _)| self.sight.is_under(hole, node))
     }
@@ -225,8 +254,12 @@ impl Kind {
         }
     }
 
+    fn in_the_picture(&self, node_of_the_tree: usize) -> Option<usize> {
+        self.nodes_of_the_tree.get(node_of_the_tree).copied().flatten()
+    }
+
     fn in_the_scene<T: Copy>(&self, of_the_tree: &HashMap<usize, T>) -> HashMap<usize, T> {
-        of_the_tree.iter().filter_map(|(node, own)| Some((*self.nodes_of_the_tree.get(*node)?, *own))).collect()
+        of_the_tree.iter().filter_map(|(node, own)| Some((self.in_the_picture(*node)?, *own))).collect()
     }
 
     fn world(&self, made: &Made) -> Vec<Affine3A> {
@@ -277,22 +310,35 @@ impl Devices {
             (thing, kind)
         });
         let kinds = kinds.collect();
-        Self { kinds, gravity, shown: BTreeMap::new(), random: Rng::new(), fire_began: false, sparks }
+        Self {
+            kinds,
+            gravity,
+            shown: BTreeMap::new(),
+            told: HashMap::new(),
+            random: Rng::new(),
+            fire_began: false,
+            sparks,
+        }
     }
 
     #[must_use]
-    pub fn with_the_places_in_spawnables(mut self, places: &[Vec<NodeId>]) -> Self {
-        for (object, places) in places.iter().enumerate() {
-            if let Some(kind) = self.kinds.get_mut(&Thing::Made(Source::Spawned(object))) {
+    pub fn with_the_places(mut self, source: fn(usize) -> Source, places: &[Vec<NodeId>]) -> Self {
+        for (number, places) in places.iter().enumerate() {
+            if let Some(kind) = self.kinds.get_mut(&Thing::Made(source(number))) {
                 let in_the_scene = |place: &NodeId| kind.sources.iter().position(|source| *source == *place as usize);
-                kind.nodes_of_the_tree = places.iter().filter_map(in_the_scene).collect();
+                kind.nodes_of_the_tree = places.iter().map(in_the_scene).collect();
             }
         }
         self
     }
 
+    pub fn hear(&mut self, device: u64, what: Happening) {
+        self.told.entry(device).or_default().push(what);
+    }
+
     pub fn follow(&mut self, made: &[Made], lit: &[Lit], seconds: f32) {
         self.shown.retain(|id, _| made.iter().any(|made| made.id == *id));
+        self.told.retain(|id, _| made.iter().any(|made| made.id == *id));
         for made in made {
             let Some(kind) = self.kinds.get(&made.thing) else { continue };
             let world = kind.world(made);
@@ -323,6 +369,9 @@ impl Devices {
             if made.flashes > shown.flashes {
                 let is_flash = |node: usize| kind.flash.is_some_and(|flash| kind.sight.is_under(node, flash));
                 shown.seen.play(&kind.sight, is_flash);
+            }
+            for what in self.told.remove(&made.id).unwrap_or_default() {
+                kind.hear(shown, &is_on, made.id, &what);
             }
             (shown.flashes, shown.hole) = (made.flashes, made.hole);
             if let Some((size, (_, sucks))) = made.hole.zip(kind.hole)
@@ -426,7 +475,10 @@ impl Devices {
 mod tests {
     use glam::{Affine3A, Vec3};
     use sf_characters::Source;
-    use sf_maps::draw::{Amount, Node, ParticleLook, ParticleShape, ParticleSystem, Particles, Scene};
+    use sf_maps::CallAction;
+    use sf_maps::draw::{Amount, Node, OneShots, ParticleLook, ParticleShape, ParticleSystem, Particles, Scene, Voice};
+    use sf_maps::sound::{Bus, SoundId};
+    use sf_stage::Happening;
 
     use super::{Devices, LevelNow, Made, Saw, Thing};
     use crate::particles::tests::rain;
@@ -464,6 +516,55 @@ mod tests {
         assert_eq!(seen_after(-25.0, false), ([-25.0; 2], false));
         assert_eq!(seen_after(-3.0, true), ([-3.0; 2], true));
         assert_eq!(seen_after(0.0, false), ([0.0; 2], false));
+    }
+
+    #[test]
+    fn what_events_play_in_an_effect_is_heard_from_then_on_through_its_own_sources() {
+        let voice = |node: usize, sound: Option<i64>| Voice {
+            node,
+            sound: sound.map(|path| SoundId::new("sound", path)),
+            plays_at_once: false,
+            loops: false,
+            volume: 0.5,
+            cutoff: f32::INFINITY,
+            pitch: 1.5,
+            pitch_varies: [1.0; 2],
+            pan: 0.0,
+            bus: Bus::Effects,
+            grows_with_speed: None,
+            pans_with_its_place: false,
+            laser: None,
+        };
+        let clips = vec![SoundId::new("sound", 8), SoundId::new("sound", 9)];
+        let scene = Scene {
+            nodes: vec![node(None, true), node(Some(0), true), node(Some(0), true)],
+            sources: vec![0, 4, 6],
+            voices: vec![voice(1, Some(7)), voice(2, None)],
+            one_shots: vec![OneShots { node: 2, source: 2, at_the_start: false, clips }],
+            ..Scene::default()
+        };
+        let thing = Thing::Made(Source::Effect(0));
+        let places = [vec![0, 4, 5, 6]];
+        let mut devices =
+            Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places(Source::Effect, &places);
+        let mut heard_after = |told: Vec<Happening>| {
+            for what in told {
+                devices.hear(1, what);
+            }
+            devices.follow(&[Made::new(1, thing, Affine3A::IDENTITY)], &[], 0.1);
+            let heard =
+                devices.hums().map(|hum| (hum.sound.map(|sound| sound.path()), hum.tone.volume, hum.tone.pitch));
+            heard.collect::<Vec<_>>()
+        };
+        assert_eq!(heard_after(vec![]), []);
+        let called = |node, action| Happening::Called { node, action };
+        let sword = (Some(7), 0.5, 1.5);
+        assert_eq!(heard_after(vec![called(1, CallAction::PlaySound)]), [sword]);
+        let scaled = Happening::PlayedOneShot { node: 3, clip: 1, volume: 0.5, pitch: Some(2.0) };
+        let told = vec![called(2, CallAction::PlaySound), called(3, CallAction::PlayOneShot { clip: 8 }), scaled];
+        assert_eq!(heard_after(told), [sword, (Some(8), 0.5, 1.5), (Some(9), 0.25, 2.0)]);
+        devices.follow(&[], &[], 0.1);
+        assert_eq!(devices.hums().count(), 0, "an effect that is gone is silent");
     }
 
     #[test]
@@ -525,7 +626,7 @@ mod tests {
         let scene = Scene { nodes, sources: vec![0, 1, 2], ..Scene::default() };
         let thing = Thing::Made(Source::Spawned(0));
         let mut devices =
-            Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places_in_spawnables(&[vec![0, 2]]);
+            Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places(Source::Spawned, &[vec![0, 2]]);
         let at = |away: f32| Affine3A::from_translation(Vec3::Z * away);
         let level = LevelNow { places: [(0, at(-8.0)), (1, at(-3.0))].into(), switched: [(1, false)].into() };
         devices.follow(&[Made { level: Some(level), ..Made::new(1, thing, at(-8.0)) }], &[], 0.1);

@@ -1,3 +1,4 @@
+mod calls;
 pub(crate) mod components;
 pub(crate) mod hierarchy;
 mod mesh;
@@ -63,7 +64,8 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
 
 pub(crate) struct Made {
     pub(crate) makes: Makes,
-    pub(crate) effects: Vec<Pointer>,
+    pub(crate) effects: Vec<(Pointer, Vec<NodeId>)>,
+    pub(crate) places_in_shots: Vec<Vec<NodeId>>,
     pub(crate) spawnables: Vec<(Pointer, Vec<NodeId>)>,
 }
 
@@ -72,17 +74,22 @@ pub fn makes(game_data: &Path) -> Result<Makes> {
 }
 
 /// Effects are numbered as they are met, so every reading starts with these to give them the same numbers.
-fn what_is_made(reader: &mut TreeReader, prefabs: &Prefabs) -> Result<(Makes, Vec<Vec<NodeId>>)> {
+fn what_is_made(reader: &mut TreeReader, prefabs: &Prefabs) -> Result<(Makes, [Vec<Vec<NodeId>>; 2])> {
     let (mut makes, mut places) = (Makes::default(), Vec::new());
     for (name, prefab) in &prefabs.spawnable {
         let (tree, places_in_file) = reader.tree_and_places(name, &Hierarchy::prefab(reader.files, prefab)?)?;
         makes.spawnables.push(tree);
         places.push(places_in_file);
     }
-    makes.shots = weapons::shots(reader, &prefabs.character)?;
+    let mut places_in_shots = Vec::new();
+    for shot in weapons::shots(reader, &prefabs.character)? {
+        let (tree, places_in_file) = shot.unzip();
+        makes.shots.push(tree);
+        places_in_shots.push(places_in_file.unwrap_or_default());
+    }
     let present = Hierarchy::prefab(reader.files, &reader.files.resource(PRESENT)?)?;
     makes.present = Some(reader.tree("Present", &present)?);
-    Ok((makes, places))
+    Ok((makes, [places, places_in_shots]))
 }
 
 pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
@@ -90,10 +97,10 @@ pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
     let prefabs = prefabs(files, &main)?;
     let names = spawnable_names(&prefabs);
     let mut reader = TreeReader::new(files, &names);
-    let (mut makes, places) = what_is_made(&mut reader, &prefabs)?;
+    let (mut makes, [places, places_in_shots]) = what_is_made(&mut reader, &prefabs)?;
     makes.effects = reader.effects;
     let spawnables = prefabs.spawnable.into_iter().map(|(_, prefab)| prefab).zip(places).collect();
-    Ok(Made { makes, effects: reader.effect_prefabs, spawnables })
+    Ok(Made { makes, effects: reader.effect_prefabs, places_in_shots, spawnables })
 }
 
 pub(crate) fn shaking_camera(files: &GameFiles, base: &Hierarchy) -> Result<Tree> {

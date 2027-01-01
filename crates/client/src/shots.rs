@@ -17,6 +17,7 @@ use crate::place::facing;
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
 
+const NOT_A_DEVICE: u64 = 1 << 62;
 const LEFT_BEHIND_BY_A_HIT: &str = "RemoveParticles";
 
 struct Kind {
@@ -51,6 +52,8 @@ struct Flying {
     locals: Vec<Affine3A>,
     animations: Vec<Option<CodeAnimation>>,
     pending_plays: Vec<usize>,
+    freed: Vec<(usize, Affine3A)>,
+    freed_for: f32,
     random: Rng,
 }
 
@@ -224,6 +227,9 @@ impl Kind {
     }
 
     fn is_gone(&self, node: usize, bullets: &[Bullet], flying: &Flying) -> bool {
+        if flying.freed.iter().any(|(own, _)| *own == node) {
+            return flying.freed_for < 0.0;
+        }
         if !is_active(&self.sight.parents, &flying.active, node) {
             return true;
         }
@@ -299,6 +305,8 @@ impl Shots {
             locals,
             animations: vec![None; kind.animations.len()],
             pending_plays: vec![],
+            freed: vec![],
+            freed_for: 0.0,
             random: self.random.fork(),
         };
         for (index, own) in kind.animations.iter().enumerate() {
@@ -329,7 +337,8 @@ impl Shots {
                 return true;
             }
             flying.bullets.iter_mut().for_each(|bullet| bullet.state = BulletState::Gone);
-            self.kinds.get(&flying.source).is_some_and(|kind| flying.age < kind.stays_without_bullets)
+            let stays = self.kinds.get(&flying.source).map_or(0.0, |kind| kind.stays_without_bullets);
+            flying.age < stays || flying.freed_for > 0.0
         });
         let last = self.last_seen;
         for volley in volleys.iter().filter(|volley| volley.id > last) {
@@ -353,6 +362,12 @@ impl Shots {
         }
     }
 
+    pub fn hear(&mut self, volley: u64, clip: usize) {
+        let Some(flying) = self.flying.iter_mut().find(|flying| flying.volley == volley) else { return };
+        let Some(kind) = self.kinds.get(&flying.source) else { return };
+        kind.sight.play_a_late_clip(&mut flying.seen, NOT_A_DEVICE | volley, clip);
+    }
+
     pub fn take_noises(&mut self) -> Vec<Sounding> {
         std::mem::take(&mut self.noises)
     }
@@ -362,7 +377,6 @@ impl Shots {
     }
 
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
-        const NOT_A_DEVICE: u64 = 1 << 62;
         self.each().flat_map(|(kind, flying)| {
             let hums = kind.sight.hums(&flying.seen, NOT_A_DEVICE | flying.volley, |node| {
                 is_active(&kind.sight.parents, &flying.active, node)
@@ -479,7 +493,7 @@ impl Flying {
     fn set_active_event(&mut self, kind: &Kind, event: ShotEvent, on: bool, frame: Frame) {
         self.active[event.node] = on;
         for index in 0..self.animations.len() {
-            if !kind.sight.is_under(event.node, index) {
+            if !kind.sight.is_under(index, event.node) {
                 continue;
             }
             if on {
@@ -489,7 +503,7 @@ impl Flying {
             }
         }
         for (index, node) in kind.particles.iter().enumerate() {
-            if !kind.sight.is_under(event.node, *node) {
+            if !kind.sight.is_under(*node, event.node) {
                 continue;
             }
             if let Some(emitter) = self.seen.emitter(&kind.sight, *node) {
@@ -549,10 +563,11 @@ impl Flying {
                 self.seen.play(&kind.sight, |node| node == event.node);
             }
             ShotComponent::Animation => self.play_animation(kind, event.node, frame),
+            ShotComponent::SetParticlesFree => self.set_the_particles_free(kind, event.node),
             ShotComponent::PlayMoves => {
-                self.seen.play(&kind.sight, |node| kind.sight.is_under(event.node, node));
+                self.seen.play(&kind.sight, |node| kind.sight.is_under(node, event.node));
                 for index in 0..self.animations.len() {
-                    if kind.sight.is_under(event.node, index) {
+                    if kind.sight.is_under(index, event.node) {
                         self.play_animation(kind, index, frame);
                     }
                 }
@@ -561,7 +576,16 @@ impl Flying {
         }
     }
 
+    fn set_the_particles_free(&mut self, kind: &Kind, node: usize) {
+        const SECONDS: f32 = 5.0;
+        let world = kind.world((self.root, self.size), &self.bullets, &self.locals);
+        let below = kind.particles.iter().filter(|own| kind.sight.is_under(**own, node));
+        self.freed = below.map(|own| (*own, world[*own])).collect();
+        self.freed_for = SECONDS;
+    }
+
     fn step(&mut self, kind: &Kind, frame: Frame) {
+        self.freed_for -= frame.seconds;
         for index in 0..self.animations.len() {
             self.with_animation(kind, index, frame, |animation, target| {
                 animation.begin_a_frame(frame.seconds);
@@ -569,7 +593,8 @@ impl Flying {
                 animation.end_of_frame(frame, target);
             });
         }
-        let world = kind.world((self.root, self.size), &self.bullets, &self.locals);
+        let mut world = kind.world((self.root, self.size), &self.bullets, &self.locals);
+        self.freed.iter().for_each(|(node, place)| world[*node] = *place);
         self.seen.step(&kind.sight, &world, frame.seconds);
         self.world = world;
     }
@@ -586,7 +611,7 @@ mod tests {
         Drawable, Look, Node, Pictures, Scene, Shot, ShotAnimation, ShotComponent, ShotEvent, ShotEventAction,
         ShotEvents,
     };
-    use sf_maps::{AnimationType, Curve, Key, PhysicsSettings};
+    use sf_maps::{AnimationType, CodeAnimation, Curve, Key, PhysicsSettings};
     use sf_physics::math::{Quat as MathQuat, Transform, vec3};
     use sf_stage::Stage;
 
@@ -613,9 +638,8 @@ mod tests {
         assert!(actual.iter().zip(wanted).all(|(a, e)| (*a - e).abs() < 1e-6), "{actual:?}");
     }
 
-    #[test]
-    fn the_parts_of_a_shot_fly_with_it_and_its_animation_plays_and_ends_as_in_the_game() {
-        let node = |parent, position, scale: f32| Node {
+    fn node(parent: Option<usize>, position: [f32; 3], scale: f32) -> Node {
+        Node {
             name: "part".to_owned(),
             parent,
             active: true,
@@ -625,22 +649,20 @@ mod tests {
             scripts: vec![],
             layer: 0,
             mass: None,
-        };
-        let nodes = vec![node(None, [0.0; 3], 2.0), node(Some(0), [0.0, 1.0, 0.0], 1.0), node(Some(0), [0.0; 3], 1.0)];
-        let drawable = |node| Drawable {
-            node,
-            enabled: true,
-            look: Look::Mesh(None),
-            materials: vec![],
-            layer: 0,
-            order: 0,
-            place_in_file: 0,
-        };
+        }
+    }
+
+    fn drawable(node: usize) -> Drawable {
+        let (look, materials) = (Look::Mesh(None), vec![]);
+        Drawable { node, enabled: true, look, materials, layer: 0, order: 0, place_in_file: 0 }
+    }
+
+    fn rises(play_on_awake: bool, on_end: Vec<ShotEvent>) -> ShotAnimation {
         let key = |time| Key { time, value: 3.0 * time, slope_in: 3.0, slope_out: 3.0 };
-        let grows = sf_maps::CodeAnimation {
+        let own = CodeAnimation {
             animates: AnimationType::Position,
             looping: true,
-            play_on_awake: true,
+            play_on_awake,
             disables_object: false,
             in_real_time: false,
             axes: [false, true, false],
@@ -653,16 +675,17 @@ mod tests {
             on_end: vec![],
             synced: false,
         };
-        let switches =
-            |on| ShotEvent { node: 2, component: ShotComponent::Other, action: ShotEventAction::SetActive(on) };
-        let grows = ShotAnimation { own: grows, on_end: vec![switches(false)], random_value: None, enabled: true };
+        ShotAnimation { own, on_end, random_value: None, enabled: true }
+    }
+
+    fn in_flight(scene: Scene, animations: Vec<Option<ShotAnimation>>, on_hit: ShotEvent) -> (Shots, Brawl, Burst) {
         let mut anatomy = puppet();
         let simulated = anatomy.armory[GUN].shot.clone().expect("the gun shoots");
         let shot = Shot {
-            scene: Scene { nodes, drawables: vec![drawable(1), drawable(2)], ..Scene::default() },
+            scene,
             flights: vec![simulated.flights[0].settings],
-            events: vec![ShotEvents { hit: vec![switches(true)], bounce: vec![] }],
-            animations: vec![None, Some(grows), None],
+            events: vec![ShotEvents { hit: vec![on_hit], bounce: vec![] }],
+            animations,
             seconds: 5.0,
         };
         anatomy.bursts = Arc::new(vec![simulated]);
@@ -670,13 +693,6 @@ mod tests {
         let mut brawl = Brawl::new(anatomy);
         let root = Transform { position: vec3(0.0, 4.0, 6.0), rotation: MathQuat::IDENTITY };
         brawl.make(&mut stage, Source::Effect(0), root, None);
-        let mut shots = Shots::new(&[], &Pictures { effects: vec![shot], ..Pictures::default() }, 0.0);
-        let heights = |shots: &Shots| shots.models().map(|(_, at)| at.translation.y).collect::<Vec<_>>();
-        let is_near = |found: Vec<f32>, wanted: &[f32]| {
-            found.len() == wanted.len() && found.iter().zip(wanted).all(|(found, wanted)| (found - wanted).abs() < 1e-4)
-        };
-        shots.follow(&brawl.volleys, &[], 0.5);
-        assert!(is_near(heights(&shots), &[4.0 + 2.0 * (1.0 + 3.0 * 0.5), 4.0]), "{:?}", heights(&shots));
         let hit = Burst {
             volley: brawl.volleys[0].id,
             source: Source::Effect(0),
@@ -687,6 +703,27 @@ mod tests {
             force_added: None,
             kind: BurstKind::Hit,
         };
+        (Shots::new(&[], &Pictures { effects: vec![shot], ..Pictures::default() }, 0.0), brawl, hit)
+    }
+
+    fn heights(shots: &Shots) -> Vec<f32> {
+        shots.models().map(|(_, at)| at.translation.y).collect()
+    }
+
+    fn is_near(found: &[f32], wanted: &[f32]) -> bool {
+        found.len() == wanted.len() && found.iter().zip(wanted).all(|(found, wanted)| (found - wanted).abs() < 1e-4)
+    }
+
+    #[test]
+    fn the_parts_of_a_shot_fly_with_it_and_its_animation_plays_and_ends_as_in_the_game() {
+        let nodes = vec![node(None, [0.0; 3], 2.0), node(Some(0), [0.0, 1.0, 0.0], 1.0), node(Some(0), [0.0; 3], 1.0)];
+        let scene = Scene { nodes, drawables: vec![drawable(1), drawable(2)], ..Scene::default() };
+        let switches =
+            |on| ShotEvent { node: 2, component: ShotComponent::Other, action: ShotEventAction::SetActive(on) };
+        let animations = vec![None, Some(rises(true, vec![switches(false)])), None];
+        let (mut shots, brawl, hit) = in_flight(scene, animations, switches(true));
+        shots.follow(&brawl.volleys, &[], 0.5);
+        assert!(is_near(&heights(&shots), &[4.0 + 2.0 * (1.0 + 3.0 * 0.5), 4.0]), "{:?}", heights(&shots));
         for _ in 0..2 {
             shots.follow(&brawl.volleys, &[], 0.5);
             shots.follow(&brawl.volleys, &[], 0.5);
@@ -696,5 +733,21 @@ mod tests {
         }
         shots.follow(&brawl.volleys, &[Burst { kind: BurstKind::Neither, ..hit }], 0.0);
         assert_eq!(heights(&shots).len(), 2);
+    }
+
+    #[test]
+    fn a_hit_that_plays_the_moves_of_a_part_starts_what_is_below_it_and_not_what_is_above() {
+        let nodes = vec![node(None, [0.0; 3], 1.0), node(Some(0), [0.0; 3], 1.0), node(Some(1), [0.0; 3], 1.0)];
+        let nodes = [nodes, vec![node(Some(2), [0.0; 3], 1.0)]].concat();
+        let scene = Scene { nodes, drawables: vec![drawable(1), drawable(3)], ..Scene::default() };
+        let plays = ShotEvent { node: 2, component: ShotComponent::PlayMoves, action: ShotEventAction::Go };
+        let animations = vec![None, Some(rises(false, vec![])), None, Some(rises(false, vec![]))];
+        let (mut shots, brawl, hit) = in_flight(scene, animations, plays);
+        shots.follow(&brawl.volleys, &[], 0.25);
+        assert!(is_near(&heights(&shots), &[4.0, 4.0]), "{:?}", heights(&shots));
+        shots.follow(&brawl.volleys, &[hit], 0.0);
+        shots.follow(&brawl.volleys, &[], 0.25);
+        let [above, below] = heights(&shots)[..] else { panic!("two parts are drawn") };
+        assert!(is_near(&[above], &[4.0]) && below > 4.5, "{above} {below}");
     }
 }

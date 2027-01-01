@@ -376,6 +376,9 @@ impl Brawl {
                     Happening::Carry { body, by } => self.carry(stage, body, by),
                     Happening::Called { node, action } => self.act_for_a_device(stage, id, node, action),
                     Happening::Gone { node: 0 } => self.unmake(stage, id),
+                    Happening::PlayedOneShot { .. }
+                    | Happening::PlayedParticles { .. }
+                    | Happening::StoppedParticles { .. } => self.news.push(News::OfADevice { device: id, what }),
                     _ => {}
                 }
             }
@@ -415,6 +418,9 @@ impl Brawl {
                 }
             }
             CallAction::DamageEvent | CallAction::ForceEvent => self.call_the_target(stage, (id, node), action),
+            CallAction::PlaySound | CallAction::PlayOneShot { .. } => {
+                self.news.push(News::OfADevice { device: id, what: Happening::Called { node, action } });
+            }
             _ => {}
         }
     }

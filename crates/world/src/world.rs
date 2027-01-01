@@ -169,7 +169,11 @@ impl World {
                     let map = self.brawl.levels.get(&MAP);
                     self.map_infos.extend(map.map(|map| map.map_info_of_a_choice(node, &chosen)));
                 }
-                News::AsksForASpawn { .. } | News::Happened { .. } | News::BossWeaponIsGone { .. } => {}
+                News::AsksForASpawn { .. }
+                | News::Happened { .. }
+                | News::OfADevice { .. }
+                | News::OfAShot { .. }
+                | News::BossWeaponIsGone { .. } => {}
             }
         }
     }
