@@ -109,7 +109,12 @@ mod tests {
         elements[1].frame = frame(ALL_AROUND, [-1057.9934, -540.0], [-2195.7, -1172.6]);
         elements[2].frame = frame(UPPER_RIGHT, [1579.5, 874.999_94], [586.0, 308.0]);
         elements[2].scale = [0.734; 3];
-        let canvas = PreviewCanvas { screen: Screen { elements }, follower: 1, multiplier: 54.000_053, image: 2 };
+        let canvas = PreviewCanvas {
+            screen: Screen { elements, ..Screen::default() },
+            follower: 1,
+            multiplier: 54.000_053,
+            image: 2,
+        };
         let mut own = MapPicture::new(canvas);
         assert_eq!(own.corners(Vec3::ZERO, [1920, 1080]), None);
         own.is_shown = true;

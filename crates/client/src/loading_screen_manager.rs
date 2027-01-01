@@ -238,7 +238,7 @@ mod tests {
             let mut img = Element { picture: Some(picture()), ..element(None, "img") };
             img.picture = img.picture.map(|own| sf_maps::draw::Picture { color: [1.0, 1.0, 1.0, 0.0], ..own });
             let text = Element { label: Some(label()), is_active: false, ..element(None, "error") };
-            let mut board = Board::with(Screen { elements: vec![img, text] }, &[], HashMap::new());
+            let mut board = Board::with(Screen { elements: vec![img, text], ..Screen::default() }, &[], HashMap::new());
             let mut own = LoadingScreenManager::new(&board, 0, 1);
             for _ in 0..120 {
                 let seconds = dice.of(&[1.0, 2.0, 8.0]) / 64.0;

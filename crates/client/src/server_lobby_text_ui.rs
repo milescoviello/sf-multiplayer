@@ -30,7 +30,7 @@ mod tests {
             let types = [LobbyType::Private, LobbyType::FriendsOnly, LobbyType::Public, LobbyType::Invisible];
             let lobby_type = dice.of(&types);
             let text = Element { label: Some(label()), ..element(None, "wait") };
-            let mut board = Board::with(Screen { elements: vec![text] }, &[], HashMap::new());
+            let mut board = Board::with(Screen { elements: vec![text], ..Screen::default() }, &[], HashMap::new());
             on_enable(&mut board, 0, lobby_type);
             answers.say(format_args!("{} {}", lobby_type.name(), board.label(0).expect("a text").text));
         });

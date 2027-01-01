@@ -161,7 +161,7 @@ mod tests {
         let mut elements = vec![element(None, "page"), element(Some(0), "line")];
         (elements[0].frame, elements[0].scale) = (frame([0.0; 2], [100.0; 2]), [0.5; 3]);
         elements[1].frame = frame([3.0, 7.0], [-20.0, -96.0]);
-        let mut board = Board::with(Screen { elements }, &[], HashMap::new());
+        let mut board = Board::with(Screen { elements, ..Screen::default() }, &[], HashMap::new());
         board.move_to(1, [12.0, -3.0, 0.25]);
         board.set_rect_width(1, 31.0);
         assert_eq!((board.world_position(1).to_array(), board.width(1)), ([12.0, -3.0, 0.25], 31.0));

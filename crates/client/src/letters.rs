@@ -238,13 +238,13 @@ fn largest(least: f32, most: f32, fits: impl Fn(f32) -> bool) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use glam::Vec2;
     use sf_maps::draw::{Along, Font, Glyph, Label, Upward};
 
     use super::{Corner, lay, place_of_a_letter};
 
-    fn font() -> Font {
+    pub fn font() -> Font {
         let glyph = |advance: f32| Glyph {
             from_the_top_left: [2.0, 2.0],
             size: [8.0, 10.0],
@@ -265,7 +265,7 @@ mod tests {
         }
     }
 
-    fn label(text: &str) -> Label {
+    pub fn label(text: &str) -> Label {
         Label {
             text: text.into(),
             font: 0,

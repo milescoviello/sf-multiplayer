@@ -3,17 +3,15 @@ use std::error::Error;
 use sf_characters::START;
 use sf_game::{Game, LobbyType};
 use sf_maps::draw::Art;
-use sf_physics::math::Vec3;
 use sf_stage::{Frame, Level};
 
 use crate::board::Board;
-use crate::fight::drawn;
+use crate::fight::local;
 use crate::server_lobby_text_ui;
 
 struct InTheScene {
     element: usize,
     node: usize,
-    start: Vec3,
     has_a_body: bool,
 }
 
@@ -41,7 +39,7 @@ impl Canvas {
         let found = below.filter_map(|node| {
             let element = self.board.find(&scene.tree.nodes[node].name).filter(|element| *element != 0)?;
             let has_a_body = scene.added.bodies[node].is_some();
-            Some(InTheScene { element, node, start: scene.place_of(node).position, has_a_body })
+            Some(InTheScene { element, node, has_a_body })
         });
         self.in_the_scene = found.collect();
     }
@@ -50,9 +48,8 @@ impl Canvas {
         for own in &self.in_the_scene {
             let is_gone = own.has_a_body && scene.added.bodies[own.node].is_none();
             self.board.show(own.element, scene.tree.nodes[own.node].active && !is_gone);
-            let place = scene.place_of(own.node).position;
-            if (own.has_a_body || self.is_moved_by_the_scene) && place != own.start {
-                self.board.hold_at(own.element, drawn(place));
+            if own.has_a_body || self.is_moved_by_the_scene {
+                self.board.place(own.element, local(&scene.tree.nodes[own.node]));
             }
         }
     }

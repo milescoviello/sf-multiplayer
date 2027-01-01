@@ -204,7 +204,7 @@ mod tests {
             let mut players = Players { torsos: BTreeMap::new(), made: 0, shows_ping: dice.roll(2) == 0 };
             let state_animation = Some(state_animation());
             let name = Element { label: Some(label()), state_animation, ..element(None, "name") };
-            let screen = Screen { elements: vec![name; 4] };
+            let screen = Screen { elements: vec![name; 4], ..Screen::default() };
             let mut board = Board::with(screen, &[], HashMap::new());
             let colors: Vec<[f32; 4]> = (0..4).map(|_| [0; 4].map(|_| dice.roll(5) as f32 / 4.0)).collect();
             let mut own = OnlinePlayerUI::awake(&mut board, vec![0, 1, 2, 3], &colors);

@@ -118,7 +118,7 @@ fn menu([saved_weapons, saved_maps]: [&str; 2]) -> Menu {
     let nothing = Panel { menu: 0, animation: 0 };
     let parts = PauseMenu {
         update_order: vec![],
-        screen: Screen { elements: builder.elements },
+        screen: Screen { elements: builder.elements, ..Screen::default() },
         options_buttons: vec![],
         arrows: vec![],
         keybinding_handler: Keybindings::default(),
