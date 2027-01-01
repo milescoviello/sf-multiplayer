@@ -16,7 +16,7 @@ use crate::gestures::Gesture;
 use crate::place::{facing, matrix_of};
 use crate::weapons::{Model, Thing};
 
-pub type Limbs = [Affine3A; Limb::ALL.len()];
+pub type Limbs = [Object; Limb::ALL.len()];
 
 pub const OF_A_LEVEL: u64 = 1 << 61;
 
@@ -94,9 +94,17 @@ impl<'a> Fight<'a> {
         self.seats.iter().find(|seat| seat.fighter == fighter).map(|seat| seat.slot)
     }
 
+    fn object(&self, body: BodyId, scale: math::Vec3) -> Object {
+        let (scene, world) = (&self.stage.scene, Object::world());
+        let own = Local { scale, ..scene.local_of_the_object(body) };
+        scene.parents.get(&body).unwrap_or(&world).holding(own)
+    }
+
     pub fn limbs(&self, slot: u8) -> Option<Limbs> {
         let bodies = &self.fighter(slot)?.bodies;
-        Some(Limb::ALL.map(|limb| self.place_of(bodies[limb as usize])))
+        let Anatomy { tree, nodes, .. } = &self.brawl.anatomy;
+        let limb = |limb: usize| self.object(bodies[limb], local(&tree.nodes[nodes[limb]]).scale);
+        Some(Limb::ALL.map(|own| limb(own as usize)))
     }
 
     pub fn is_hurt(&self, slot: u8) -> bool {
@@ -104,11 +112,11 @@ impl<'a> Fight<'a> {
     }
 
     pub fn torso(&self, slot: u8) -> Option<Vec3> {
-        Some(self.limbs(slot)?[Limb::Torso as usize].translation.into())
+        self.limb(slot, Limb::Torso)
     }
 
     pub fn head(&self, slot: u8) -> Option<Vec3> {
-        Some(self.limbs(slot)?[Limb::Head as usize].translation.into())
+        self.limb(slot, Limb::Head)
     }
 
     fn limb(&self, slot: u8, limb: Limb) -> Option<Vec3> {

@@ -102,12 +102,12 @@ fn two_players_on_one_computer_fight_and_the_next_map_comes() {
     }
     let players = playing.view.players_shown(&playing.game);
     assert_eq!(players.iter().map(|player| player.color[0]).collect::<Vec<_>>(), [1.0, 0.0]);
-    let before = players[0].limbs[0].translation;
+    let before = players[0].limbs[0].place().position;
     playing.press(KeyCode::KeyD, true);
     (0..30).for_each(|_| assert_eq!(playing.step(FRAME), None));
     playing.press(KeyCode::KeyD, false);
     let players = playing.view.players_shown(&playing.game);
-    assert!((players[0].limbs[0].translation - before).length() > 0.5, "the first one walks");
+    assert!((players[0].limbs[0].place().position - before).magnitude() > 0.5, "the first one walks");
     playing.view.take_noises();
     let head_before = playing.view.players_shown(&playing.game)[1].head;
     let Game { brawl, stage, .. } = &mut playing.game;

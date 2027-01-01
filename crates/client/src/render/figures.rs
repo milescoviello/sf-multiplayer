@@ -106,23 +106,16 @@ impl Figures {
     pub fn draws(&self, drawing: &mut Drawing<'_>, players: &[Player], camera: &CameraMatrices) -> Vec<Draw> {
         let mut draws = Vec::new();
         for player in players {
-            let pose = self.figure.posed(&player.limbs);
-            self.add_lines(drawing, (player, &pose), camera, &mut draws);
-            draws.extend(self.head(drawing, player, &pose));
+            self.add_lines(drawing, player, camera, &mut draws);
+            draws.extend(self.head(drawing, player));
         }
         draws
     }
 
-    fn add_lines(
-        &self,
-        drawing: &mut Drawing<'_>,
-        (player, pose): (&Player, &[Affine3A]),
-        camera: &CameraMatrices,
-        draws: &mut Vec<Draw>,
-    ) {
+    fn add_lines(&self, drawing: &mut Drawing<'_>, player: &Player, camera: &CameraMatrices, draws: &mut Vec<Draw>) {
         let own = Ink { material: player.material, queue: SPRITE_QUEUE, shading: FLAT.shading };
         let faded = |[red, green, blue, alpha]: [f32; 4]| [red, green, blue, alpha * player.fade_sprite.alpha];
-        for (layer, stroke) in self.figure.lines(pose, player.material, player.is_hurt) {
+        for (layer, stroke) in self.figure.lines(&player.limbs, player.material, player.is_hurt) {
             let outline = stroke.outline(camera);
             let (ink, color) = match &self.hurt {
                 Some((ink, color)) if stroke.material == Some(ink.material) => (ink, *color),
@@ -143,8 +136,8 @@ impl Figures {
         }
     }
 
-    fn head(&self, drawing: &mut Drawing<'_>, player: &Player, pose: &[Affine3A]) -> Option<Draw> {
-        let (shape, world) = self.head.as_ref().zip(self.figure.head_at(pose, player.head))?;
+    fn head(&self, drawing: &mut Drawing<'_>, player: &Player) -> Option<Draw> {
+        let (shape, world) = self.head.as_ref().zip(self.figure.head_at(player.head))?;
         let own = SetColorWhenDamaged { is_red: player.is_hurt };
         let [red, green, blue, alpha] = own.sprite_color(player.color);
         let color = [red, green, blue, alpha * player.fade_sprite.alpha].map(in_a_byte);

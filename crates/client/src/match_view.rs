@@ -7,7 +7,7 @@ use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening as Heard, MapSound};
 
 use crate::announcer::Announcer;
-use crate::fight::{Fight, OF_A_LEVEL, drawn, flat, placed};
+use crate::fight::{Fight, OF_A_LEVEL, drawn, flat};
 use crate::gestures::Gesture;
 use crate::map_sounds::{MapSounds, OneShotOnTheMap};
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
@@ -403,7 +403,7 @@ impl MatchView {
         for (fighter, places) in &game.places_before_the_flight {
             let index = game.controller_handler.players.iter().position(|player| player.fighter == *fighter);
             if let Some(player) = index.and_then(|index| players.get_mut(index)) {
-                player.limbs = places.map(placed);
+                player.limbs = std::array::from_fn(|limb| player.limbs[limb].moved_to(&places[limb]));
             }
         }
         players
