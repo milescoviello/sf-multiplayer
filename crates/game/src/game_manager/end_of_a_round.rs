@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use sf_characters::{AchievementData, EAchievement, MAP, START};
 use sf_maps::{Body, Destructible, Node, Part, Tree, UnityRandom};
+use sf_physics::math::Vec3;
 use sf_protocol::p2p::read_message;
 use sf_protocol::{MsgType, SteamId};
 
@@ -11,7 +12,8 @@ use crate::dice::Dice;
 use crate::invented::{EDGE, files};
 use crate::network_player::NetworkPlayer;
 use crate::options_holder::WeaponsSpawn;
-use crate::travel::Routine;
+use crate::steam::SteamRequest;
+use crate::travel::{Moving, Routine};
 use crate::{ConnectedClientData, Controls, Game, Happening, MapWrapper, OnScreen};
 
 const DEVICES: [Device; 4] = [Device::Keyboard, Device::Gamepad(0), Device::Gamepad(1), Device::Gamepad(2)];
@@ -242,5 +244,40 @@ fn a_host_ends_a_round_as_in_the_game() {
             answers.say(list(round.players.iter().map(|player| yes(players[player].is_active))));
             round.tell(answers);
         }
+    });
+}
+
+#[test]
+fn a_restart_begins_as_the_first_start_did_as_in_the_game() {
+    compare("GameManager.RestartGame", |dice, answers| {
+        dice.roll(1_000_000);
+        let mut game = Game::new(Arc::new(files()), 1).expect("the invented files have a start scene");
+        game.happened.clear();
+        let network = &mut game.multiplayer_manager;
+        network.matchmaking_handler.is_network_match = dice.chance();
+        network.matchmaking_handler.lobby = LOBBY;
+        game.manager.still_in_menu = dice.chance();
+        game.is_paused = dice.chance();
+        game.manager.in_fight = dice.chance();
+        let to_be_moved = dice.roll(3) as usize;
+        game.manager.moving = (0..to_be_moved).map(|player| Moving::begin(player, Vec3::ZERO, Vec3::ZERO)).collect();
+        game.time.time_scale = dice.of(&[0.0, 0.5, 1.0]);
+        game.time.manager_time = dice.of(&[0.25, 1.0]);
+        game.time.pause_time = dice.of(&[0.0, 1.0]);
+        game.stage.has_played = dice.chance();
+        game.restart_game();
+        if matches!(game.steam_requests[..], [SteamRequest::LeaveLobby(LOBBY)]) {
+            answers.say("disconnects no");
+        }
+        if matches!(game.happened.last(), Some(Happening::OnScreen(OnScreen::Restarts))) {
+            answers.say("loads level 0");
+        }
+        answers.ask("RestartGame", Some("nothing".into()));
+        let [still_in_menu, is_paused, in_fight, has_played] =
+            [game.manager.still_in_menu, game.is_paused, game.manager.in_fight, game.stage.has_played].map(yes);
+        let moved = game.manager.moving.len();
+        let times = [game.time.time_scale, game.time.manager_time, game.time.pause_time];
+        let times = times.map(|time| format!("{:08x}", time.to_bits())).join(" ");
+        answers.say(format_args!("{still_in_menu} {is_paused} {in_fight} {moved} {times} {has_played}"));
     });
 }

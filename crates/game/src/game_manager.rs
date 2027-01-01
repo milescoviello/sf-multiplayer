@@ -10,6 +10,7 @@ use crate::controller_handler::Device;
 use crate::elsewhere::OnScreen;
 use crate::game::{Game, Happening};
 use crate::map_wrapper::{MapType, MapWrapper};
+use crate::matchmaking_handler;
 use crate::options_holder::WeaponsSpawn;
 use crate::travel::{Maps, Moving, Routine};
 
@@ -487,6 +488,19 @@ impl Game {
         if self.manager.count_down.is_counting() {
             self.manager.routines.push(Routine::Count);
         }
+    }
+
+    pub fn restart_game(&mut self) {
+        if self.is_network_match() {
+            matchmaking_handler::disconnect(self, false);
+        }
+        self.show(OnScreen::Restarts);
+        self.manager.still_in_menu = true;
+        self.is_paused = false;
+        self.manager.in_fight = false;
+        self.manager.moving.clear();
+        (self.time.time_scale, self.time.manager_time, self.time.pause_time) = (1.0, 1.0, 1.0);
+        self.stage.has_played = true;
     }
 
     pub(crate) fn stop_the_countdown(&mut self) {

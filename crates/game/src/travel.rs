@@ -113,6 +113,12 @@ pub struct Moving {
     is_new: bool,
 }
 
+impl Moving {
+    pub(crate) fn begin(player: usize, target_position: Vec3, movement_direction: Vec3) -> Self {
+        Self { player, target_position, movement_direction, t: 0.0, is_new: true }
+    }
+}
+
 impl Game {
     pub(crate) fn move_the_maps(&mut self) {
         let Maps { following, global_position, .. } = &self.manager.maps;
@@ -447,7 +453,7 @@ impl Game {
         self.disarm_players();
         self.brawl.fighters[player].set_collision(&mut self.stage, false);
         let movement_direction = target_position + ONE_ABOVE - self.hip(player);
-        self.manager.moving.push(Moving { player, target_position, movement_direction, t: 0.0, is_new: true });
+        self.manager.moving.push(Moving::begin(player, target_position, movement_direction));
     }
 
     fn disarm_players(&mut self) {

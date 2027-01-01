@@ -305,3 +305,4 @@ OrigoMeBro	20	62e093a2fd6a3047
 PunchForce.PlayPunchSound	60	6dd4f6020cfe4e57
 PunchForce.HitStop	60	d12735cb2f1a452c
 CombinedMesh	300	44e25234edaa4d66
+GameManager.RestartGame	60	e539dc9a0e7f1ab7
