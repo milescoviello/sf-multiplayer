@@ -5,7 +5,7 @@ use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
 use sf_maps::{CallAction, NodeId};
-use sf_physics::math::{self, Transform};
+use sf_physics::math;
 use sf_physics::unity::{Local, Object};
 use sf_stage::Happening;
 
@@ -43,7 +43,7 @@ pub struct Made {
     pub saw: Option<Saw>,
     pub thing: Thing,
     pub root: Object,
-    pub bodies: Vec<Option<Transform>>,
+    pub bodies: Vec<Option<Object>>,
     pub is_hurting: bool,
     pub size: f32,
     pub hole: Option<f32>,
@@ -80,7 +80,7 @@ impl Made {
         }
     }
 
-    fn place_of_the_body(&self, number: Option<usize>) -> Option<&Transform> {
+    fn body(&self, number: Option<usize>) -> Option<&Object> {
         self.bodies.get(number?)?.as_ref()
     }
 }
@@ -297,18 +297,20 @@ impl Kind {
                 let hanging = parent.map_or_else(|| Object::new(own, []), |parent| objects[parent].holding(own));
                 let stretched =
                     |object: &Object| object.with_scale(object.own().scale.multiply(self.stretched(node, made)));
-                match made.place_of_the_body(self.bodies.iter().position(|body| *body == node)) {
+                match made.body(self.bodies.iter().position(|body| *body == node)) {
                     _ if node == 0 => stretched(&made.root.with_scale(own.scale)),
-                    Some(place) => stretched(&Object::alone(place).with_scale(hanging.scale())),
+                    Some(body) => stretched(&body.with_scale(own.scale)),
                     None => stretched(&hanging),
                 }
             });
             objects.push(object);
         }
-        let mut world: Vec<Affine3A> = objects.iter().map(matrix_of).collect();
         for (node, target) in &self.follows {
-            world[*node].translation = world[*target].translation;
+            let above = self.sight.parents[*node].map_or_else(Object::world, |parent| objects[parent].clone());
+            let position = above.inverse_point(objects[*target].place().position);
+            objects[*node] = above.holding(Local { position, ..objects[*node].own() });
         }
+        let mut world: Vec<Affine3A> = objects.iter().map(matrix_of).collect();
         for (beam, end) in &self.beam_ends {
             world[*end].translation = world[*beam].transform_point3(Vec3::Z).into();
         }
@@ -493,7 +495,7 @@ mod tests {
     use sf_physics::unity::Object;
     use sf_stage::Happening;
 
-    use super::{Devices, LevelNow, Made, Saw, Thing, children_first};
+    use super::{Devices, LevelNow, Made, Saw, Thing, children_first, matrix_of};
     use crate::particles::Obstacles;
     use crate::particles::tests::{billboard, rain};
 
@@ -639,6 +641,24 @@ mod tests {
         devices.follow(&[Made::new(1, thing, root)], &[], 0.1, &Obstacles::default());
         let height = devices.shown[&1].world[1].translation.y;
         assert_eq!((height, (height * 1_048_576.0).fract()), ((-10.123_456 - 0.52) + 8.0, 0.0));
+    }
+
+    #[test]
+    fn a_part_with_a_body_still_hangs_from_where_its_object_appeared() {
+        let heavy = Node { mass: Some(1.0), ..node(Some(0), true) };
+        let skin = Node { position: [0.0, -0.103, -1.175], ..node(Some(1), true) };
+        let begins = Node { scale: [0.5; 3], ..node(None, true) };
+        let nodes = vec![begins, heavy, skin, node(Some(0), true)];
+        let scene = Scene { nodes, follows: vec![(3, 1)], ..Scene::default() };
+        let thing = Thing::Made(Source::Effect(0));
+        let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
+        let root = at(vec3(0.4, 6.373_64, -12.279_23)).with_scale(vec3(0.5, 0.5, 0.5));
+        let body = root.holding(at(vec3(0.0, -14.990_14, -6.232_59)).own());
+        let made = Made { bodies: vec![Some(body.clone())], ..Made::new(1, thing, root.clone()) };
+        devices.follow(&[made], &[], 0.1, &Obstacles::default());
+        let skin = body.holding(at(vec3(0.0, -0.103, -1.175)).own());
+        let follower = root.holding(at(root.inverse_point(body.place().position)).own());
+        assert_eq!(devices.shown[&1].world[1..], [body, skin, follower].map(|object| matrix_of(&object)));
     }
 
     #[test]
