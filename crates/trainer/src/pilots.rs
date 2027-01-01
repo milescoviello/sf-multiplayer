@@ -7,9 +7,9 @@ use crate::arena::{Arena, no_aims};
 use crate::diary::Diary;
 use crate::eyes::Eyes;
 use crate::head::{Fighter, Head};
-use crate::outcome::fighter_in;
 use crate::settings::{FRAMES_A_SECOND, Settings};
-use crate::thinker::Moment;
+use crate::thinker::{Moment, Punctuality};
+use crate::view::can_move;
 
 pub struct Pilots {
     heads: Vec<Head>,
@@ -54,6 +54,14 @@ impl Pilots {
         is_time
     }
 
+    pub fn punctuality(&self) -> Punctuality {
+        let all = self.heads.iter().map(Head::punctuality);
+        all.fold(Punctuality::default(), |sum, own| Punctuality {
+            in_time: sum.in_time + own.in_time,
+            late: sum.late + own.late,
+        })
+    }
+
     pub fn frames_a_second(&self) -> f32 {
         1.0 / self.seconds_per_frame
     }
@@ -87,7 +95,7 @@ impl Pilots {
     fn look_ahead(&mut self, game: &Game, (head, seat): (usize, usize), is_new: bool) {
         let frame = self.seconds_per_frame.max(f32::MIN_POSITIVE);
         let seconds = (self.seconds_until_the_next / frame).round().max(1.0) * frame;
-        if fighter_in(game, seat).info.is_dead || !self.heads[head].is_time_to_begin(seconds - frame) {
+        if !can_move(game, seat) || !self.heads[head].is_time_to_begin(seconds - frame) {
             return;
         }
         let arena = self.arena_around(game);
@@ -118,7 +126,7 @@ impl Pilots {
             diary.turn_the_page(&arena);
         }
         for (head, seat) in seats {
-            if !fighter_in(game, seat).info.is_dead {
+            if can_move(game, seat) {
                 (self.choices[seat], self.aims[seat]) = self.heads[head].choose(&arena, seat, &mut self.random);
             }
         }

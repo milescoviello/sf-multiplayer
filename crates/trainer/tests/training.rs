@@ -261,6 +261,7 @@ fn settings() -> Settings {
                 decisions_held: 1,
                 threads: 1,
                 most_frames_a_second: 60.0,
+                until: None,
             },
             ..SchoolSettings::default()
         },

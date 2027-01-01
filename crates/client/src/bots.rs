@@ -11,6 +11,7 @@ use sf_trainer::foresight::Foresight;
 use sf_trainer::head::Fighter;
 use sf_trainer::outcome::seat_of;
 use sf_trainer::pilots::Pilots;
+use sf_trainer::thinker::Punctuality;
 
 const NEWEST: &str = "newest.bot";
 const FIGHTS: &str = "fights";
@@ -154,6 +155,10 @@ impl Bots {
 
     fn thinks(&self) -> bool {
         matches!(self.other, Other::Itself { thinks: true } | Other::Me { thinks: true })
+    }
+
+    pub fn punctuality(&self) -> Punctuality {
+        self.pilots.punctuality()
     }
 
     pub fn caption(&self) -> String {

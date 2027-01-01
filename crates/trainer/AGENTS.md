@@ -37,6 +37,9 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
   skipping to the decision had used up its clock, so the move that was judged lasted one frame instead of eight.
 - **Count the answers that come in time, at several frame rates.** At 60 frames a second none of 600 did, because one late answer
   held back all that followed. The wins did not show it.
+- **Count them on the heaviest maps as well.** A plan takes 6 ms on most maps, with eight threads, and 38 to 59 on maps 11, 12, 87
+  and 89, where hundreds of things lie. In two fights of three 99.8 % came in time, and on these maps 18 to 56 %. So a plan ends
+  at its deadline: every idea gets its first try before any gets its second, and the best so far counts. Now 98 to 99.5 %.
   Build a window for players with full optimization: without it 11 % of the decisions came too late with two fighters, 45 %
   with three.
 
@@ -131,7 +134,8 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Futures at 60 frames a second in a game that runs at 240: 67 % instead of 78 %. Frames are cheap, because the physics has steps of
   its own, and for the same reason a training does not get faster without the fights at 1,000 frames a second.
 - Changing its mind in the middle of a decision: 44 to 54, and 50 to 50 or 44 to 55 when the other idea had to be clearly better. It
-  broke off half of its blocks. Some credit for the plan it follows already: 62 to 57.
+  broke off half of its blocks. Some credit for the plan it follows already: 363 to 323 in all, in
+  fights with three sizes of it, and none of them clearly ahead.
 - A network of 512 x 512 instead of 256 x 256, widened so that it played the same at first: 50.0 to 49.5 % after 2.5 hours.
 - An extra taste for weapons when thinking ahead, and an aim that never leaves the enemy: no difference.
 - Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it.

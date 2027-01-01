@@ -7,6 +7,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In the client without Unity, the picture behind the open menu is blurred as in the game. It was sharp and only darker.
 
+## 2027-01-01: bots think in time on every map
+
+- In `--bots` matches the thinking bots also keep up on maps with hundreds of loose things, such as the ones with hanging
+  platforms. There they answered too late for seconds at a time and fought without thinking ahead.
+- The frames in which such a map slides in are up to three times as fast.
+
 ## 2027-01-01: signs and names to the last pixel
 
 - In the client without Unity, the letters of signs, names and counters stand exactly where the game has them, also while the

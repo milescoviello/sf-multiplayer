@@ -38,6 +38,13 @@ pub struct Thinker {
     asked: u64,
     has_asked: bool,
     patience: Patience,
+    pub punctuality: Punctuality,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Punctuality {
+    pub in_time: u32,
+    pub late: u32,
 }
 
 pub fn think_about(
@@ -62,20 +69,34 @@ pub fn think_about(
 struct Patience {
     seconds_per_decision: f32,
     usually_takes: f32,
+    goes_on_for: f32,
     share: f32,
 }
 
 impl Patience {
     const MOST_OF_A_DECISION: f32 = 0.8;
+    const FORGETS: f32 = 0.02;
 
     fn note(&mut self, took: Duration) {
-        const FORGETS: f32 = 0.02;
         const LEAST: f32 = 0.25;
         const WINS_BACK: f32 = 1.05;
         let took = took.as_secs_f32();
-        self.usually_takes = took.max(self.usually_takes + (took - self.usually_takes) * FORGETS);
+        self.usually_takes = took.max(self.usually_takes + (took - self.usually_takes) * Self::FORGETS);
         let fits = Self::MOST_OF_A_DECISION * self.seconds_per_decision / took.max(1e-4);
         self.share = (self.share * fits.min(WINS_BACK)).clamp(LEAST, 1.0);
+    }
+
+    fn note_the_end(&mut self, went_on_for: Duration) {
+        let went_on_for = went_on_for.as_secs_f32();
+        self.goes_on_for = went_on_for.max(self.goes_on_for + (went_on_for - self.goes_on_for) * Self::FORGETS);
+    }
+
+    // The futures look at the clock between two of their decisions, and 16 copies of a map with 500 bodies take a while to go.
+    fn allows(&self, seconds: f32) -> Duration {
+        const SPARE: f32 = 1.25;
+        const A_MOMENT: f32 = 0.001;
+        const LEAST: f32 = 0.3;
+        Duration::from_secs_f32((seconds - SPARE * self.goes_on_for - A_MOMENT).max(LEAST * seconds))
     }
 
     fn begins_before(&self) -> f32 {
@@ -98,22 +119,34 @@ impl Thinker {
         let (says, answers) = channel();
         let thinks = Arc::clone(&bot);
         let seconds_per_decision = bot.about.settings.seconds_per_decision();
-        let patience = Patience { seconds_per_decision, usually_takes: seconds_per_decision, share: 1.0 };
+        let patience =
+            Patience { seconds_per_decision, usually_takes: seconds_per_decision, goes_on_for: 0.0, share: 1.0 };
         std::thread::spawn(move || {
             let (mut mind, mut random) = (Mind::of(&thinks.network), fastrand::Rng::with_seed(seed));
             let mut patience = patience;
             for Question { number, moment, seat } in asked {
                 let began = Instant::now();
-                let foresight = patience.shorten(foresight);
+                let until = began + patience.allows(moment.seconds);
+                let foresight = Foresight { until: Some(until), ..patience.shorten(foresight) };
                 let choice = think_about(moment, seat, &thinks.network, &foresight, &mut mind, &mut random);
                 let took = began.elapsed();
                 patience.note(took);
+                patience.note_the_end(until.elapsed());
                 if says.send(Answer { number, choice, took }).is_err() {
                     return;
                 }
             }
         });
-        Self { mind: Box::new(Mind::of(&bot.network)), bot, questions, answers, asked: 0, has_asked: false, patience }
+        Self {
+            mind: Box::new(Mind::of(&bot.network)),
+            bot,
+            questions,
+            answers,
+            asked: 0,
+            has_asked: false,
+            patience,
+            punctuality: Punctuality::default(),
+        }
     }
 
     pub fn is_time_to_begin(&self, seconds_left_in_the_next_frame: f32) -> bool {
@@ -138,7 +171,10 @@ impl Thinker {
     }
 
     pub fn choose(&mut self, arena: &Arena, seat: usize, random: &mut fastrand::Rng) -> (Choice, Aims) {
-        let choice = self.answer().unwrap_or_else(|| {
+        let thought = self.answer();
+        let Punctuality { in_time, late } = &mut self.punctuality;
+        *if thought.is_some() { in_time } else { late } += 1;
+        let choice = thought.unwrap_or_else(|| {
             arena.look(seat, &mut self.mind.features);
             draw(self.mind.think(&self.bot.network, arena.urge(seat)).0, random).0
         });
@@ -149,7 +185,7 @@ impl Thinker {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use sf_game::invented::files;
 
@@ -160,6 +196,7 @@ mod tests {
     use crate::eyes::Eyes;
     use crate::foresight::Foresight;
     use crate::network::Network;
+    use crate::rollout::Mind;
     use crate::settings::Settings;
     use crate::starts::Starts;
 
@@ -196,7 +233,8 @@ mod tests {
 
     #[test]
     fn it_thinks_less_when_it_is_late_and_begins_as_late_as_it_can() {
-        let mut patience = Patience { seconds_per_decision: 1.0 / 30.0, usually_takes: 1.0 / 30.0, share: 1.0 };
+        let mut patience =
+            Patience { seconds_per_decision: 1.0 / 30.0, usually_takes: 1.0 / 30.0, goes_on_for: 0.0, share: 1.0 };
         patience.note(Duration::from_millis(65));
         let hurried = patience.shorten(Foresight::default());
         assert!(hurried.ideas <= 4 && hurried.forced_ideas == 2, "{hurried:?}");
@@ -206,5 +244,28 @@ mod tests {
         assert!((0.008..0.013).contains(&patience.begins_before()), "{patience:?}");
         patience.note(Duration::from_millis(14));
         assert!(patience.begins_before() > 0.018, "one slow answer is enough to begin earlier");
+    }
+
+    #[test]
+    fn it_stops_early_enough_for_what_still_comes_after_the_end() {
+        let mut patience = Patience { seconds_per_decision: 0.033, usually_takes: 0.033, goes_on_for: 0.0, share: 1.0 };
+        assert!(patience.allows(0.03) > Duration::from_millis(28));
+        patience.note_the_end(Duration::from_millis(8));
+        assert!(patience.allows(0.03) < Duration::from_millis(20), "{patience:?}");
+        assert!(patience.allows(0.008) > Duration::from_millis(2), "a little time is always left");
+        (0..300).for_each(|_| patience.note_the_end(Duration::ZERO));
+        assert!(patience.allows(0.03) > Duration::from_millis(28), "{patience:?}");
+    }
+
+    #[test]
+    fn without_any_time_the_first_idea_of_the_network_counts() {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let game = Starts::new(&Arc::new(files()), &[(2, 1)], 1, random).and_then(|starts| starts.choose(2, random));
+        let arena = Arena::around(game.expect("a fight"), &Settings::default(), Eyes::default(), 60.0, 5);
+        let network = Network::new(shape(&Settings { hidden: [4, 4], ..Settings::default() }), random);
+        let late = Foresight { until: Some(Instant::now()), ..Foresight::default() };
+        let decision = late.plan(&arena, 0, &network, &mut Mind::of(&network), random);
+        assert!(decision.ideas.iter().all(|idea| idea.worth == f32::NEG_INFINITY));
+        assert_eq!(decision.best(), decision.ideas[0].choice);
     }
 }
