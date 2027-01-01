@@ -139,6 +139,9 @@ Read in the game's code and measured. Lengths are in units of the game.
 | Bare hands, the enemy has a gun | One block after the other in its sight, punch within 3 | 58 %, running at it 41 % |
 | A gun, the enemy within 8 | Throw it | 51.5 %, keeping it 39.5 % |
 
+Most guns, not all: kept in the hand the M16 wins 90 instead of 78 %, and AK, beam and pumpkin gun 77 to 81 instead of 74 to 77 when they
+are thrown only from within 4 (`is_thrown_within` in `weapons.rs`, 400 fights each).
+
 With a gun and the enemy far away, keep away and fire each time the barrel points at it, and only then: 55 % of the shots hit
 instead of 26 %. With no weapon there yet, wait high up where the next one falls.
 
@@ -198,6 +201,8 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Finishing an enemy who has one hit left before anything else: 71.4 to 74.0 %. Never fetching a weapon: 72.6. Keeping away with one
   hit left: 73.8. Punching from 2.2, 3.1 or 3.7 away instead of 2.6: 74.1, 73.8 and 72.2.
 - Running at a gun between two of its shots: 76.6 to 76.9 %.
+- A barrel that has to point closer at the enemy before it fires (4 or 6 degrees instead of 9), or may point further off (13): 74.4 to
+  74.9 % over 22 guns, against 75.2 %.
 - **Better rules do not make the bot that thinks ahead better at once.** With and without going all in it won 116 to 120: it sees such
   a chance in its futures. They are worth it for the training, which begins from them, and as a picture of what others will do.
 - Punches around the angle a fresh block covers, or none until it is old: 72.8 to 73.8 %, against 74.0 %.

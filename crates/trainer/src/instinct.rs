@@ -12,7 +12,7 @@ use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
 use crate::routes::Ways;
 use crate::view::{LineOfFire, RAYS_AROUND, Ray, View, hip};
-use crate::weapons::{kicks, swings_carry};
+use crate::weapons::{is_thrown_within, kicks, swings_carry};
 
 const PUNCH_REACH: f32 = 2.6;
 const SWING_REACH: f32 = 3.5;
@@ -262,12 +262,11 @@ fn is_at_a_better_weapon(game: &Game, eyes: &Eyes, seat: usize) -> bool {
 }
 
 fn may_hit_with_a_throw(game: &Game, eyes: &Eyes, seat: usize) -> bool {
-    const HITS_WITHIN: f32 = 8.0;
     const ALMOST_EMPTY: f32 = 0.2;
     let Some((held, view)) = fighter_in(game, seat).held.as_ref().zip(eyes.view()) else { return false };
     let most = game.brawl.anatomy.armory[held.weapon].settings.start_bullets.max(1) as f32;
     let is_spent = held.bullets_left() <= 1 || held.bullets_left() as f32 <= ALMOST_EMPTY * most;
-    let reach = if is_spent { THROWING_RANGE } else { HITS_WITHIN };
+    let reach = if is_spent { THROWING_RANGE } else { is_thrown_within(held.weapon) };
     enemies_to_aim_at(game, seat).any(|(_, enemy)| view.is_clear[seat][enemy] && away(game, seat, enemy) < reach)
 }
 
