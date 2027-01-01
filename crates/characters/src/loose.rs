@@ -1,9 +1,9 @@
 use sf_maps::{Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{distance, turn_vector};
-use sf_physics::unity::{from_euler_degrees, pose_rotation, stored_rotation};
+use sf_physics::unity::{Local, from_euler_degrees, pose_rotation, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::{Added, ShrinkOverTime, Stage, torque_into_the_velocity};
+use sf_stage::{Added, ShrinkOverTime, Spin, Stage, local, torque_into_the_velocity};
 
 use crate::anatomy::Anatomy;
 use crate::armory::{Armament, Leftover};
@@ -46,6 +46,7 @@ pub struct Loose {
     pub(crate) starts_in_the_next_frame: bool,
     papers: i32,
     pub paper: Option<usize>,
+    rotor: Option<(usize, Spin)>,
     pub(crate) turn: u64,
 }
 
@@ -117,6 +118,10 @@ impl Loose {
         Vec3::from_array(self.tree.nodes[0].scale)
     }
 
+    pub fn rotor(&self) -> Option<Local> {
+        self.rotor.as_ref().map(|(node, _)| local(&self.tree.nodes[*node]))
+    }
+
     pub fn bodies(&self) -> impl Iterator<Item = (&str, BodyId)> {
         named(&self.tree, &self.added)
     }
@@ -162,6 +167,11 @@ impl Loose {
         }
         if std::mem::take(&mut self.starts_in_the_next_frame) {
             return;
+        }
+        if let Some((node, spin)) = &mut self.rotor {
+            let own = &mut self.tree.nodes[*node];
+            let Quat { x, y, z, w } = spin.turn(local(own).rotation, seconds, None);
+            own.rotation = [x, y, z, w];
         }
         if self.turns_into_its_motion {
             let forward = turn_vector(self.place(&stage.scene).rotation, FORWARD);
@@ -222,9 +232,15 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
         starts_in_the_next_frame: false,
         papers: 0,
         paper: None,
+        rotor: tree.nodes.iter().enumerate().find_map(|(node, own)| Some((node, own.parts.iter().find_map(spin_of)?))),
         turn: stage.next_in_the_order_of_updates(),
         shrinks: None,
     })
+}
+
+fn spin_of(part: &Part) -> Option<Spin> {
+    let Part::Spin { degrees_per_second, start_seconds, delay, curve } = part else { return None };
+    Some(Spin::start(*degrees_per_second, [*start_seconds, *delay], curve))
 }
 
 pub(crate) fn lay(

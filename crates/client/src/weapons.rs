@@ -14,5 +14,6 @@ pub enum Model {
 pub enum Thing {
     Made(Source),
     InHand(u8),
+    Lying(u8),
     Wings(u8),
 }

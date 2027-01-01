@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: the fan keeps turning
+
+- In the client without Unity, the blades of a dropped fan keep turning on the ground, as in the game.
+
 ## 2027-01-01: the ball and chain holds who it hits
 
 - The ball of the ball launcher chains the first player it hits to itself, as in the game. It only bumped into players.

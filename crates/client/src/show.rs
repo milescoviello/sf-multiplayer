@@ -80,7 +80,8 @@ impl Props {
         let drawn = Shots::new(&shots, &pictures, gravity);
         let character = art.character()?;
         let (held, wings) = (in_hand(&character), art.wings()?);
-        let devices = Devices::new(things(&shots, &pictures, &held, &wings), drawn.sparks, gravity)
+        let dropped = art.dropped_weapons()?;
+        let devices = Devices::new(things(&shots, &pictures, &held, &wings, &dropped), drawn.sparks, gravity)
             .with_the_places(Source::Shot, &pictures.places_in_shots)
             .with_the_places(Source::Effect, &pictures.places_in_effects)
             .with_the_places(Source::Spawned, &pictures.places_in_spawnables);
@@ -199,8 +200,8 @@ impl Show {
         let obstacles = Obstacles::of(&fight.stage.scene);
         self.props.shots.follow(&fight.brawl.volleys, bursts, [seconds, now], &obstacles);
         let hits = std::mem::take(&mut self.saw_hits);
-        let things: Vec<_> =
-            fight.made().chain(fight.spawned()).chain(fight.in_hands(&hits)).chain(fight.wings()).collect();
+        let in_hands = fight.in_hands(&hits).chain(fight.wings());
+        let things: Vec<_> = fight.made().chain(fight.spawned()).chain(in_hands).chain(fight.with_rotors()).collect();
         self.props.devices.follow(&things, lit, seconds, &obstacles);
         let is_new = self.props.devices.take_new_fire();
         if let Some(Fire { handler, .. }) = &mut self.props.fire {

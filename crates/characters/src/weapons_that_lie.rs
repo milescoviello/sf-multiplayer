@@ -1,4 +1,4 @@
-use sf_maps::{Part, Tree};
+use sf_maps::{Curve, Node, Part, PhysicsSettings, Tree};
 use sf_physics::BodyId;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::direction;
@@ -11,8 +11,8 @@ use crate::dice::Dice;
 use crate::fighter::{Brawl, Event};
 use crate::fighters_hurt_each_other::{LIMBS, Round, begin, bits, tell_what_happened, words};
 use crate::fighting::Fighting;
-use crate::loose::Toss;
-use crate::puppet::{GUN, SWORD, ground, heavy_piece};
+use crate::loose::{Loose, Toss};
+use crate::puppet::{GUN, SWORD, ground, heavy_piece, puppet};
 use crate::weapon_pick_up::WeaponPickUp;
 use crate::{AI, Hit, Limb, MAP, MovementAbility, Outcome, Struck, ThrownWeapon};
 
@@ -221,6 +221,28 @@ fn take(dice: &mut Dice, told: &mut Answers) {
     let [.., dead_time] = brawl.loose[&body].pick_up.numbers();
     let is_taken = yes(brawl.taken.contains(&body));
     told.say(format_args!("{is_taken} {} {}", bits(dead_time), fighter.stats.weapons_picked_up));
+}
+
+#[test]
+fn a_rotor_goes_on_turning_while_its_weapon_lies() {
+    const LONGEST_FRAME: f32 = 0.02;
+    let (mut stage, mut brawl) = (Stage::new(&PhysicsSettings::default()), Brawl::new(puppet()));
+    let spin =
+        Part::Spin { degrees_per_second: [0.0, 0.0, 100.0], start_seconds: 0.0, delay: 0.0, curve: Curve::default() };
+    let mut armory = brawl.anatomy.armory.to_vec();
+    let nodes = &mut armory[GUN].drop.as_mut().expect("a weapon to lay down").nodes;
+    nodes.push(Node { parent: Some(0), rotation: [0.0, 0.0, 0.0, 1.0], parts: vec![spin], ..nodes[0].clone() });
+    brawl.anatomy.armory = armory.into();
+    let bodies = [GUN, SWORD].map(|weapon| lay(&mut brawl, &mut stage, weapon, Vec3::ZERO));
+    let [lying, without_a_rotor] = bodies.map(|body| brawl.loose[&body].clone());
+    assert!(without_a_rotor.rotor().is_none());
+    let mut lying = lying;
+    let degrees = |own: &Loose| 2.0 * own.rotor().expect("a rotor").rotation.z.asin().to_degrees();
+    assert_eq!(degrees(&lying).to_bits(), 0);
+    lying.update(&mut stage, 0.01);
+    assert!((degrees(&lying) - 1.0).abs() < 1e-4, "{}", degrees(&lying));
+    lying.update(&mut stage, 0.5);
+    assert!((degrees(&lying) - 1.0 - 100.0 * LONGEST_FRAME).abs() < 1e-4, "{}", degrees(&lying));
 }
 
 #[test]

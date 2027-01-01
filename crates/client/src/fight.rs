@@ -339,8 +339,19 @@ impl<'a> Fight<'a> {
         lit.collect()
     }
 
+    pub fn with_rotors(&self) -> impl Iterator<Item = Made> {
+        const LIES: u64 = 1 << 58;
+        self.brawl.loose.values().filter(|own| own.paper.is_none()).filter_map(|own| {
+            let root = self.object(own.body, own.scale());
+            let moved_parts = vec![root.holding(own.rotor()?)];
+            let made = Made::new(LIES | own.body as u64, Thing::Lying(own.weapon as u8), root.clone());
+            Some(Made { on_the_root: vec![(0, root)], moved_parts, ..made })
+        })
+    }
+
     pub fn lying(&self) -> impl Iterator<Item = (BodyId, Model, Affine3A)> {
-        let loose = self.brawl.loose.values().map(|own| (Model::Dropped(own.weapon as u8), own.body, own.scale()));
+        let loose = self.brawl.loose.values().filter(|own| own.rotor().is_none() || own.paper.is_some());
+        let loose = loose.map(|own| (Model::Dropped(own.weapon as u8), own.body, own.scale()));
         let empties = self.brawl.empties.iter().map(|(body, own)| (Model::Held(own.weapon as u8), *body, own.scale()));
         loose
             .chain(empties)
