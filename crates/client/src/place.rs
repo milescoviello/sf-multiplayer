@@ -123,6 +123,14 @@ impl Placed {
         Object::new(local(node), above.map(&local).collect::<Vec<_>>())
     }
 
+    /// The engine adds up a place from the node to the root, so it ends in other last bits than one from the root down.
+    pub fn hanging_from<'a>(&self, node: usize, moved: impl Fn(usize) -> Option<&'a Object>) -> Object {
+        let (here, above) = (moved(node), self.steps[node].parent);
+        here.cloned().unwrap_or_else(|| {
+            above.map_or_else(Object::world, |above| self.hanging_from(above, moved)).holding(self.steps[node].own)
+        })
+    }
+
     fn on_the_background(&self, node: usize) -> Option<Affine3A> {
         let background = self.background_of(node)?;
         let Background { scale, moved } = &self.background;
@@ -176,7 +184,7 @@ mod tests {
     use glam::{Affine3A, Vec3, vec3};
 
     use sf_physics::math::{Quat, vec3 as vector};
-    use sf_physics::unity::Local;
+    use sf_physics::unity::{Local, Object};
 
     use super::{Placed, Step, turned};
 
@@ -198,6 +206,17 @@ mod tests {
         assert_eq!(at(resting), [Vec3::X, vec3(1.0, 5.0, 0.0), vec3(1.0, 5.0, 1.0)]);
         let flying = whole.changed_with_locals(&locals, moved);
         assert_eq!(at(flying), [vec3(9.0, 0.0, 0.0), vec3(9.0, 5.0, 0.0), vec3(9.0, 5.0, 1.0)]);
+    }
+
+    #[test]
+    fn what_hangs_on_a_moved_limb_is_rounded_by_the_root_far_above_it() {
+        let placed =
+            Placed { steps: vec![step(None, Vec3::ZERO), step(Some(0), Vec3::Y * -0.52)], ..Placed::default() };
+        let local = |y| Local { position: vector(0.0, y, 0.0), rotation: Quat::IDENTITY, scale: vector(1.0, 1.0, 1.0) };
+        let limb = Object::new(local(-10.123_456), [local(8.0)]);
+        let found = placed.hanging_from(1, |node| (node == 0).then_some(&limb)).place().position.y;
+        let steps = f64::from(found) * f64::from(1 << 20);
+        assert_eq!((found, steps.fract()), ((-10.123_456 - 0.52) + 8.0, 0.0));
     }
 
     #[test]

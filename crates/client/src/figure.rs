@@ -2,7 +2,7 @@ use glam::{Affine3A, Vec2, Vec3};
 use sf_maps::Curve;
 use sf_maps::draw::{Look, Scene};
 
-use crate::fight::Limbs;
+use crate::fight::{Limbs, drawn};
 use crate::line::Stroke;
 use crate::place::Placed;
 use crate::set_line_positions::{LineRenderer, SetLinePositions};
@@ -78,20 +78,15 @@ impl Figure {
         Self { placed: placed.only(&nodes), limbs, hurt_material, head, bodies }
     }
 
-    pub fn posed(&self, limbs: &Limbs) -> Vec<Affine3A> {
-        self.placed.changed(|index, placed| {
-            let Some(limb) = self.bodies.iter().position(|body| *body == Some(index)).and_then(|limb| limbs.get(limb))
-            else {
-                return placed;
-            };
-            let (scale, ..) = placed.to_scale_rotation_translation();
-            *limb * Affine3A::from_scale(scale)
-        })
+    fn point(&self, limbs: &Limbs, node: usize) -> Vec3 {
+        let limb =
+            |node: usize| limbs.iter().zip(&self.bodies).find(|(_, body)| **body == Some(node)).map(|(own, _)| own);
+        drawn(self.placed.hanging_from(node, limb).place().position)
     }
 
     pub fn lines(
         &self,
-        pose: &[Affine3A],
+        limbs: &Limbs,
         material: usize,
         shows_damage: bool,
     ) -> impl Iterator<Item = ((i16, i16), Stroke<'_>)> {
@@ -99,7 +94,7 @@ impl Figure {
             let Limb { corner_vertices, cap_vertices, dmg_mat, .. } = *limb;
             let own = SetLinePositions { transforms: &limb.through, dmg_mat };
             let LineRenderer { positions, shared_material } =
-                own.update(Some(material), shows_damage, |node| pose[node].translation.into());
+                own.update(Some(material), shows_damage, |node| self.point(limbs, node));
             let Limb { layer, width, width_along, .. } = limb;
             let (material, points, width) = (shared_material, positions, *width);
             (*layer, Stroke { material, points, corner_vertices, cap_vertices, width, width_along })
@@ -110,10 +105,8 @@ impl Figure {
         self.hurt_material
     }
 
-    pub fn head_at(&self, pose: &[Affine3A], at: Vec3) -> Option<Affine3A> {
-        let mut placed = pose[self.head.as_ref()?.node];
-        placed.translation = at.into();
-        Some(placed)
+    pub fn head_at(&self, at: Vec3) -> Option<Affine3A> {
+        Some(Affine3A { translation: at.into(), ..self.placed.world[self.head.as_ref()?.node] })
     }
 }
 
