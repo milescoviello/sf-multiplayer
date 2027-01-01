@@ -27,6 +27,7 @@ pub struct Style {
     pub flees_from_weapons: bool,
     pub range_when_armed: f32,
     pub range_when_bare_handed: f32,
+    pub lets_others_fight: bool,
 }
 
 pub struct Rival {
@@ -51,6 +52,24 @@ const GUNNER: Style = Style {
     flees_from_weapons: true,
     range_when_armed: 14.0,
     range_when_bare_handed: 7.0,
+    lets_others_fight: false,
+};
+
+// A person won 17 of 54 rounds against two bots: most of the damage the bots took came from each other, while the person stood far
+// away and came for the one that was left.
+const VULTURE: Style = Style {
+    reacts_after_decisions: 4,
+    degrees_off: 3.0,
+    blocks: 0.5,
+    jumps: 0.03,
+    spams: 0.0,
+    throws: 0.0,
+    keeps_away: 0.0,
+    waits_within: 0.0,
+    flees_from_weapons: false,
+    range_when_armed: 10.0,
+    range_when_bare_handed: 0.0,
+    lets_others_fight: true,
 };
 
 impl Style {
@@ -71,15 +90,21 @@ impl Style {
             flees_from_weapons: random.f32() < 0.3,
             range_when_armed: 0.0,
             range_when_bare_handed: 0.0,
+            lets_others_fight: false,
         }
     }
 }
 
 impl Rival {
     pub fn draw(random: &mut fastrand::Rng) -> Self {
-        const SHARE_OF_GUNNERS: f32 = 0.5;
-        if random.f32() < SHARE_OF_GUNNERS {
+        const SHARE_OF_GUNNERS: f32 = 0.4;
+        const SHARE_OF_VULTURES: f32 = 0.2;
+        let place = random.f32();
+        if place < SHARE_OF_GUNNERS {
             return Self::gunner(random);
+        }
+        if place < SHARE_OF_GUNNERS + SHARE_OF_VULTURES {
+            return Self::with(VULTURE, random);
         }
         Self::with(Style::draw(random), random)
     }
@@ -130,6 +155,7 @@ impl Rival {
             None if sees_a_weapon => 0.0,
             None => self.style.range_when_bare_handed,
         };
+        let range = if self.style.lets_others_fight { range.max(away_from_a_fight(arena, seat)) } else { range };
         if distance < self.style.keeps_away.max(range) || is_outgunned && !sees_a_weapon {
             let (is_gap, is_wall) = arena.eyes.view().map_or((false, false), |view| ahead(&view.rays[seat], back));
             acts[ACROSS] = if is_gap { 0 } else { back };
@@ -154,5 +180,42 @@ impl Rival {
             acts[THROWS] = 1;
         }
         Choice(acts)
+    }
+}
+
+fn away_from_a_fight(arena: &Arena, seat: usize) -> f32 {
+    const OUT_OF_REACH: f32 = 11.0;
+    const ALMOST_DEAD: f32 = 35.0;
+    let enemies = living_enemies(&arena.game, seat);
+    let is_easy = |enemy: &usize| fighter_in(&arena.game, *enemy).health_handler.health < ALMOST_DEAD;
+    if enemies.len() < 2 || enemies.first().is_some_and(is_easy) { 0.0 } else { OUT_OF_REACH }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sf_game::invented::files;
+
+    use super::away_from_a_fight;
+    use crate::arena::Arena;
+    use crate::eyes::Eyes;
+    use crate::settings::Settings;
+    use crate::starts::Starts;
+
+    #[test]
+    fn a_vulture_waits_while_two_fight_and_comes_for_the_weak_and_the_last() {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let wait = |players: usize, health: f32, random: &mut fastrand::Rng| {
+            let starts = Starts::new(&Arc::new(files()), &[(players, 1)], 1, random).expect("starts");
+            let mut game = starts.choose(players, random).expect("a fight");
+            for seat in 1..players {
+                let fighter = game.controller_handler.players[seat].fighter;
+                game.brawl.fighters[fighter].health_handler.health = health;
+            }
+            away_from_a_fight(&Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5), 0)
+        };
+        assert!(wait(3, 100.0, random) > 5.0);
+        assert!(wait(3, 20.0, random) <= 0.0 && wait(2, 100.0, random) <= 0.0);
     }
 }

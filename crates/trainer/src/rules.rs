@@ -1,4 +1,4 @@
-use sf_game::{Game, MAX_PLAYERS, WeaponsSpawn};
+use sf_game::{Game, MAX_PLAYERS, SingleWeaponUI, WeaponSelectionHandler, WeaponsSpawn};
 
 use crate::settings::{FRAMES_A_SECOND, MatchSettings};
 
@@ -91,6 +91,25 @@ impl Rules {
         own
     }
 
+    pub fn of(game: &Game, pace: Pace) -> Self {
+        let options = &game.options;
+        let WeaponSelectionHandler { weapons, categories, .. } = &game.weapon_selection_handler;
+        let is_on = |weapon: &SingleWeaponUI| {
+            let mut own = categories.iter().filter(|own| own.category.eq_ignore_ascii_case(&weapon.category));
+            weapon.is_locally_active && own.any(|own| own.is_active)
+        };
+        let weapons: Vec<bool> = weapons.iter().map(is_on).collect();
+        Self {
+            health: options.hp,
+            regenerates: options.regen != 0,
+            weapons_spawn: options.weapons_spawn,
+            picks_up_with_full_hands: options.pickup != 0,
+            weapons: weapons.contains(&false).then_some(weapons),
+            delays: [0; MAX_PLAYERS],
+            pace,
+        }
+    }
+
     pub fn apply(&self, game: &mut Game) -> Result<(), String> {
         (game.options.hp, game.options.regen) = (self.health, i32::from(self.regenerates));
         (game.options.weapons_spawn, game.options.pickup) =
@@ -112,5 +131,36 @@ impl Rules {
     pub fn share_of_weapons(&self) -> f32 {
         let Some(weapons) = &self.weapons else { return 1.0 };
         weapons.iter().filter(|is_on| **is_on).count() as f32 / weapons.len().max(1) as f32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sf_game::WeaponsSpawn;
+    use sf_game::invented::files;
+
+    use super::Rules;
+    use crate::starts::Starts;
+
+    #[test]
+    fn the_rules_of_a_running_game_are_those_it_was_given() {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, random).expect("starts");
+        let usual = starts.choose(2, random).expect("a fight");
+        assert_eq!(Rules::of(&usual, Rules::default().pace), Rules::default());
+        let weapons = usual.weapon_selection_handler.weapons.len();
+        let others = Rules {
+            health: 300,
+            regenerates: true,
+            weapons_spawn: WeaponsSpawn::OFTEN,
+            picks_up_with_full_hands: true,
+            weapons: Some((0..weapons).map(|weapon| weapon > 0).collect()),
+            ..Rules::default()
+        };
+        let mut game = usual.clone();
+        others.apply(&mut game).expect("rules");
+        assert_eq!(Rules::of(&game, others.pace), others);
     }
 }
