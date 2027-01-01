@@ -19,6 +19,12 @@ namespace PictureRecorder
             File.WriteAllLines(path, Known[level].Values.ToArray());
         }
 
+        public static void Write(string path, GameObject built)
+        {
+            IEnumerable<Renderer> drawn = built.GetComponentsInChildren<Renderer>(true).Where(part => part is MeshRenderer || part is SpriteRenderer);
+            File.WriteAllLines(path, drawn.Select(NumbersOf).ToArray());
+        }
+
         // The place of an object in the engine's list changes whenever something before it goes. A map that leaves in
         // the frame of a picture is out of the list by now, but was drawn by its last places.
         public static void WritePlaces(string path, Scene level)

@@ -27,6 +27,7 @@ use crate::bombs::Bombs;
 use crate::boss_bars::BossBars;
 use crate::bots::{Bots, Guest};
 use crate::count_downs::CountDowns;
+use crate::custom_map;
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
 use crate::inputs::Inputs;
@@ -392,7 +393,7 @@ impl Viewer {
     fn read_level(&mut self, comes_later: bool) -> Result<(), Box<dyn Error>> {
         let Some(open) = &mut self.open else { return Ok(()) };
         if let Some(custom) = &self.custom {
-            let scene = self.art.custom_scene(custom)?;
+            let scene = custom_map::scene(&mut self.art, custom)?;
             let gravity = self.art.gravity()?;
             let scale = custom.map_size_unless_missing().map_or(1.0, |size| size / USUAL_MAP_SIZE);
             open.painter.change_map_size(scale);

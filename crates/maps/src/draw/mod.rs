@@ -60,6 +60,7 @@ pub use voice::{Laser, OneShots, Songs, Voice};
 pub use wind_zone::WindZone;
 
 use crate::animation::{ANIMATOR, animator};
+use crate::assets::{AssetFiles, Assets, Placed};
 use crate::extract::components::{BODY, CONFIGURABLE_JOINT, body};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Settings, Value};
@@ -315,10 +316,18 @@ impl Art {
         scene
     }
 
-    pub fn custom_scene(&mut self, level: &crate::editor::CustomLevel) -> Result<Scene> {
-        let custom = crate::editor::custom_hierarchy(&self.files, level)?;
-        let mut scene = self.read(&custom.hierarchy)?;
-        scene.spawn_points = level.spawn_points.iter().map(|[x, y]| [-1.0, *y, *x]).collect();
+    pub fn assets(&self) -> Result<(Assets, AssetFiles)> {
+        Assets::read(&self.files, &self.settings)
+    }
+
+    pub fn scene_of(&mut self, files: &AssetFiles, placed: &[Placed]) -> Result<Scene> {
+        let mut scene = self.read(&files.hierarchy.arranged(placed))?;
+        scene.drawables.sort_by_key(|drawable| drawable.node);
+        for drawable in &mut scene.drawables {
+            let Some(name) = &placed[drawable.node].material else { continue };
+            let Some(at) = files.materials.get(name) else { return fail(format!("no theme has the material {name}")) };
+            drawable.materials = vec![self.material_at(at)?];
+        }
         Ok(scene)
     }
 
@@ -484,13 +493,17 @@ impl Art {
     }
 
     fn material(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
-        let Some(at) = self.files.follow(from, target)? else { return Ok(None) };
+        let at = self.files.follow(from, target)?;
+        at.map_or(Ok(None), |at| self.material_at(&at))
+    }
+
+    fn material_at(&mut self, at: &Pointer) -> Result<Option<usize>> {
         let raw = material::material(at.read()?)?;
-        let Some(shader_at) = self.files.follow(&at, raw.shader)? else { return Ok(None) };
+        let Some(shader_at) = self.files.follow(at, raw.shader)? else { return Ok(None) };
         let shader = self.shaders.place(&shader_at, || shader::name(shader_at.read()?))?;
         let mut images = Vec::new();
         for (name, target, scale, offset) in raw.images {
-            if let Some(image) = self.image(&at, target)? {
+            if let Some(image) = self.image(at, target)? {
                 images.push((name, Texturing { image, scale, offset }));
             }
         }
@@ -505,6 +518,6 @@ impl Art {
             numbers: raw.numbers,
             colors: raw.colors,
         };
-        self.materials.place(&at, || Ok(material)).map(Some)
+        self.materials.place(at, || Ok(material)).map(Some)
     }
 }

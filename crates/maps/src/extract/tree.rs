@@ -87,10 +87,7 @@ impl<'a> TreeReader<'a> {
         let Some(filter) = raw.components.iter().find(|component| component.class == MESH_FILTER) else {
             return Ok([0.0; 3]);
         };
-        let mut data = filter.at.read()?;
-        data.pointer()?;
-        let mesh = self.files.follow(&filter.at, data.pointer()?)?;
-        mesh.map_or(Ok([0.0; 3]), |mesh| super::mesh::middle(&mesh))
+        Ok(super::mesh::bounds_of_the_filter(self.files, &filter.at)?[0])
     }
 
     fn parts(&mut self, hierarchy: &Hierarchy, component: &Component) -> Result<Vec<Part>> {

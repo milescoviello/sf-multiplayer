@@ -6,6 +6,7 @@ using System.IO;
 using System.Reflection;
 using BepInEx;
 using HarmonyLib;
+using LevelEditor;
 using UnityEngine;
 using UnityEngine.PostProcessing;
 using UnityEngine.SceneManagement;
@@ -27,10 +28,10 @@ namespace PictureRecorder
             if (string.IsNullOrEmpty(maps) || string.IsNullOrEmpty(folder)) return;
             DontDestroyOnLoad(gameObject);
             facts = new StreamWriter(Path.Combine(folder, "facts.txt")) { AutoFlush = true };
-            StartCoroutine(RecordAll(Array.ConvertAll(maps.Split(','), int.Parse)));
+            StartCoroutine(RecordAll(maps.Split(',')));
         }
 
-        private IEnumerator RecordAll(int[] maps)
+        private IEnumerator RecordAll(string[] maps)
         {
             for (int i = 0; i < 120; i++) yield return null;
             var view = FindObjectOfType<FollowTransform>().transform.root.gameObject.scene;
@@ -59,28 +60,50 @@ namespace PictureRecorder
             Screen.SetResolution(Shot.Width, Shot.Height, false);
             for (int i = 0; i < 10; i++) yield return null;
             SceneManager.sceneLoaded += Freeze;
-            foreach (int map in maps)
+            foreach (string map in maps)
             {
-                yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Additive);
-                RuntimeNumbers.Write(Path.Combine(folder, map + "-numbers.tsv"), SceneManager.GetSceneByBuildIndex(map));
+                int level;
+                bool isALevel = int.TryParse(map, out level);
+                string name = isALevel ? map : Path.GetFileName(map);
+                GameObject built = null;
+                if (isALevel)
+                {
+                    yield return SceneManager.LoadSceneAsync(level, LoadSceneMode.Additive);
+                    RuntimeNumbers.Write(Path.Combine(folder, name + "-numbers.tsv"), SceneManager.GetSceneByBuildIndex(level));
+                }
+                else
+                {
+                    built = Build(map);
+                    RuntimeNumbers.Write(Path.Combine(folder, name + "-numbers.tsv"), built);
+                }
                 effects.enabled = false;
-                Shot.Save(Path.Combine(folder, map + "-plain.png"), shown);
+                Shot.Save(Path.Combine(folder, name + "-plain.png"), shown);
                 effects.enabled = true;
                 // The first picture after a level loads ends in other last bits on two levels. In play the effects run in
                 // every frame, so a later one counts.
                 yield return null;
                 var exposure = new Exposure(Shot.Seed, false, shown, menu);
                 yield return new WaitForEndOfFrame();
-                exposure.Save(Path.Combine(folder, map + "-screen.png"));
+                exposure.Save(Path.Combine(folder, name + "-screen.png"));
                 if (map == maps[0])
                 {
                     SaveGrading(effects, "grading.rgba16f");
                     SaveGrading(menu.GetComponent<PostProcessingBehaviour>(), "menu-grading.rgba16f");
                 }
-                yield return SceneManager.UnloadSceneAsync(map);
+                if (built) Destroy(built);
+                yield return isALevel ? SceneManager.UnloadSceneAsync(level) : null;
             }
             File.WriteAllText(Path.Combine(folder, "done"), "");
             Application.Quit();
+        }
+
+        private static GameObject Build(string savedMap)
+        {
+            WorkshopLevelManager.SetNewLoadedLevel(new WorkshopMapsLoader().GetWorkshopMapOnDisk(savedMap), new MapWrapper());
+            WorkshopLevelManager.InitCurrentLoadedLevel();
+            GameObject built = GameObject.Find("Map_Custom Hej");
+            Freeze(built);
+            return built;
         }
 
         // These two change places and sizes while the level loads, before anything can freeze it.
@@ -95,30 +118,32 @@ namespace PictureRecorder
         // Runs before any script of the level starts, so the picture shows the level as it is stored.
         private static void Freeze(Scene level, LoadSceneMode mode)
         {
-            foreach (GameObject root in level.GetRootGameObjects())
+            foreach (GameObject root in level.GetRootGameObjects()) Freeze(root);
+        }
+
+        private static void Freeze(GameObject root)
+        {
+            // Particles are random even in the first frame. Their renderers stay on: the engine fills the place of one
+            // that is turned off with the last renderer, which changes what lies on top at equal depth.
+            foreach (ParticleSystem particles in root.GetComponentsInChildren<ParticleSystem>(true))
             {
-                // Particles are random even in the first frame. Their renderers stay on: the engine fills the place of one
-                // that is turned off with the last renderer, which changes what lies on top at equal depth.
-                foreach (ParticleSystem particles in root.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    ParticleSystem.EmissionModule emission = particles.emission;
-                    emission.enabled = false;
-                    particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                }
-                foreach (Animator animator in root.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
-                foreach (Animation animation in root.GetComponentsInChildren<Animation>(true)) animation.enabled = false;
-                foreach (Rigidbody body in root.GetComponentsInChildren<Rigidbody>(true)) body.isKinematic = true;
-                foreach (MonoBehaviour script in root.GetComponentsInChildren<MonoBehaviour>(true))
-                {
-                    if (script == null) continue;
-                    script.enabled = false;
-                    script.StopAllCoroutines();
-                    if (script is MapInfo) script.transform.position = Vector3.zero;
-                }
-                foreach (BackGround background in root.GetComponentsInChildren<BackGround>(true))
-                {
-                    background.transform.position = Vector3.right * BackgroundDepth;
-                }
+                ParticleSystem.EmissionModule emission = particles.emission;
+                emission.enabled = false;
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            foreach (Animator animator in root.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
+            foreach (Animation animation in root.GetComponentsInChildren<Animation>(true)) animation.enabled = false;
+            foreach (Rigidbody body in root.GetComponentsInChildren<Rigidbody>(true)) body.isKinematic = true;
+            foreach (MonoBehaviour script in root.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (script == null) continue;
+                script.enabled = false;
+                script.StopAllCoroutines();
+                if (script is MapInfo) script.transform.position = Vector3.zero;
+            }
+            foreach (BackGround background in root.GetComponentsInChildren<BackGround>(true))
+            {
+                background.transform.position = Vector3.right * BackgroundDepth;
             }
         }
 

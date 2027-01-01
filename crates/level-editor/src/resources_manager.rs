@@ -1,4 +1,5 @@
 use sf_maps::UnityRandom;
+use sf_maps::assets::{Assets, Theme};
 use sf_physics::math::{Vec3, vec3};
 
 use crate::error::EditorError;
@@ -28,6 +29,25 @@ pub fn theme_in_use(in_the_editor: Option<usize>, last_loaded: Option<usize>) ->
 }
 
 impl ResourcesManager {
+    pub fn of(assets: &Assets) -> Self {
+        let thing = |index: usize| Thing(index as u32);
+        let all = |own: &[usize]| own.iter().map(|index| thing(*index)).collect::<Vec<_>>();
+        let theme = |own: &Theme| ThemeProps {
+            theme_name: own.name.clone(),
+            shall_tile: own.shall_tile,
+            back_ground_object: thing(own.background),
+            ground_material: own.ground_material.clone(),
+            theme_material: own.theme_material.clone(),
+            vegetation_props: all(&own.vegetation),
+        };
+        Self {
+            character_object: thing(assets.character),
+            placeable_objects: all(&assets.placeable),
+            theme_props: assets.themes.iter().map(theme).collect(),
+            network_spawnable_objects: all(&assets.spawnable),
+        }
+    }
+
     pub fn known_theme(&self, theme: i32) -> Result<usize, EditorError> {
         let known = usize::try_from(theme).ok().filter(|theme| *theme < self.theme_props.len());
         known.ok_or(EditorError::NoTheme(theme))

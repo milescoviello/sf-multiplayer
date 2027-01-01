@@ -1,4 +1,5 @@
 pub mod animation;
+pub mod assets;
 mod character;
 mod curve;
 pub mod draw;
@@ -9,6 +10,7 @@ pub mod managed;
 mod model;
 mod pack;
 mod random;
+
 pub mod sound;
 mod unity;
 mod weapon_tiers;

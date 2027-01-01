@@ -4,12 +4,14 @@ use std::path::{Path, PathBuf};
 
 use glam::Affine3A;
 use sf_maps::draw::{Art, Look, Scene, SpriteLook};
+use sf_maps::editor::read_custom_level;
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 
+use crate::custom_map;
 use crate::painter::{Loose, Painter, Shown};
 use crate::picture;
 use crate::render::{PictureOfAMap, RuntimeNumbers, sprite_properties_hash, view_of};
@@ -31,16 +33,25 @@ struct Open {
 struct Pictures {
     art: Art,
     folder: PathBuf,
-    levels: std::vec::IntoIter<u32>,
+    levels: std::vec::IntoIter<String>,
     open: Option<Open>,
     result: Result<(), Box<dyn Error>>,
 }
 
-pub fn save(art: Art, folder: PathBuf, levels: Vec<u32>) -> Result<(), Box<dyn Error>> {
+pub fn save(art: Art, folder: PathBuf, levels: Vec<String>) -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(&folder)?;
     let mut pictures = Pictures { art, folder, levels: levels.into_iter(), open: None, result: Ok(()) };
     EventLoop::new()?.run_app(&mut pictures)?;
     pictures.result
+}
+
+fn scene_of(art: &mut Art, level: &str) -> Result<(String, Scene), Box<dyn Error>> {
+    if let Ok(number) = level.parse() {
+        return Ok((level.to_owned(), art.room_or_map(number)?));
+    }
+    let folder = Path::new(level);
+    let map = read_custom_level(&std::fs::read(folder.join("Level.bin"))?)?;
+    Ok((folder.file_name().unwrap_or_default().to_string_lossy().into_owned(), custom_map::scene(art, &map)?))
 }
 
 fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<RuntimeNumbers, Box<dyn Error>> {
@@ -174,20 +185,21 @@ impl Pictures {
     fn next(&mut self) -> Result<bool, Box<dyn Error>> {
         let (Some(open), Some(level)) = (&mut self.open, self.levels.next()) else { return Ok(false) };
         // Particles are random even in the first frame, so the game's own pictures leave them out as well.
-        let scene = Scene { particles: Vec::new(), ..self.art.room_or_map(level)? };
-        let numbers = self.folder.join(format!("{level}-numbers.tsv"));
+        let (name, scene) = scene_of(&mut self.art, &level)?;
+        let scene = Scene { particles: Vec::new(), ..scene };
+        let numbers = self.folder.join(format!("{name}-numbers.tsv"));
         if numbers.exists() {
             open.painter.recorded_numbers =
                 Some(recorded_numbers(&std::fs::read_to_string(numbers)?, &self.art, &scene)?);
         }
         open.painter.show(&self.art, &scene, self.art.gravity()?);
         open.painter.step(0.0);
-        for (name, shown) in STAGES {
+        for (stage, shown) in STAGES {
             open.painter.shown = shown;
             let recording = open.painter.paint(SIZE, &[], &Loose::default());
             open.painter.keep_in(&open.target, recording);
             let pixels = picture::pixels(&open.painter.gpu, &open.target)?;
-            picture::save(&self.folder.join(format!("{level}-{name}.png")), SIZE, &pixels)?;
+            picture::save(&self.folder.join(format!("{name}-{stage}.png")), SIZE, &pixels)?;
         }
         open.show();
         Ok(true)
