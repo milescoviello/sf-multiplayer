@@ -147,7 +147,7 @@ Read in the game's code and measured. Lengths are in units of the game.
 | Case | What to do | Won |
 |---|---|---|
 | Bare hands, the enemy has a gun | One block after the other in its sight, punch within 3 | 58 %, running at it 41 % |
-| A gun, the enemy within 8 | Throw it | 51.5 %, keeping it 39.5 % |
+| A gun, the enemy within 8 | Throw it, also from very near | 84 %, 76 % with throws that do nothing |
 
 The M16 is the one that does more in the hand: 92 instead of 85 %. Since throws hurt at every frame rate no other gun does.
 
@@ -168,6 +168,7 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | Four ideas of its own for 8 decisions instead of eight for 12, in half the time | 80 : 66 |
 | Runs while it cannot punch or block, and no punch into one that came first | 136 : 60 |
 | The highest jump, punches and a block straight up with it | 145 : 93 |
+| Throws that wait for a step of the physics, and dodging them, at 360 frames a second | 125 : 73 |
 | Punches and shots as soon as they can begin | 130 : 109 |
 | Getting out of the way of dangers | 126 : 108 |
 | Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
@@ -188,6 +189,8 @@ ahead shows only in a duel: coming for the helpless 116 : 120, running while hel
 - Twelve decisions ahead instead of eight, with own futures that go on by the instinct: 66 to 90.
 - Throws at the neck or the head, where 55 counts one and a half times or double: 82.1 and 81.4 %, at the hip 84.1. From within 5, 10
   or 13 instead of 8: 84, 83 and 82 %.
+- After a throw, taking the weapon again with the enemy near: within 2.5 81.7 %, within 4 82.9, against 82.9 % of 9,000 fights.
+  Getting out of the way of grenades, rockets and bubbles as well: 39.0 to 39.7 %, against 39.8 with bare hands against such a gun.
 - Own futures that go on by the instinct in every second try instead of by the network: 115 to 121.
 - More of the instinct in the first choices of a trained network (0.72 to 0.94 instead of 0.6): 83.9 to 84.5 %, like before.
 - A network of 512 x 512 instead of 256 x 256, widened so that it played the same at first: 50.0 to 49.5 % after 2.5 hours.

@@ -302,6 +302,27 @@ fn a_throw_can_hurt_at_every_frame_rate_when_it_waits_for_a_step_of_the_physics(
 }
 
 #[test]
+fn a_weapon_is_thrown_also_at_whoever_stands_right_there() {
+    for is_a_gun in [true, false] {
+        let walks = usize::from(is_a_gun);
+        let game = a_fight_with_a_weapon_in_the_hand_of(0, 2, is_a_gun).game;
+        let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
+        let away = |arena: &Arena| (hip(&arena.game, 0).0 - hip(&arena.game, 1).0).magnitude();
+        for _ in 0..90 {
+            if away(&arena) < 2.5 {
+                break;
+            }
+            let Choice(acts) = arena.driven(Drive::ToTheEnemy, walks);
+            let mut choices = [Choice::default(); 2];
+            choices[walks] = Choice([acts[0], 0, acts[2], 0, 0, 0, 0, 0]);
+            arena.step(&choices, &no_aims(2));
+        }
+        let Choice(acts) = arena.driven(Drive::WhatHelpsMost, 0);
+        assert!(away(&arena) < 2.5 && acts[4] == 1 && acts[3] == 0, "{acts:?} from {}", away(&arena));
+    }
+}
+
+#[test]
 fn a_bullet_begins_where_the_tip_of_the_gun_was() {
     let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
     let tip = tip_of_the_gun(&arena.game, 0).expect("a gun");

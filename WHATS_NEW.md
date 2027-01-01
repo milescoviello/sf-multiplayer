@@ -23,8 +23,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 ## 2027-01-01: bots throw so that it hurts
 
 - The more frames a second, the more often a thrown weapon flies through somebody and does nothing, as in the original: at 60 most
-  throws count, at 360 about one in seven. Bots now let go at the right moment at every frame rate, and get out of the way of what
-  is thrown at them.
+  throws count, at 360 about one in seven. Bots now let go at the right moment at every frame rate, also from very near, and get
+  out of the way of what is thrown at them.
 
 ## 2027-01-01: parts of a map lie as in the game
 
