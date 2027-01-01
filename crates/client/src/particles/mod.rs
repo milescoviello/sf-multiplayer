@@ -369,6 +369,10 @@ impl Emitter {
         }
     }
 
+    pub fn set_emission_rate(&mut self, per_second: f32) {
+        self.system.per_second = Amount::Constant(per_second);
+    }
+
     pub fn let_emit(&mut self, emits: bool) {
         self.system.emits = emits;
     }
@@ -692,4 +696,4 @@ fn held_back(moving: Vec3, limit: &Limit, life: f32, share: f32, step: f32) -> V
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

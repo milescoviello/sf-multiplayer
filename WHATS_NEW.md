@@ -10,6 +10,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Every particle is born from the same dice as in the game: in 12 explosions and on 9 maps recorded with fixed seeds, each
   one has the same place, speed, age, size and color, and the same order, in every frame.
 - Sand, leaves and candle flames of maps begin as in the game, and wind already acts on what was there before the start.
+- Whoever holds the saw of the boss carries its ring of glowing spikes, and a black hole sucks in as many splinters as it
+  is large.
 
 ## 2026-12-31: the falling stone hits what it flies at
 

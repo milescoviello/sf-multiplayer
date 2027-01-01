@@ -91,6 +91,7 @@ pub struct Scene {
     pub animated: BTreeSet<usize>,
     pub switched: BTreeSet<usize>,
     pub glows: Vec<usize>,
+    pub holes: Vec<(usize, usize)>,
     pub ghosts: Vec<Ghost>,
     pub voices: Vec<Voice>,
     pub one_shots: Vec<OneShots>,
@@ -164,6 +165,7 @@ impl Scene {
         copy.voices = self.voices.iter().filter_map(|own| own.at_new_places(new)).collect();
         copy.one_shots = self.one_shots.iter().filter_map(|own| own.at_new_places(new)).collect();
         copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
+        copy.holes = self.holes.iter().filter_map(|(hole, sucks)| Some((new(*hole)?, new(*sucks)?))).collect();
         let enabled = self.enabled_after.iter();
         copy.enabled_after = enabled.filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
         let sprays = |sprays: &Vec<Spray>| {
@@ -233,6 +235,7 @@ impl Scene {
         copy.voices = self.voices.iter().filter_map(|own| own.at_new_places(new)).collect();
         copy.one_shots = self.one_shots.iter().filter_map(|own| own.at_new_places(new)).collect();
         copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
+        copy.holes = self.holes.iter().filter_map(|(hole, sucks)| Some((new(*hole)?, new(*sucks)?))).collect();
         copy.enabled_after =
             self.enabled_after.iter().filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
         let sprays = |sprays: &Vec<Spray>| {
@@ -417,7 +420,8 @@ impl Art {
         let mut trails = Vec::new();
         let (mut follows, mut sprays) = (Vec::new(), Vec::new());
         let (mut enabled_after, mut beam_ends) = (Vec::new(), Vec::new());
-        let (mut glows, mut voices, mut one_shots) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut glows, mut holes) = (Vec::new(), Vec::new());
+        let (mut voices, mut one_shots) = (Vec::new(), Vec::new());
         let (mut animated, mut switched) = (BTreeSet::new(), BTreeSet::new());
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             let needed = self.needed_objects(hierarchy, raw)?;
@@ -450,6 +454,7 @@ impl Art {
             voices.extend(self.voice(hierarchy, index)?);
             one_shots.extend(self.one_shots(hierarchy, index)?);
             glows.extend(self.glows(hierarchy, raw)?);
+            holes.extend(self.what_a_hole_sucks_in(hierarchy, raw)?.map(|sucks| (index, sucks)));
             beam_ends.extend(self.beam_end(hierarchy, raw)?.map(|end| (index, end)));
             if let Some(own) = raw.components.iter().find(|part| part.class == WIND_ZONE) {
                 wind_zones.extend(wind_zone::wind_zone(own.at.read()?)?.map(|wind| (index, wind)));
@@ -491,6 +496,7 @@ impl Art {
             animated,
             switched,
             glows,
+            holes,
             ghosts,
             voices,
             one_shots,

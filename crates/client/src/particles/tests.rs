@@ -9,7 +9,7 @@ use super::{Air, Emitter, across};
 const GRAVITY: f32 = -20.0;
 pub(super) const AIR: Air = Air { gravity: GRAVITY, wind: Vec3::ZERO };
 
-pub(super) fn rain() -> ParticleSystem {
+pub(crate) fn rain() -> ParticleSystem {
     let same = |value| PerAxis { axes: [0; 3].map(|_| Amount::Constant(value)), separate: false };
     ParticleSystem {
         seconds: 1.0,
