@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::error::Error;
 use std::sync::Arc;
 
@@ -58,6 +58,7 @@ pub struct MapNow {
     pub places: HashMap<usize, Affine3A>,
     pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,
+    pub stand_ins: HashSet<usize>,
     pub playing_particles: Vec<usize>,
     pub cues: Vec<Cued>,
 }
@@ -74,7 +75,7 @@ struct Map {
     swarm: Swarm,
     particles: Vec<usize>,
     slid: Vec3,
-    background: BackGround,
+    backgrounds: Vec<BackGround>,
 }
 
 pub struct Weaponry {
@@ -186,14 +187,15 @@ impl Painter {
             Swarm::new(scene, &own, &placed.world, [gravity, self.time], || seeds.next().unwrap_or_default());
         let particles: Vec<_> = own.iter().map(|particles| particles.node).collect();
         swarm.switch(&particles, &placed.shown);
-        let (sprites, unit) = (stage.sprites_of_the_background(), vec3(1.0, 1.0, 1.0));
-        let background = BackGround::start(vec3(0.0, 0.0, 0.0), unit, sprites, self.last_applied_scale);
-        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, background }
+        let (nowhere, unit) = (vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0));
+        let start = |sprites| BackGround::start(nowhere, unit, sprites, self.last_applied_scale);
+        let backgrounds = stage.sprites_of_each_background().into_iter().map(start).collect();
+        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, backgrounds }
     }
 
     pub fn show(&mut self, art: &Art, scene: &Scene, gravity: f32) {
         let mut map = self.map(art, scene, gravity);
-        map.background.come_at_once();
+        map.backgrounds.iter_mut().for_each(BackGround::come_at_once);
         self.map = Some(map);
         self.next_map = None;
     }
@@ -205,12 +207,12 @@ impl Painter {
     pub fn change_map_size(&mut self, scale: f32) {
         if std::mem::replace(&mut self.last_applied_scale, scale).to_bits() != scale.to_bits() {
             let maps = self.map.iter_mut().chain(&mut self.next_map);
-            maps.for_each(|map| map.background.grow_with_the_map(scale));
+            maps.flat_map(|map| &mut map.backgrounds).for_each(|own| own.grow_with_the_map(scale));
         }
     }
 
     pub fn let_the_map_leave(&mut self) {
-        self.map.iter_mut().for_each(|map| map.background.fade_out());
+        self.map.iter_mut().for_each(|map| BackGround::leave_with_the_map(&mut map.backgrounds));
     }
 
     pub fn change_maps(&mut self) {
@@ -285,7 +287,7 @@ impl Painter {
     }
 
     fn move_objects(&mut self, mut map: Map, now: &MapNow) -> Map {
-        let MapNow { places, switched, looks, playing_particles, cues } = now;
+        let MapNow { places, switched, looks, stand_ins, playing_particles, cues } = now;
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
@@ -294,6 +296,10 @@ impl Painter {
         map.stage.switch_nodes(&self.gpu, &mut self.surfaces, switched);
         let world = map.stage.place_nodes(places.clone());
         map.swarm.place(&map.particles, &world, map.slid);
+        for (emitter, node) in map.particles.iter().enumerate() {
+            let shows = stand_ins.iter().any(|above| map.stage.is_under(*node, *above));
+            map.swarm.let_a_stand_in_show(emitter, shows);
+        }
         map.swarm.switch(&map.particles, map.stage.shown());
         for (node, emitter) in map.particles.iter().zip(&mut map.swarm.emitters) {
             if playing_particles.contains(node) {
@@ -317,13 +323,17 @@ impl Painter {
     pub fn step(&mut self, seconds: f32) {
         self.time += seconds;
         let Some(map) = &mut self.map else { return };
-        map.swarm.step(seconds, self.time);
-        map.background.late_update(false, seconds);
-        map.stage.slide(map.slid, &map.background);
+        map.backgrounds.iter_mut().for_each(|own| own.late_update(false, seconds));
+        map.stage.slide(map.slid, &map.backgrounds);
     }
 
-    pub fn let_the_particles_meet(&mut self, obstacles: &Obstacles) {
-        self.map.iter_mut().for_each(|map| map.swarm.collide(obstacles));
+    /// The engine moves the particles after the scripts, so what a script switches on or moves counts in the same frame.
+    pub fn move_the_particles(&mut self, seconds: f32, obstacles: Option<&Obstacles>) {
+        let Some(map) = &mut self.map else { return };
+        map.swarm.step(seconds, self.time);
+        if let Some(obstacles) = obstacles {
+            map.swarm.collide(obstacles);
+        }
     }
 
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: &Loose<'_>) -> Recording {

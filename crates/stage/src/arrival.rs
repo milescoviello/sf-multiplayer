@@ -173,6 +173,10 @@ impl Level {
         copy
     }
 
+    pub fn is_shown_by_a_stand_in(&self, node: usize) -> bool {
+        !std::ptr::eq(self.nodes_that_show(node), self.tree.nodes.as_slice())
+    }
+
     pub fn nodes_that_show(&self, node: usize) -> &[Node] {
         let copy = self.copies.iter().find(|(tied, _)| is_under(&self.tree.nodes, node, **tied));
         copy.map_or(&self.tree.nodes, |(_, copy)| &copy.tree.nodes)

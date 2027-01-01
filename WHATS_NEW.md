@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: maps look right while they are played
+
+- In the client without Unity the trees and the moon on the Halloween maps move their eyes and mouths, as in the game.
+- What a map starts is seen in the same frame as in the game, not one later: the flashing end of a laser, sparks and dust.
+  The ends of lasers flashed against the beat of the game.
+- Sparks of lasers, lamps and machines that hang on joints begin anew when a map has slid in, as in the game.
+- Four laser maps no longer get dark when they leave: the game fades one of their backgrounds, the client faded all.
+
 ## 2026-12-31: bots that fly on their shotgun
 
 - A bot with a gun that kicks uses it to move: a shot at the floor lifts it four times as high as a jump, one backward carries it

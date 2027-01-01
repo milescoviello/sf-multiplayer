@@ -134,6 +134,7 @@ struct Comparison {
     weapons: [usize; 2],
     devices: [usize; 2],
     parts: [usize; 2],
+    bodies: [usize; 2],
     states: [usize; 2],
     camera: [usize; 2],
     bars: [usize; 2],
@@ -227,8 +228,10 @@ fn compare_devices(game: &Game, frame: usize, recorded: &[(String, Motion)], fou
     let trees = makes.shots.iter().flatten().chain(&makes.effects).chain(&makes.spawnables);
     let names: Vec<String> = trees.filter_map(|tree| Some(format!("{}(Clone)", tree.nodes.first()?.name))).collect();
     let recorded: Vec<_> = recorded.iter().filter(|(root, _)| names.contains(root)).cloned().collect();
-    let bodies = game.brawl.devices.values().flat_map(|device| device.level.bodies());
-    let own: Vec<State> = bodies.map(|body| state(game, body)).collect();
+    let is_spawned = |level: &&Level| makes.spawnables.iter().any(|tree| tree.name == level.tree.name);
+    let spawned = game.brawl.levels.values().filter(is_spawned);
+    let levels = game.brawl.devices.values().map(|device| &device.level).chain(spawned);
+    let own: Vec<State> = levels.flat_map(Level::bodies).map(|body| state(game, body)).collect();
     if own.is_empty() && recorded.is_empty() {
         return;
     }
@@ -236,6 +239,26 @@ fn compare_devices(game: &Game, frame: usize, recorded: &[(String, Motion)], fou
     found.devices[0] += usize::from(result.is_ok());
     found.devices[1] += 1;
     result.unwrap_or_else(|why| found.note("devices", || format!("frame {frame}: {why}")));
+}
+
+fn compare_bodies_of_the_map(game: &Game, frame: usize, recorded: &[(String, Motion)], found: &mut Comparison) {
+    let recorded: Vec<_> =
+        recorded.iter().filter(|(root, _)| root.starts_with("Map") || root == "GameManagement").cloned().collect();
+    let spawnables = &game.brawl.anatomy.makes.spawnables;
+    let maps = game.brawl.levels.values().filter(|level| spawnables.iter().all(|tree| tree.name != level.tree.name));
+    let bodies = maps.flat_map(|level| {
+        let weapons: Vec<usize> = weapons_of(level).collect();
+        let nodes = (0..level.tree.nodes.len()).filter(|node| level.is_active(*node));
+        nodes.filter_map(|node| level.added.bodies[node]).filter(move |body| !weapons.contains(body))
+    });
+    let own: Vec<State> = bodies.map(|body| state(game, body)).collect();
+    if own.is_empty() && recorded.is_empty() {
+        return;
+    }
+    let result = are_they_there(&own, &recorded);
+    found.bodies[0] += usize::from(result.is_ok());
+    found.bodies[1] += 1;
+    result.unwrap_or_else(|why| found.note("bodies of the map", || format!("frame {frame}: {why}")));
 }
 
 fn body_of(game: &Game, (player, name): &(usize, String)) -> Option<usize> {
@@ -408,6 +431,7 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
         compare_bullets(&game, frame, &recorded.bullets, &mut found);
         compare_weapons(&game, frame, &recorded.loose_weapons, &mut found);
         compare_devices(&game, frame, &recorded.others, &mut found);
+        compare_bodies_of_the_map(&game, frame, &recorded.others, &mut found);
         compare_the_camera(&game, frame, recorded, &mut found);
         if is_followed {
             stand_as_recorded(&mut game, &recorded.limbs);
@@ -442,6 +466,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ("weapons", found.weapons),
                 ("devices", found.devices),
                 ("map-parts", found.parts),
+                ("map-bodies", found.bodies),
                 ("camera", found.camera),
                 ("bars", found.bars),
                 ("guns", found.guns),

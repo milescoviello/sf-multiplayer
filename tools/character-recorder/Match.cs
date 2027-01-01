@@ -208,6 +208,7 @@ namespace CharacterRecorder
         {
             Players.Clear();
             Players.AddRange(ControllerHandler.Instance.players);
+            for (int i = 1; i < SceneManager.sceneCount; i++) RuntimeNumbers.Note(SceneManager.GetSceneAt(i));
             CountTheStep();
         }
 

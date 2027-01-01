@@ -87,6 +87,21 @@ fn a_fighter_stands_and_walks_to_both_sides() {
 }
 
 #[test]
+fn a_held_hip_that_is_put_back_into_its_plane_forgets_where_it_was_led() {
+    let mut arena = Arena::new(&[0.0]);
+    let hip = arena.brawl.fighters[0].bodies[Limb::Hip as usize];
+    let scene = &mut arena.stage.scene;
+    scene.bodies[hip].is_kinematic = true;
+    let Transform { position, rotation } = scene.bodies[hip].pose();
+    let aside = position + vec3(0.5, 0.0, 0.0);
+    scene.bodies[hip].set_pose(&Transform { position: aside, rotation });
+    scene.lead(hip, aside);
+    arena.brawl.every_frame(&mut arena.stage, FRAME);
+    arena.brawl.step(&mut arena.stage);
+    assert_eq!(arena.place(0, Limb::Hip).x, 0.0);
+}
+
+#[test]
 fn a_jump_leaves_the_ground_once() {
     let mut arena = Arena::new(&[0.0]);
     let from = arena.place(0, Limb::Hip).y;

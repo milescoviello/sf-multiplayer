@@ -114,7 +114,7 @@ impl<'a> TreeReader<'a> {
                 let Some(script) = component.script.clone() else { return Ok(vec![]) };
                 return self.script_parts(hierarchy, at, &script);
             }
-            ANIMATOR => return animator(self.files, hierarchy, at),
+            ANIMATOR => return Ok(animator(self.files, hierarchy, at)?.parts),
             _ => return Ok(vec![]),
         }])
     }

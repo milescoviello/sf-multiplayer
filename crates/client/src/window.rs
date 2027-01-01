@@ -445,14 +445,6 @@ impl Viewer {
         self.soundtrack.iter_mut().for_each(|own| own.update(speaker, seconds, is_quieted, random));
     }
 
-    fn move_the_particles(&mut self, seconds: f32) {
-        let Some(open) = &mut self.open else { return };
-        open.painter.step(seconds);
-        if let Some((_, game)) = played(&mut self.online, &mut self.local_match) {
-            open.painter.let_the_particles_meet(&Obstacles::of(&game.stage.scene));
-        }
-    }
-
     fn draw(&mut self) -> Result<(), Box<dyn Error>> {
         let in_menu = self.level == 0 && self.custom.is_none();
         let paused = self.is_paused();
@@ -498,7 +490,7 @@ impl Viewer {
         let online =
             Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds, pause_time: 1.0 };
         let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
-        self.move_the_particles(times.seconds);
+        self.open.iter_mut().for_each(|open| open.painter.step(times.seconds));
         let asked = self.move_the_camera_rig(&times);
         self.update_the_music(&times, in_menu || paused);
         let shake = self.options.shake();
@@ -517,6 +509,7 @@ impl Viewer {
         }
         let (Some(open), Some((view, game))) = (&mut self.open, played(&mut self.online, &mut self.local_match)) else {
             if let Some(open) = &mut self.open {
+                open.painter.move_the_particles(times.seconds, None);
                 open.paint(&[], &Loose { menu, sheets: room, ..Loose::default() });
             }
             self.end_of_frame();
@@ -536,6 +529,7 @@ impl Viewer {
             speaker.hum(view.hums());
         }
         open.painter.slide(view.map_slid_to(game));
+        open.painter.move_the_particles(times.seconds, Some(&Obstacles::of(&game.stage.scene)));
         open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
         let loading = self.loading_screen.as_ref().map(|own| own.board.sheets(None));
         let loose = || {

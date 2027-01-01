@@ -138,8 +138,11 @@ impl Animator {
     }
 
     fn switch(&self, moment: &mut Moment) {
-        let Clip { seconds, switches, .. } = self.clip(self.now.state);
+        let Clip { seconds, switches, swaps, .. } = self.clip(self.now.state);
         let at = self.now.rounds.fract() * seconds;
+        for swap in swaps {
+            moment.look_of(swap.node as usize).sprite = Some(value(&swap.sprite, at) as usize);
+        }
         for Switched { node, is_usually_on } in &self.switched {
             let own = switches.iter().find(|switch: &&Switch| switch.node as usize == *node);
             let is_on = own.map_or(*is_usually_on, |switch| value(&switch.is_on, at) != 0.0);

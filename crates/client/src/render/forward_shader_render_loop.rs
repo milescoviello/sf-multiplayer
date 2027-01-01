@@ -27,6 +27,7 @@ pub struct RenderObjectData {
     pub shader: i32,
     pub material: u32,
     pub mesh: u32,
+    pub place_in_the_list: i32,
 }
 
 impl RenderObjectData {
@@ -40,6 +41,7 @@ impl RenderObjectData {
             shader: i32::MAX,
             material: 0,
             mesh: 0,
+            place_in_the_list: i32::MAX,
         }
     }
 
@@ -61,13 +63,19 @@ pub struct RuntimeNumbers {
     pub materials: HashMap<usize, (i32, u32)>,
     pub meshes: HashMap<usize, u32>,
     pub textures: HashMap<usize, u32>,
+    pub places_in_the_list: HashMap<usize, i32>,
 }
 
 impl RuntimeNumbers {
     pub fn in_our_order(art: &Art) -> Self {
         let materials = art.shaders_and_materials_as_the_game_numbers_them().into_iter().enumerate();
         let count = |things: usize| (0..things).map(|index| (index, index as u32 + 1)).collect();
-        Self { materials: materials.collect(), meshes: count(art.meshes().len()), textures: count(art.images().len()) }
+        Self {
+            materials: materials.collect(),
+            meshes: count(art.meshes().len()),
+            textures: count(art.images().len()),
+            places_in_the_list: HashMap::new(),
+        }
     }
 
     pub fn material(&self, index: usize) -> (i32, u32) {
@@ -91,6 +99,10 @@ impl RuntimeNumbers {
     pub fn texture(&self, index: usize) -> u32 {
         self.textures.get(&index).copied().unwrap_or_default()
     }
+
+    pub fn place_in_the_list(&self, node: usize) -> i32 {
+        self.places_in_the_list.get(&node).copied().unwrap_or_default()
+    }
 }
 
 pub fn sprite_properties_hash(texture: u32, [width, height]: [u32; 2]) -> u32 {
@@ -108,6 +120,7 @@ pub fn front_to_back(a: &RenderObjectData, b: &RenderObjectData) -> Ordering {
         .cmp(&(b.layer, b.queue, roughly(b.distance), b.shader, b.material))
         .then(b.mesh.cmp(&a.mesh))
         .then(b.distance.total_cmp(&a.distance))
+        .then(a.place_in_the_list.cmp(&b.place_in_the_list))
 }
 
 pub fn back_to_front(a: &RenderObjectData, b: &RenderObjectData) -> Ordering {
@@ -115,7 +128,7 @@ pub fn back_to_front(a: &RenderObjectData, b: &RenderObjectData) -> Ordering {
     if a.node == b.node && a.material != b.material && a.material_index != b.material_index {
         return order.then(a.material_index.cmp(&b.material_index));
     }
-    order.then((a.shader, a.material).cmp(&(b.shader, b.material)))
+    order.then((a.shader, a.material, a.place_in_the_list).cmp(&(b.shader, b.material, b.place_in_the_list)))
 }
 
 #[cfg(test)]
@@ -135,6 +148,7 @@ mod tests {
         shader: 34,
         material: 60 << 20,
         mesh: 0,
+        place_in_the_list: 0,
     };
 
     #[test]
@@ -176,6 +190,14 @@ mod tests {
         assert_eq!(back_to_front(&near, &texture(8)), Ordering::Greater);
         let other_shader = RenderObjectData { shader: 214, material: 0, ..texture(0) };
         assert_eq!(back_to_front(&texture(8), &other_shader), Ordering::Less);
+    }
+
+    #[test]
+    fn two_bricks_in_one_place_are_drawn_in_the_order_of_the_engines_list() {
+        let brick = |node, place_in_the_list| RenderObjectData { node, place_in_the_list, ..SPRITE };
+        for compare in [front_to_back, back_to_front] {
+            assert_eq!(compare(&brick(8, 41), &brick(21, 12)), Ordering::Greater);
+        }
     }
 
     #[test]

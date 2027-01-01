@@ -36,6 +36,7 @@ struct Shape {
 pub struct Item {
     pub node: usize,
     pub shown_with: Option<Switched>,
+    pub swapped_to: Option<usize>,
     pub flip: Vec3,
     pub middle: Vec3,
     pub surface: Surface,
@@ -274,6 +275,7 @@ impl<'a> Builder<'a> {
         self.items.push(Item {
             node: drawable.node,
             shown_with: None,
+            swapped_to: None,
             flip: shape.flip,
             middle,
             surface: Surface { shading: paint.shading, mirrored: is_turned_over(world, shape.sprite.is_some()) },
@@ -296,6 +298,7 @@ impl<'a> Builder<'a> {
                 shader,
                 material: material_number << 20 | shape.sprite.map_or(0, |sprite| sprite.properties & 0xf_ffff),
                 mesh: shape.mesh,
+                place_in_the_list: self.numbers.place_in_the_list(drawable.node),
             },
             sprite_color: shape.sprite_color,
             material_alpha: paint.color[3],

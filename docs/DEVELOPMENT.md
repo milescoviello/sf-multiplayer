@@ -113,7 +113,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
   and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, what shots
-  make, such as snakes, the parts of its maps, the camera and the state of the random numbers. With
+  make, such as snakes, the parts of its maps and how their bodies move, the camera and the state of the random numbers. With
   `| cargo run -p sf-progress -- note matches` the result goes to `docs/compared/matches.toml`. Run it before
   a merge that touches `characters`, `game`, `physics`, `runtime` or `stage`.
   `cargo run --release -p sf-game --example two_games -- "<game folder>/StickFight_Data" [PING_MS] [ROUNDS] [SEED]` lets a
@@ -228,8 +228,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   between the cameras, and what waits for the end of the frame has moved on. Client and recorder start the noise
   again with seed 1234 for each picture and leave particles out, which are random. The recorder also writes
   `LEVEL-numbers.tsv` with the numbers the engine hands out while it runs: at equal depth it draws by them, so the same
-  level looks different after other levels. Copy these files into the folder of `--pictures` and the client draws by the
-  numbers of meshes and images in them. The order of materials follows from their places in the game's files.
+  level looks different after other levels. The last number of a line is the place in the engine's list of renderers: it
+  decides between sprites that are alike in everything else, and changes when something in front of them goes. Copy these
+  files into the folder of `--pictures` and the client draws by the numbers in them. The order of materials follows from their places in the game's files.
   `cargo run --release -p sf-client --example compare_pictures -- GAME_DATA REFERENCE_FOLDER CLIENT_FOLDER
   [LEVEL...]` compares both pictures of each level, without levels all of the reference folder. Only identical pixels
   count. It prints one `pictures/MAP EXACT ALL` line per map for `cargo run -p sf-progress -- note pictures`, names the

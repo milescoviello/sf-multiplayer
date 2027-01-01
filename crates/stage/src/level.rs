@@ -126,6 +126,7 @@ pub struct Look {
     pub material: Option<usize>,
     pub texture_offset: Option<f32>,
     pub fades_to_volume: Option<f32>,
+    pub sprite: Option<usize>,
 }
 
 /// The engine runs the scripts of a scene that it loads in the order of the file. What is copied or switched on together

@@ -20,7 +20,7 @@ mod voice;
 mod weapons;
 mod wind_zone;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -89,6 +89,7 @@ pub struct Scene {
     pub enabled_after: Vec<(usize, f32)>,
     pub beam_ends: Vec<(usize, usize)>,
     pub animated: BTreeSet<usize>,
+    pub other_sprites: BTreeMap<usize, Vec<Option<usize>>>,
     pub switched: BTreeSet<usize>,
     pub glows: Vec<usize>,
     pub holes: Vec<(usize, usize)>,
@@ -422,7 +423,7 @@ impl Art {
         let (mut enabled_after, mut beam_ends) = (Vec::new(), Vec::new());
         let (mut glows, mut holes) = (Vec::new(), Vec::new());
         let (mut voices, mut one_shots) = (Vec::new(), Vec::new());
-        let (mut animated, mut switched) = (BTreeSet::new(), BTreeSet::new());
+        let (mut animated, mut switched, mut other_sprites) = (BTreeSet::new(), BTreeSet::new(), BTreeMap::new());
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             let needed = self.needed_objects(hierarchy, raw)?;
             if !needed.is_empty() {
@@ -467,8 +468,13 @@ impl Art {
             }
         }
         for component in hierarchy.nodes.iter().flat_map(|raw| &raw.components).filter(|part| part.class == ANIMATOR) {
-            for part in animator(&self.files, hierarchy, &component.at)? {
+            let read = animator(&self.files, hierarchy, &component.at)?;
+            let sprites = read.sprites.into_iter().map(|at| at.map(|at| self.sprite_at(&at)).transpose());
+            let sprites = sprites.collect::<Result<Vec<_>>>()?;
+            for part in read.parts {
                 if let Part::Animator(own) = part {
+                    let nodes = own.nodes_with_other_sprites().into_iter();
+                    other_sprites.extend(nodes.map(|node| (node as usize, sprites.clone())));
                     animated.extend(own.moved_nodes().into_iter().map(|node| node as usize));
                     switched.extend(own.switched_nodes().into_iter().map(|node| node as usize));
                 }
@@ -494,6 +500,7 @@ impl Art {
             enabled_after,
             beam_ends,
             animated,
+            other_sprites,
             switched,
             glows,
             holes,
@@ -516,15 +523,18 @@ impl Art {
     }
 
     fn sprite(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
-        let Some(at) = self.files.follow(from, target)? else { return Ok(None) };
+        self.files.follow(from, target)?.map(|at| self.sprite_at(&at)).transpose()
+    }
+
+    fn sprite_at(&mut self, at: &Pointer) -> Result<usize> {
         let (mut sprite, texture) = sprite::sprite(at.read()?)?;
-        sprite.image = self.image(&at, texture)?;
+        sprite.image = self.image(at, texture)?;
         if let Some(image) = sprite.image.map(|image| &self.images.items[image]) {
             for vertex in &mut sprite.mesh.vertices {
                 vertex.uv = [vertex.uv[0] / image.width as f32, vertex.uv[1] / image.height as f32];
             }
         }
-        self.sprites.place(&at, || Ok(sprite)).map(Some)
+        self.sprites.place(at, || Ok(sprite))
     }
 
     fn material(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {

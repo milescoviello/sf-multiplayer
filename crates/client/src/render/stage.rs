@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::{Affine3A, Mat4, Vec3};
-use sf_maps::draw::{Art, Scene};
+use sf_maps::draw::{Art, Drawable, Look as Shape, Scene, SpriteLook};
 use sf_stage::{Look, Materials};
 
 use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers};
@@ -51,6 +51,9 @@ pub struct Stage {
     items: Vec<Item>,
     images: ImageGroups,
     materials: HashMap<usize, Materials>,
+    other_sprites: BTreeMap<usize, Vec<Option<usize>>>,
+    own_sprites: HashMap<usize, usize>,
+    swapped: HashMap<usize, usize>,
     texture_offsets: HashMap<usize, f32>,
     particles: Vec<(usize, usize)>,
     kept: Vec<Kept>,
@@ -58,9 +61,25 @@ pub struct Stage {
     lives_at: HashMap<usize, Affine3A>,
     slid: Vec3,
     scale_of_the_background: Vec3,
-    background: BTreeMap<usize, Color>,
+    backgrounds: BTreeMap<(usize, usize), Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
+}
+
+fn sprite_of(drawable: &Drawable) -> Option<usize> {
+    match &drawable.look {
+        Shape::Sprite(look) => look.sprite,
+        Shape::Mesh(_) => None,
+    }
+}
+
+fn with_other_sprites(drawable: &Drawable, others: &BTreeMap<usize, Vec<Option<usize>>>) -> Vec<Drawable> {
+    let (Shape::Sprite(look), Some(others)) = (&drawable.look, others.get(&drawable.node)) else {
+        return vec![drawable.clone()];
+    };
+    let sprites: BTreeSet<usize> = others.iter().copied().chain([look.sprite]).flatten().collect();
+    let with = |sprite| Shape::Sprite(SpriteLook { sprite: Some(sprite), ..look.clone() });
+    sprites.into_iter().map(|sprite| Drawable { look: with(sprite), ..drawable.clone() }).collect()
 }
 
 impl Stage {
@@ -68,16 +87,22 @@ impl Stage {
         let placed = Placed::of(scene);
         let ghosts = Ghosts::of(scene, &placed);
         let mut builder = Builder::new(art, numbers);
-        for drawable in scene.drawables.iter().filter(|own| own.enabled) {
-            for (switched, drawable) in ghosts.looks_of(drawable) {
+        let enabled = scene.drawables.iter().filter(|own| own.enabled);
+        for drawable in enabled.clone().flat_map(|drawable| with_other_sprites(drawable, &scene.other_sprites)) {
+            let swapped_to = sprite_of(&drawable).filter(|_| scene.other_sprites.contains_key(&drawable.node));
+            for (switched, drawable) in ghosts.looks_of(&drawable) {
                 let first = builder.items.len();
                 builder.add(&drawable, placed.world[drawable.node]);
-                builder.items[first..].iter_mut().for_each(|item| item.shown_with = switched);
+                for item in &mut builder.items[first..] {
+                    (item.shown_with, item.swapped_to) = (switched, swapped_to);
+                }
             }
         }
+        let sprites = enabled.filter_map(|own| Some((own.node, sprite_of(own)?)));
+        let own_sprites: HashMap<_, _> = sprites.filter(|(node, _)| scene.other_sprites.contains_key(node)).collect();
         let Builder { shapes, items, not_drawn, .. } = builder;
-        let sprites = items.iter().filter(|item| placed.is_background(item.node));
-        let background = sprites.filter_map(|item| Some((item.node, item.sprite_color?))).collect();
+        let sprite = |item: &Item| Some(((placed.background_of(item.node)?, item.node), item.sprite_color?));
+        let backgrounds = items.iter().filter_map(sprite).collect();
         let mut made = Self {
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)).into(),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)).into(),
@@ -85,13 +110,16 @@ impl Stage {
             images: ImageGroups::of(gpu, surfaces, art, &items),
             items,
             materials: HashMap::new(),
+            other_sprites: scene.other_sprites.clone(),
+            swapped: own_sprites.clone(),
+            own_sprites,
             texture_offsets: HashMap::new(),
             particles: ghosts.particles,
             kept: vec![],
             lives_at: HashMap::new(),
             slid: Vec3::ZERO,
             scale_of_the_background: Vec3::ONE,
-            background,
+            backgrounds,
             placed,
             batches: vec![],
             not_drawn,
@@ -107,7 +135,8 @@ impl Stage {
         let is_shown = |item: &&Item| {
             let has_its_material =
                 || item.shown_with.is_none_or(|switched| materials(switched.ghost) == switched.materials);
-            self.placed.shown[item.node] && has_its_material()
+            let has_its_sprite = || item.swapped_to.is_none_or(|sprite| self.swapped.get(&item.node) == Some(&sprite));
+            self.placed.shown[item.node] && has_its_material() && has_its_sprite()
         };
         let mut items: Vec<Item> = self.items.iter().filter(is_shown).cloned().collect();
         sort(&mut items);
@@ -120,9 +149,9 @@ impl Stage {
                 instance: item.instance,
                 is_background,
                 fades: self
-                    .background
+                    .backgrounds
                     .keys()
-                    .position(|node| *node == item.node)
+                    .position(|(_, node)| *node == item.node)
                     .filter(|_| item.sprite_color.is_some()),
                 material_alpha: item.material_alpha,
             }
@@ -143,10 +172,13 @@ impl Stage {
             .map(|(node, look)| (*node, look.materials))
             .filter(|(_, materials)| *materials != Materials::Own)
             .collect();
-        if materials == self.materials {
+        let sprite = |node: usize, index: usize| self.other_sprites.get(&node)?.get(index).copied().flatten();
+        let mut swapped = self.own_sprites.clone();
+        swapped.extend(looks.iter().filter_map(|(node, look)| Some((*node, sprite(*node, look.sprite?)?))));
+        if materials == self.materials && swapped == self.swapped {
             return vec![];
         }
-        self.materials = materials;
+        (self.materials, self.swapped) = (materials, swapped);
         self.choose_items(gpu, surfaces);
         let emits = |ghost: &usize| self.materials.get(ghost) != Some(&Materials::Off);
         self.particles.iter().map(|(node, ghost)| ParticleSwitch { node: *node, emits: emits(ghost) }).collect()
@@ -175,23 +207,25 @@ impl Stage {
         world
     }
 
-    pub fn sprites_of_the_background(&self) -> Vec<Color> {
-        self.background.values().copied().collect()
+    pub fn sprites_of_each_background(&self) -> Vec<Vec<Color>> {
+        let sprites: Vec<_> = self.backgrounds.iter().collect();
+        let each = sprites.chunk_by(|((one, _), _), ((other, _), _)| one == other);
+        each.map(|sprites| sprites.iter().map(|(_, color)| **color).collect()).collect()
     }
 
-    pub fn slide(&mut self, by: Vec3, background: &BackGround) {
-        let scale = Vec3::from_array(background.local_scale.to_array());
-        if self.slid != by || self.scale_of_the_background != scale || !self.background.values().eq(&background.sprites)
-        {
+    pub fn slide(&mut self, by: Vec3, backgrounds: &[BackGround]) {
+        let scale = backgrounds.first().map_or(Vec3::ONE, |own| Vec3::from_array(own.local_scale.to_array()));
+        let sprites = || backgrounds.iter().flat_map(|own| &own.sprites);
+        if self.slid != by || self.scale_of_the_background != scale || !self.backgrounds.values().eq(sprites()) {
             (self.slid, self.scale_of_the_background) = (by, scale);
-            self.background.values_mut().zip(&background.sprites).for_each(|(own, color)| *own = *color);
+            self.backgrounds.values_mut().zip(sprites()).for_each(|(own, color)| *own = *color);
             let world = self.placed.with(&self.lives_at);
             self.place(&world);
         }
     }
 
     fn place(&mut self, world: &[Affine3A]) {
-        let background = self.sprites_of_the_background();
+        let sprites: Vec<Color> = self.backgrounds.values().copied().collect();
         let slid = Affine3A::from_translation(self.slid);
         let grown = Affine3A::from_translation(BACKGROUND_AT)
             * Affine3A::from_scale(self.scale_of_the_background)
@@ -204,7 +238,7 @@ impl Stage {
                 kept.instance.uv_scale_offset[2..].copy_from_slice(&[*offset, 0.0]);
             }
             if let Some(sprite) = kept.fades {
-                kept.instance.color[3] = kept.material_alpha * in_a_byte(background[sprite][3]);
+                kept.instance.color[3] = kept.material_alpha * in_a_byte(sprites[sprite][3]);
             }
         }
         self.instances.clear();

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::saw::{Saw as SawData, object_for};
@@ -336,6 +336,13 @@ impl<'a> Fight<'a> {
         let level = self.brawl.levels.get(&level).into_iter();
         let nodes = level.flat_map(|level| (0..level.tree.nodes.len()).map(|node| (node, level.nodes_that_show(node))));
         nodes.filter_map(|(node, nodes)| Some((place_in_file(node)?, nodes[node].active))).collect()
+    }
+
+    pub fn stand_ins_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashSet<usize> {
+        let level = self.brawl.levels.get(&level).into_iter();
+        let stand_ins =
+            level.flat_map(|level| (0..level.tree.nodes.len()).filter(|node| level.is_shown_by_a_stand_in(*node)));
+        stand_ins.filter_map(place_in_file).collect()
     }
 
     pub fn looks_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Look> {

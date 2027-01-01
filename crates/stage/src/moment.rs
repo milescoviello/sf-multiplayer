@@ -67,7 +67,11 @@ impl Moment<'_> {
     }
 
     pub fn look(&mut self) -> &mut Look {
-        self.looks.entry(self.node).or_default()
+        self.look_of(self.node)
+    }
+
+    pub(crate) fn look_of(&mut self, node: usize) -> &mut Look {
+        self.looks.entry(node).or_default()
     }
 
     pub fn write(&mut self, to: Local) {
