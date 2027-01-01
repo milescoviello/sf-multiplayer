@@ -16,7 +16,6 @@ use crate::league::{League, OlderBot};
 use crate::learner::{Learner, Lesson};
 use crate::network::{Network, Shape};
 use crate::rollout::{Samples, Table, Tally};
-use crate::school::{Desk, Library};
 use crate::settings::Settings;
 use crate::starts::Starts;
 
@@ -62,8 +61,6 @@ pub struct Training {
     pub league: League,
     starts: Starts,
     tables: Vec<Table>,
-    desks: Vec<Desk>,
-    library: Library,
     random: fastrand::Rng,
 }
 
@@ -110,23 +107,7 @@ impl Training {
             Ok(Table::new(Arena::new(&starts, &settings, settings.players_in(place), seed)?, !seed))
         });
         let tables = tables.collect::<Result<_, String>>()?;
-        let desks = (0..settings.threads() * settings.school.desks_per_thread).map(|_| {
-            let seed = random.u64(..);
-            Ok(Desk::new(Arena::new(&starts, &settings, 2, seed)?, !seed))
-        });
-        let desks = desks.collect::<Result<_, String>>()?;
-        Ok(Self {
-            folder: folder.to_path_buf(),
-            settings,
-            totals,
-            learner,
-            league,
-            starts,
-            tables,
-            desks,
-            library: Library::default(),
-            random,
-        })
+        Ok(Self { folder: folder.to_path_buf(), settings, totals, learner, league, starts, tables, random })
     }
 
     pub fn round(&mut self) -> Result<(Tally, Lesson), String> {
@@ -138,10 +119,6 @@ impl Training {
         let mut slowest_first: Vec<&mut Table> = self.tables.iter_mut().collect();
         slowest_first.sort_by_key(|table| std::cmp::Reverse(table.took));
         in_parallel(&mut slowest_first, threads, |table| table.play(network, league, starts, settings));
-        let school = &settings.school;
-        in_parallel(&mut self.desks, threads, |desk| {
-            desk.study(network, starts, &school.foresight, school.decisions_per_round);
-        });
         let mut tally = Tally::default();
         for table in &mut self.tables {
             tally.add(std::mem::replace(&mut table.tally, Ok(Tally::default()))?);
@@ -155,13 +132,6 @@ impl Training {
         let samples: Vec<&Samples> = self.tables.iter().map(|table| &table.samples).collect();
         let decisions = samples.iter().map(|own| own.len() as u64).sum::<u64>();
         let lesson = self.learner.learn(&samples, &self.settings.learning, threads, &mut self.random);
-        let school = self.settings.school;
-        self.library.keep(self.desks.iter_mut().map(|desk| std::mem::take(&mut desk.written)), school.most_lessons);
-        let weight = school.weight / self.library.spread().max(1e-6);
-        for _ in 0..school.batches_per_round {
-            let lessons = self.library.pick(school.batch, &mut self.random);
-            self.learner.copy(&lessons, weight, &self.settings.learning, threads);
-        }
         self.totals.rounds += 1;
         self.learner.settle(self.totals.rounds, &self.settings.learning);
         self.totals.decisions += decisions;
@@ -260,7 +230,7 @@ impl Training {
         println!(
             "round {}: {:.1} million decisions, {:.0} frames/s, {:.1} s per fight, {:.0} % undecided, \
              {:.0} % against {} older bots, {:.0} % against the fixed one, {:.0} % against rivals, rating {:.0}, {:.2} away from the usual choices, \
-             {:.0} % of the time with a weapon, {:.0} % of the shots hit, {} broken matches, {} lessons",
+             {:.0} % of the time with a weapon, {:.0} % of the shots hit, {} broken matches",
             self.totals.rounds,
             self.totals.decisions as f64 / 1e6,
             speed(report.frames),
@@ -275,7 +245,6 @@ impl Training {
             100.0 * habits[0],
             100.0 * habits[1],
             tally.broken_matches,
-            self.library.count(),
         );
         let path = self.folder.join(PROGRESS);
         let is_new = !path.exists();

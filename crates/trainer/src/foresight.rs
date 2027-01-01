@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use serde::{Deserialize, Serialize};
 use sf_maps::UnityRandom;
 
 use crate::actions::{Choice, draw};
@@ -12,8 +11,7 @@ use crate::rollout::Mind;
 use crate::training::in_parallel_from;
 use crate::weapons::kicks;
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Foresight {
     pub ideas: usize,
     pub forced_ideas: usize,
@@ -23,7 +21,6 @@ pub struct Foresight {
     pub decisions_held: usize,
     pub threads: usize,
     pub most_frames_a_second: f32,
-    #[serde(skip)]
     pub until: Option<Instant>,
 }
 
@@ -82,7 +79,6 @@ const PLANS: [Drive; 6] = [
 pub struct Idea {
     pub choice: Choice,
     pub plan: Option<Drive>,
-    pub times_drawn: u32,
     pub worth: f32,
 }
 
@@ -185,8 +181,7 @@ impl Foresight {
         let mut ideas: Vec<Idea> = Vec::with_capacity(self.ideas + self.forced_ideas);
         for place in 0..self.ideas.max(1) + self.forced_ideas {
             let mut choice = draw(logits, random).0;
-            let is_drawn = place < self.ideas.max(1);
-            if !is_drawn {
+            if place >= self.ideas.max(1) {
                 match (place - self.ideas.max(1)) % 4 {
                     0 => choice = urge.instinct,
                     1 => (choice.0[BLOCKS], choice.0[PUNCHES]) = (0, 1),
@@ -196,16 +191,15 @@ impl Foresight {
                 }
             }
             let choice = urge.within_the_rules(choice);
-            match ideas.iter_mut().find(|idea| idea.choice == choice) {
-                Some(known) => known.times_drawn += u32::from(is_drawn),
-                None => ideas.push(Idea { choice, plan: None, times_drawn: u32::from(is_drawn), worth: 0.0 }),
+            if ideas.iter().all(|idea| idea.choice != choice) {
+                ideas.push(Idea { choice, plan: None, worth: 0.0 });
             }
         }
         let rides = kicks(&arena.game, seat) && self.plans > 0;
         let more = PLANS_ON_THE_RECOIL.into_iter().filter(|_| rides);
         ideas.extend(PLANS.into_iter().take(self.plans).chain(more).map(|plan| {
             let choice = urge.as_planned(plan, arena.driven(plan, seat));
-            Idea { choice, plan: Some(plan), times_drawn: 0, worth: 0.0 }
+            Idea { choice, plan: Some(plan), worth: 0.0 }
         }));
         ideas
     }

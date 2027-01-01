@@ -1,7 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-use crate::foresight::Foresight;
-
 pub const FRAMES_A_SECOND: f32 = 60.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -18,7 +16,6 @@ pub struct Settings {
     pub reward: RewardSettings,
     pub learning: LearningSettings,
     pub league: LeagueSettings,
-    pub school: SchoolSettings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -67,18 +64,6 @@ pub struct LearningSettings {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct SchoolSettings {
-    pub desks_per_thread: usize,
-    pub decisions_per_round: usize,
-    pub most_lessons: usize,
-    pub batches_per_round: usize,
-    pub batch: usize,
-    pub weight: f32,
-    pub foresight: Foresight,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct LeagueSettings {
     pub share_against_older_bots: f32,
     pub share_against_the_fixed_opponent: f32,
@@ -102,21 +87,6 @@ impl Default for Settings {
             reward: RewardSettings::default(),
             learning: LearningSettings::default(),
             league: LeagueSettings::default(),
-            school: SchoolSettings::default(),
-        }
-    }
-}
-
-impl Default for SchoolSettings {
-    fn default() -> Self {
-        Self {
-            desks_per_thread: 0,
-            decisions_per_round: 12,
-            most_lessons: 6000,
-            batches_per_round: 2,
-            batch: 2048,
-            weight: 0.3,
-            foresight: Foresight::default(),
         }
     }
 }
@@ -252,7 +222,6 @@ impl Settings {
             reward.guidance,
             learning.exploration,
             learning.value,
-            self.school.weight,
         ];
         if counts.contains(&0) || league.keep_a_bot_every == 0 || learning.rounds_averaged == 0 {
             return Err("matches, decisions, frames, sizes, passes, batches and bots have to be at least 1".into());
@@ -321,8 +290,6 @@ mod tests {
         let wanted = Settings { seed: 4, ..Settings::default() };
         assert_eq!((own.seed, own.hidden, own.learning.rate.to_bits()), (4, wanted.hidden, 0.001_f32.to_bits()));
         assert_eq!(own.league, wanted.league);
-        let own = Settings::read("[school.foresight]\nideas = 3").expect("settings of a bot from before");
-        assert_eq!((own.school.foresight.ideas, own.school.foresight.tries_of_each), (3, 2));
     }
 
     #[test]
@@ -333,7 +300,7 @@ mod tests {
             "[learning]\nrate = -1.0",
             "[learning]\ndiscount = 2.0",
             "speed = 1",
-            "[school.foresight]\nspeed = 1",
+            "[reward]\nspeed = 1",
         ] {
             assert!(Settings::read(text).is_err(), "{text}");
         }
