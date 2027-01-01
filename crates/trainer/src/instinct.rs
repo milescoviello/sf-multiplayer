@@ -11,7 +11,7 @@ use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
 use crate::routes::Ways;
 use crate::view::{LineOfFire, RAYS_AROUND, Ray, View, hip};
-use crate::weapons::kicks;
+use crate::weapons::{kicks, swings_carry};
 
 const PUNCH_REACH: f32 = 2.6;
 const SWING_REACH: f32 = 3.5;
@@ -116,9 +116,14 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let strikes_back = threat.is_some() && is_fresh && is_ready && is_close;
     let blocks = threat.is_some() && is_fresh;
     // Punches in the direction of a run make it half again as fast: 19.0 instead of 12.6 in 1.5 seconds on seven maps.
-    let sprints = me.held.is_none() && !is_close && !waits && !stops;
+    let is_driven = me.held.is_none() || swings_carry(game, seat);
+    let sprints = is_driven && !is_close && !waits && !stops;
     let hits = trigger(game, eyes, seat) != Trigger::Rests;
-    let climbs = me.held.is_none() && way[0] > STEEP && !waits;
+    let climbs = is_driven && way[0] > STEEP && !waits;
+    let leaps = is_driven && is_gap && !is_close && !waits && !stops;
+    // A block pulls the hands to the aim, and the body with them: a jump with punches and blocks straight up, all begun at once,
+    // goes 7.0 high, without the block 5.2, and a plain one 2.9. Over pits it lands more often than punches along the run.
+    let soars = (climbs || leaps) && threat.is_none() && (is_ready || !me.info.is_grounded);
     let grabs = grab(game, eyes, seat).filter(|_| distance > TOO_CLOSE_TO_GRAB);
     let attacks =
         if holds_a_gun { hits && !throws } else { is_ready && (is_close || sprints || climbs || grabs.is_some()) };
@@ -136,8 +141,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         Some(Threat::Bullet) => BULLET,
         Some(Threat::Enemy { target }) => target,
         None if grabs.is_some() => grabs.map_or(NEAREST_ENEMY, |(target, _)| target),
-        // A punch carries the body along: upward together with a jump it goes 4.9 high instead of 2.2, at every frame rate.
-        None if climbs => STRAIGHT_UP,
+        None if climbs || leaps => STRAIGHT_UP,
         None if sprints && across == LEFT => TO_THE_LEFT,
         None if sprints => TO_THE_RIGHT,
         None => aims_at,
@@ -152,9 +156,9 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
                     && !stops
                     && if climbs { is_ready || !me.info.is_grounded } else { is_wall || is_gap || way[0] > 0.5 },
         ),
-        u8::from(if rides { is_ready } else { attacks && !blocks || strikes_back }),
+        u8::from(if rides { is_ready } else { attacks && !blocks || strikes_back || soars }),
         u8::from(throws && !rides),
-        u8::from(blocks),
+        u8::from(blocks || soars && me.held.is_none()),
         target as u8,
         grabs.filter(|_| threat.is_none()).map_or(0, |(_, offset)| offset as u8),
     ])

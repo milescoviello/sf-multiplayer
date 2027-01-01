@@ -59,7 +59,10 @@ Read in the game's code and measured. Lengths are in units of the game.
 
 **Moving**
 - A punch carries the body in its direction. Along a run, one every 0.3 s: 19 instead of 12.6 in 1.5 s.
-- Upward, together with a jump: 4.9 to 5.4 high, a plain jump 2.2. At the ground: 1.4.
+- Upward, together with a jump: 5.2 high, a plain jump 2.9. At the ground: 1.4.
+- **The highest jump: punches and a block straight up, begun in the same decision as the jump. 6.9 high.** A block pulls the
+  hands to the aim with a force of 50,000, nothing pushes back, and the body comes along. Begun one decision later: 5.3.
+  While running it goes as far as punches along the run, and falls into fewer pits. The instinct wins 67.4 instead of 64.0 % with it.
 - Up and ahead: 4.2 high and 11.4 far, a plain running jump 2.4 and 8.7.
 - A jump off a wall works again and again, so walls can be climbed. A jump still works 0.2 s after leaving the ground.
 
@@ -79,6 +82,8 @@ Read in the game's code and measured. Lengths are in units of the game.
 - **Whoever punched first cannot be hurt for 0.3 s by a punch that began later.** The later one is thrown back. So in a brawl
   punches follow each other without a pause.
 - A punch does the same damage everywhere on a body. It pushes further the less health is left.
+- In the air, and for 0.4 s after a jump, a punch is a kick: the same damage, twice the force on the own body.
+- A punch that hits starts the count for the next one at 0.1 s instead of 0, and whoever hits in the air can jump once more.
 
 **Weapons**
 - The first one drops 2 to 4 s into a round, then one every 5 to 8 s, from 11 high, 0 to 8 beside the middle. **The sides
@@ -99,6 +104,19 @@ Read in the game's code and measured. Lengths are in units of the game.
 | Jump or run | 2.8 | 11 |
 | Shots at the floor, or away from where it goes | 12.3 | 20 |
 | Military shotgun (4 shots), minigun (21) | 13 to 17 | 20 |
+
+- **A swing carries its owner as well** (`swings_carry` in `weapons.rs`). In 1.5 s, with one swing after the other:
+
+| | Up | Across |
+|---|---|---|
+| Jump or run | 2.7 | 11 |
+| Spear | 4.0 | 14 |
+| Sword, whip | 5 | 19 |
+| Laser sword, without a jump | 11.3 | 22 |
+| Blink dagger | 33 | 31 |
+
+  Fights that begin with one of the first four, 800 each for the instinct: 32.5 instead of 35.8 % lost. With the blink dagger it jumps
+  into pits: 57 instead of 62 % won.
 
 - **Most weapons are worth no more than fists.** The best bot wins 81.5 % with bare hands at the start, and 79 % with the average
   weapon. Clearly better: stream 95 %, M16 89, blink dagger 87, AK 84. Clearly worse: time bubble 60 %, laser (28) 64. Against
@@ -126,6 +144,7 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | Futures at the 240 frames a second of the game instead of 120, for 8 % more time | 77 : 42 |
 | In a game at 400, futures at 400 instead of 240, for 12 % more time | 67 : 47 |
 | Four ideas of its own for 8 decisions instead of eight for 12, in half the time | 80 : 66 |
+| The highest jump, punches and a block straight up with it | 145 : 93 |
 | Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
 
 ## Tried, and it brought nothing
@@ -153,6 +172,20 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Copying a person from 4,700 decisions: 15 % against the best bot.
 - Shooting at the weapon in the enemy's hand instead of the body: the same wins, as many weapons lost.
 - Aiming shots at the chest, the neck or the head instead of the hip: 70 to 71 % each.
+
+- Ways that know the highest jump (HIGHEST_JUMP of 9 to 12 cells instead of 8) 66.1 to 68.1 %, lower ones for who holds a weapon (4 to
+  6) 67.0 to 67.9 %, against 67.8 %, in 3,000 fights each.
+- The stick down: ducking from a gun with a weapon in the hand 66.6 %, between two punches 66.3 %, falling faster onto what is below
+  62.9 %, against 67.8 %.
+- Keeping 8 away in a fight of three as long as two others live: 14.6 instead of 30.8 % won, a third of the deaths in pits.
+- Jumping again after a hit in the air 65.3 %, attacks up close out of a jump 66.6 %, rising at who stands above 67.3 %, against 67.1 %
+  without, in 3,000 fights each.
+
+## Finding a new trick
+
+Let a search find it. Change a sequence of buttons for 1.5 seconds at random, keep what goes higher, and look which button it cannot
+do without. 2,000 tries on each of 24 maps take two minutes, and showed the block in the jump, which nobody had looked for. Then
+measure that one thing alone, on a hundred maps and at several frame rates.
 
 ## Where things are
 

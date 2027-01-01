@@ -23,7 +23,7 @@ use sf_trainer::sight::FEATURES;
 use sf_trainer::starts::Starts;
 use sf_trainer::training::Training;
 use sf_trainer::view::{hip, tip_of_the_gun};
-use sf_trainer::weapons::kicks;
+use sf_trainer::weapons::{kicks, swings_carry};
 
 fn ways_in_a_second(devices: Option<[Device; 2]>, frames_a_second: f32) -> [f32; 2] {
     let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
@@ -51,7 +51,7 @@ fn whoever_thinks_ahead_moves_its_own_fighter_whatever_it_holds_in_its_hands() {
     assert_eq!(ways_in_a_second(Some(as_in_the_window), 60.0).map(f32::to_bits), usual.map(f32::to_bits));
 }
 
-fn height_of_a_jump(target: usize, punches: u8, frames_a_second: f32) -> f32 {
+fn height_of_a_jump([punches, blocks]: [u8; 2], frames_a_second: f32) -> f32 {
     let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
     let game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
     let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), frames_a_second, 5);
@@ -61,7 +61,7 @@ fn height_of_a_jump(target: usize, punches: u8, frames_a_second: f32) -> f32 {
     let (from, mut highest) = (hip(&arena.game, 0).0.y, 0.0_f32);
     for turn in 0..24 {
         let first = u8::from(turn == 0);
-        let choices = [Choice([0, 0, first, first * punches, 0, 0, target as u8, 0]), Choice::default()];
+        let choices = [Choice([0, 0, first, punches, 0, blocks, STRAIGHT_UP as u8, 0]), Choice::default()];
         let sight = [0, 1].map(|seat| aims(&arena.game, seat));
         arena.step(&choices, &sight);
         highest = highest.max(hip(&arena.game, 0).0.y - from);
@@ -70,10 +70,11 @@ fn height_of_a_jump(target: usize, punches: u8, frames_a_second: f32) -> f32 {
 }
 
 #[test]
-fn a_punch_upward_lifts_a_jump_at_every_frame_rate() {
+fn punches_upward_lift_a_jump_and_a_block_with_them_lifts_it_most_at_every_frame_rate() {
     for frames_a_second in [30.0, 60.0, 290.0] {
-        let [plain, lifted] = [0, 1].map(|punches| height_of_a_jump(STRAIGHT_UP, punches, frames_a_second));
-        assert!(lifted > 1.3 * plain, "{lifted} instead of {plain} at {frames_a_second}");
+        let heights = [[0, 0], [1, 0], [1, 1]].map(|buttons| height_of_a_jump(buttons, frames_a_second));
+        let [plain, lifted, highest] = heights;
+        assert!(lifted > 1.3 * plain && highest > 1.02 * lifted, "{heights:?} at {frames_a_second}");
     }
 }
 
@@ -109,12 +110,20 @@ fn a_fight_written_down_is_read_as_it_was() {
 }
 
 fn a_fight_with_a_gun_in_the_hand_of(armed: usize, players: usize) -> Arena {
+    a_fight_with_a_weapon_in_the_hand_of(armed, players, true)
+}
+
+fn a_fight_with_a_weapon_in_the_hand_of(armed: usize, players: usize, is_a_gun: bool) -> Arena {
+    const AS_MANY_SWINGS_AS_A_SWORD: i64 = 25;
     let starts = Starts::new(&Arc::new(files()), &[(players, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
     let mut game = starts.choose(players, &mut fastrand::Rng::with_seed(3)).expect("a fight");
-    let armory = &game.brawl.anatomy.armory;
-    let gun = armory.iter().position(|own| own.settings.is_gun && own.shot.is_some()).expect("a gun");
+    let armory = Arc::make_mut(&mut game.brawl.anatomy.armory);
+    let weapon = armory.iter().position(|own| own.settings.is_gun == is_a_gun).expect("a weapon");
+    if !is_a_gun {
+        armory[weapon].settings.start_bullets = AS_MANY_SWINGS_AS_A_SWORD;
+    }
     let fighter = game.controller_handler.players[armed].fighter;
-    game.hand_over(fighter, gun);
+    game.hand_over(fighter, weapon);
     let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
     for _ in 0..20 {
         arena.step(&vec![Choice::default(); players], &no_aims(players));
@@ -193,6 +202,17 @@ fn a_gun_that_kicks_carries_its_owner_up_and_away_and_others_do_not() {
     let shoots = Choice([0, 0, 0, 1, 0, 0, STRAIGHT_DOWN as u8, 0]);
     assert_eq!(urge.as_planned(Drive::UpOnTheRecoil, shoots).0[3], 1, "the shot is there to move");
     assert_eq!(urge.as_planned(Drive::ToTheEnemy, shoots).0[3], 0, "the shot would meet nobody");
+}
+
+#[test]
+fn whoever_goes_up_punches_and_blocks_with_the_jump_and_swings_with_a_blade() {
+    let [jumps, punches, blocks, aims_at] = [2, 3, 5, 6];
+    let blade = a_fight_with_a_weapon_in_the_hand_of(0, 2, false);
+    let [armed, bare] = [0, 1].map(|seat| blade.driven(Drive::Upward, seat).0);
+    assert_eq!([bare[jumps], bare[punches], bare[blocks], bare[aims_at]], [1, 1, 1, STRAIGHT_UP as u8]);
+    assert!(swings_carry(&blade.game, 0) && !swings_carry(&blade.game, 1));
+    assert_eq!([armed[punches], armed[blocks], armed[aims_at]], [1, 0, STRAIGHT_UP as u8]);
+    assert!(!swings_carry(&a_fight_with_a_gun_in_the_hand_of(0, 2).game, 0));
 }
 
 #[test]
