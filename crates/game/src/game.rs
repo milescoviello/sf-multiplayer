@@ -53,7 +53,7 @@ pub struct Passed {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Happening {
-    Won { winner: Option<usize>, text: Option<usize>, sound: usize },
+    Won { winner: Option<usize>, text: Option<usize>, sound: usize, unscaled_seconds: f32 },
     MapSizeChanges { scale: f32 },
     MapIsThere { scene: u32 },
     OldMapLeaves,

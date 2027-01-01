@@ -270,7 +270,7 @@ fn rewards_are_per_player() {
         game.brawl.fighters[1].stats.falls = 1;
         game.brawl.fighters[1].controller.damager = Some(0);
         game.events = vec![(1, Event::Died)];
-        game.happened = vec![Happening::Won { winner: Some(0), text: None, sound: 0 }];
+        game.happened = vec![Happening::Won { winner: Some(0), text: None, sound: 0, unscaled_seconds: 0.0 }];
     }
     let reward = played.reward();
     assert_eq!(reward.players.len(), 2);

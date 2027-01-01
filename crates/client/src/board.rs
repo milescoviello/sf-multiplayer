@@ -397,6 +397,14 @@ impl Board {
         }
     }
 
+    /// An object that comes on in a fixed step starts its coroutine there, with the seconds since the step before.
+    pub fn show_since(&mut self, element: usize, unscaled_seconds: f32) {
+        self.end_of_frame();
+        self.show(element, true);
+        let (is_seen, frame) = (self.is_seen(element), Frame { unscaled_seconds, ..self.frame });
+        self.states[element].wake(&self.screen.elements[element], is_seen, frame);
+    }
+
     pub fn switch(&mut self, element: usize, is_on: bool) {
         match (self.states[element].state1(), &mut self.screen.elements[element].state_animation) {
             (Some(state1), _) => *state1 = is_on,
@@ -733,6 +741,20 @@ mod tests {
         assert_eq!(board.scale_of(1).x, 0.5);
         board.end_of_frame();
         assert_eq!(board.scale_of(1).x, 1.0);
+    }
+
+    #[test]
+    fn what_comes_on_in_a_step_grows_by_the_seconds_of_the_step_first() {
+        let child = element(Some(0), [10.0, 0.0], [-20.0, 0.0]);
+        let child = Element { code_animation: Some(grows(true)), is_active: false, ..child };
+        let mut board = board(vec![element(None, [0.0; 2], [100.0, 50.0]), child]);
+        board.step(HALF);
+        board.show_since(1, 0.125);
+        assert_eq!(board.scale_of(1).x, 0.125);
+        board.step(Frame { unscaled_seconds: 0.25, ..HALF });
+        assert_eq!(board.scale_of(1).x, 0.125);
+        board.end_of_frame();
+        assert_eq!(board.scale_of(1).x, 0.375);
     }
 
     fn slides(starts_in_first: bool) -> StateAnimation {

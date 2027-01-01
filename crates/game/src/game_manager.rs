@@ -335,7 +335,7 @@ impl Game {
         let text = Some(self.get_random_win_text());
         self.draw_for_the_animation_of_the_win_text();
         let sound = self.get_random_win_clip();
-        self.happened.push(Happening::Won { winner, text, sound });
+        self.happened.push(Happening::Won { winner, text, sound, unscaled_seconds: self.unscaled_seconds });
         self.manager.last_winner = winner.or(self.manager.last_winner);
         let Some(next) = self.get_next_level() else { return };
         self.start_match(next, true);
@@ -361,7 +361,7 @@ impl Game {
             text
         });
         let sound = self.get_random_win_clip();
-        self.happened.push(Happening::Won { winner, text, sound });
+        self.happened.push(Happening::Won { winner, text, sound, unscaled_seconds: self.unscaled_seconds });
         for player in self.players() {
             self.set_active(player, false);
         }
