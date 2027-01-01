@@ -101,6 +101,8 @@ pub struct GameMap {
     pub world: String,
     pub spawn_points: Vec<[f32; 3]>,
     pub no_weapon_drops: bool,
+    #[serde(default)]
+    pub dont_spawn_bots: bool,
     pub extra_weapon_delay: f32,
     #[serde(default)]
     pub map_size: Option<f32>,
@@ -111,6 +113,13 @@ pub struct GameMap {
     pub meta_data: Vec<String>,
     #[serde(default)]
     pub source: Option<Source>,
+}
+
+impl GameMap {
+    #[must_use]
+    pub fn can_spawn_bots(&self) -> bool {
+        !self.dont_spawn_bots
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -186,7 +195,7 @@ pub enum Part {
     CollisionEvent {
         calls: Vec<Call>,
         ignore_seconds: f32,
-        accepts: Accepts,
+        accepts: AcceptedCollisions,
     },
     FallingRock,
     GathersWhatIsBelow,
@@ -255,7 +264,7 @@ pub enum Part {
     },
     AreaSpawner(AreaSpawner),
     SnakeSpawner {
-        spawns: Vec<SnakeSpawn>,
+        spawns: Vec<Spawn>,
     },
     DelayedSpawn(DelayedSpawn),
     SpawnObject(SpawnObject),
@@ -332,7 +341,7 @@ pub enum Part {
         unending: bool,
         send_the_movement_ability: Option<usize>,
     },
-    RegistersWeaponOnAwake,
+    InitWeaponPickUpOnAwake,
     RemoveAfter {
         seconds: f32,
     },
@@ -674,7 +683,7 @@ pub struct Shake {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Accepts {
+pub enum AcceptedCollisions {
     Any,
     Player,
     NonPlayer,
@@ -682,7 +691,7 @@ pub enum Accepts {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Animated {
+pub enum AnimationType {
     Scale,
     Position,
 }
@@ -724,7 +733,7 @@ mod slope {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CodeAnimation {
-    pub animates: Animated,
+    pub animates: AnimationType,
     pub looping: bool,
     pub play_on_awake: bool,
     pub disables_object: bool,
@@ -742,7 +751,7 @@ pub struct CodeAnimation {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StateAnimation {
-    pub animates: Animated,
+    pub animates: AnimationType,
     pub starts_in_first: bool,
     pub rect_scale: bool,
     pub scale_with_time_scale: bool,
@@ -875,7 +884,7 @@ pub struct AreaSpawner {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct SnakeSpawn {
+pub struct Spawn {
     pub spawnable: u16,
     pub rotation: [f32; 3],
     pub position: [f32; 3],

@@ -2,7 +2,7 @@ use sf_maps::{Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, pose_rotation, stored_rotation};
 use sf_physics::{Body, BodyId, Scene, Shown, script};
-use sf_stage::{Added, Coroutines, Stage};
+use sf_stage::{Added, Coroutines, Hand, Spin, Stage};
 
 use super::Fighter;
 use super::rig::{FORWARD, accelerate_spin, change_velocity, direction};
@@ -29,7 +29,7 @@ pub struct Held {
     pub grip: Local,
     pub(crate) tree: Tree,
     pub(crate) added: Added,
-    pub(crate) spins_at: f32,
+    pub(crate) spin: Option<Spin>,
     pub(crate) bullets_left: i64,
     pub(crate) current_shots: i64,
     pub(crate) is_spamming: bool,
@@ -49,6 +49,11 @@ pub struct Held {
     pub(crate) is_awake: bool,
     pub(crate) has_just_come_on: bool,
     pub(crate) turn: u64,
+}
+
+pub(crate) fn kept_in_dimension(parent: &Object, local_position: Vec3) -> Vec3 {
+    let Vec3 { y, z, .. } = parent.point(local_position);
+    parent.inverse_point(vec3(0.0, y, z))
 }
 
 impl Held {
@@ -80,7 +85,7 @@ impl Held {
             grip: armament.grip,
             tree: armament.tree.clone(),
             added: Added::default(),
-            spins_at: 1.0,
+            spin: armament.spin.map(|(_, spin)| Spin::of_a_weapon(spin.degrees_per_second, spin.only_when_shooting)),
             bullets_left: 0,
             current_shots: 0,
             is_spamming: false,
@@ -185,11 +190,10 @@ impl Fighter {
         let weapon = held.object(&self.holder, armament.node);
         let forward = script::turn_vector(weapon.place().rotation, FORWARD);
         let rotation = look_along(vec3(0.0, forward.y, forward.z));
-        let position = weapon.point(armament.zone?.at.position);
+        let position = kept_in_dimension(&weapon, armament.zone?.at.position);
         let rotation = weapon.local(&Transform { position, rotation }, UNIT).rotation;
         let turned = Local { rotation, ..held.place_of(node) };
         self.put_the_sight(stage, node, turned);
-        let position = weapon.inverse_point(vec3(0.0, position.y, position.z));
         self.put_the_sight(stage, node, Local { position, ..turned });
         Some(self.held.as_ref()?.object(&self.holder, node).place())
     }
@@ -219,23 +223,12 @@ impl Fighter {
     }
 
     pub(super) fn spin_the_barrel(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
-        const JUST_SHOT: f32 = 0.2;
-        const CHANGES_PER_SECOND: f32 = 5.0;
-        const LONGEST: f32 = 0.02;
         let Some(held) = &mut self.held else { return };
-        let Some((node, spin)) = anatomy.armory[held.weapon].spin else { return };
-        let seconds = seconds.clamp(0.0, LONGEST);
-        let wanted = if self.fighting.counter < JUST_SHOT || held.is_active { 1.0 } else { 0.0 };
-        let share = f64::from(seconds * CHANGES_PER_SECOND);
-        let before = f64::from(held.spins_at);
-        held.spins_at = if spin.only_when_shooting { (before + (wanted - before) * share) as f32 } else { 0.0 };
-        if held.spins_at == 0.0 {
-            return;
-        }
+        let (Some((node, _)), Some(spin)) = (anatomy.armory[held.weapon].spin, &mut held.spin) else { return };
+        let hand = Hand { since_attack: self.fighting.counter, weapon_is_active: held.is_active };
         let own = &mut held.tree.nodes[node];
         let [x, y, z, w] = own.rotation;
-        let by = spin.degrees_per_second.map(|degrees| degrees * seconds * held.spins_at);
-        let turned = stored_rotation(script::turn_turn(Quat { x, y, z, w }, from_euler_degrees(by)));
+        let turned = spin.turn(Quat { x, y, z, w }, seconds, Some(hand));
         own.rotation = [turned.x, turned.y, turned.z, turned.w];
         stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
     }

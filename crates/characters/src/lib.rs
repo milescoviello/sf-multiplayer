@@ -116,6 +116,8 @@ mod weapon_pick_up;
 mod weapons_shoot;
 #[cfg(test)]
 mod weapons_that_lie;
+#[cfg(test)]
+mod what_a_limb_meets;
 mod wings;
 mod zones;
 
@@ -174,7 +176,7 @@ pub use rigidbody_settings::RigidbodySettings;
 pub use rotation::Rotation;
 pub use saw::{Saw, SawState};
 pub use scenes::START;
-pub use set_color_when_damaged::SetColorWhenDamaged;
+pub use set_color_when_damaged::{SetColorWhenDamaged, shows_damage};
 pub use set_movement_ability::{MovementAbility, SetMovementAbility};
 pub use shots::{Bullet, BulletState, Burst, BurstKind, Flight, OnHit, Shot, Volley};
 pub use snake::Mind;

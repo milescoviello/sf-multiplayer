@@ -38,10 +38,10 @@ CollisionEvent.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in t
 CollisionEvent.Update	port	crates/stage/src/scripts/collision_event.rs::CollisionEvent::update		alike in scripts/CollisionEvent
 DestructiblePiece..ctor	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::awake	the values a script starts with	alike in scripts/DestructiblePiece
 DestructiblePiece.Awake	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::awake		alike in scripts/DestructiblePiece
-DestructiblePiece.Collide	own	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::collide	the part without a network match is network_force_destruction; breaking-ice audio is a map event
+DestructiblePiece.Collide	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::collide	collide_online has the part of a network match	recorded in crates/game/tests/scripts/answers.tsv#Map.DestructiblePiece
 DestructiblePiece.NetworkForceDestruction	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction		alike in scripts/DestructiblePiece
-DestructiblePiece.NetworkForceEvent	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction	the game never calls it
-DestructiblePiece.NetworkForceSimpleDestruction	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction	the game never calls it
+DestructiblePiece.NetworkForceEvent	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_event		recorded in crates/game/tests/scripts/answers.tsv#Map.DestructiblePiece
+DestructiblePiece.NetworkForceSimpleDestruction	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_simple_destruction		recorded in crates/game/tests/scripts/answers.tsv#Map.DestructiblePiece
 DestructiblePiece.OnCollisionEnter	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::on_collision_enter		alike in scripts/DestructiblePiece
 DestructiblePiece.ReceivedDestruction	port	crates/game/src/destructible_piece.rs#received_destruction		recorded in crates/game/tests/online/things.tsv#DestructiblePiece.ReceivedPackage
 DestructiblePiece.ReceivedPackage	inline	crates/game/src/network_syncable_object.rs#received_package		recorded in crates/game/tests/online/things.tsv#DestructiblePiece.ReceivedPackage
@@ -170,8 +170,8 @@ ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::Shrink
 ShrinkOverTime.Start	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::shrink		recorded in crates/game/tests/scripts/answers.tsv#Map.ShrinkOverTime
 ShrinkOverTime.Update	port	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::update		recorded in crates/game/tests/scripts/answers.tsv#Map.ShrinkOverTime
 SpawnObject..ctor	inline	crates/stage/src/scripts/spawn_object.rs::SpawnObject::new	the values a script starts with
-SpawnObject.GO	port	crates/stage/src/scripts/spawn_object.rs::SpawnObject::go	characters/src/spawn_object.rs is the one of a shot; mirrorLayers is set only there; has tests
-SpawnObject.Start	inline	crates/characters/src/shots.rs::Brawl::invoke_the_hit_event	who fired the shot
+SpawnObject.GO	port	crates/stage/src/scripts/spawn_object.rs::SpawnObject::go	characters/src/spawn_object.rs is the one of a shot; mirrorLayers is set only there; has tests	recorded in crates/game/tests/scripts/answers.tsv#SpawnObject
+SpawnObject.Start	inline	crates/characters/src/shots.rs::Brawl::invoke_the_hit_event	who fired the shot	recorded in crates/game/tests/scripts/answers.tsv#SpawnObject
 SpawnObject.Update	inline	crates/stage/src/scripts/spawn_object.rs::SpawnObject::new	empty in the game
 SpawnObjectAfterDelay..ctor	inline	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectAfterDelay
 SpawnObjectAfterDelay.Spawn	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::spawn	Brawl::make hands on who is to blame	recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectAfterDelay
@@ -184,7 +184,7 @@ SpawnObjectInRandomRange.Start	inline	crates/stage/src/scripts/spawn_object_in_r
 SpawnObjectInRandomRange.Update	port	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::update		recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectInRandomRange
 Spin..ctor	inline	crates/stage/src/scripts/spin.rs::Spin::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.Spin
 Spin.Start	port	crates/stage/src/scripts/spin.rs::Spin::start		recorded in crates/game/tests/scripts/answers.tsv#Map.Spin
-Spin.Update	port	crates/stage/src/scripts/spin.rs::Spin::update	without the part for a weapon in a hand
+Spin.Update	port	crates/stage/src/scripts/spin.rs::Spin::update	held weapons hand in the hand they are in	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Spin
 TimeEvent..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
 TimeEvent.Go	port	crates/stage/src/scripts/time_event.rs::TimeEvent::go		recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
 TimeEvent.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent

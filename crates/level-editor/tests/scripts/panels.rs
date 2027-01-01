@@ -347,7 +347,7 @@ impl Desktop {
         let placed = levels.placed_level_objects();
         let twin = (!placed.is_empty() && dice.chance()).then(|| dice.of(placed));
         let twin = twin.filter(|twin| !levels.level_object(*twin).has_mirror_object());
-        let (name, theme) = (stage.name(prefab), levels.theme);
+        let (name, theme) = (stage.name(prefab), levels.current_map_settings.theme);
         let id = levels.new_level_object(own, &name, twin, None, stage);
         let is_dragged = dice.chance();
         if is_dragged {

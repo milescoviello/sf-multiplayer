@@ -16,24 +16,24 @@ pub struct NetworkPositionPackage {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ProjectilePackage {
+pub struct ProjectilePackageStruct {
     pub shoot_position: ShortVector2,
     pub shoot_vector: ByteVector2,
     pub sync_index: u16,
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct ProjectilePackages(Vec<ProjectilePackage>);
+pub struct ProjectilePackages(Vec<ProjectilePackageStruct>);
 
 impl ProjectilePackages {
     pub fn add_new(&mut self, has_control: bool, [position, rotation]: [Vec3; 2], sync_index: u16) {
         if has_control {
             let (shoot_position, shoot_vector) = (ShortVector2::of(position), ByteVector2::of(rotation));
-            self.0.push(ProjectilePackage { shoot_position, shoot_vector, sync_index });
+            self.0.push(ProjectilePackageStruct { shoot_position, shoot_vector, sync_index });
         }
     }
 
-    pub fn get(&mut self) -> Vec<ProjectilePackage> {
+    pub fn get(&mut self) -> Vec<ProjectilePackageStruct> {
         std::mem::take(&mut self.0)
     }
 }
@@ -42,7 +42,7 @@ impl ProjectilePackages {
 pub struct NetworkWeaponPackage {
     pub weapon_type: u8,
     pub fight_state: u8,
-    pub projectile_packages: Vec<ProjectilePackage>,
+    pub projectile_packages: Vec<ProjectilePackageStruct>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,7 +108,7 @@ pub(super) fn read_state(data: &[u8]) -> Result<(NetworkPositionPackage, Network
     let mut shot = || {
         let shoot_position = ShortVector2 { x: data.i16()?, y: data.i16()? };
         let shoot_vector = ByteVector2 { x: data.i8()?, y: data.i8()? };
-        Ok(ProjectilePackage { shoot_position, shoot_vector, sync_index: data.u16()? })
+        Ok(ProjectilePackageStruct { shoot_position, shoot_vector, sync_index: data.u16()? })
     };
     let projectile_packages = (0..shots).map(|_| shot()).collect::<Result<Vec<_>, _>>()?;
     Ok((position, NetworkWeaponPackage { weapon_type: data.u8()?, fight_state, projectile_packages }))

@@ -5,7 +5,7 @@ use glam::Vec2;
 use sf_game::{OptionsHolder, Preferences, Resolution};
 use sf_incontrol::{Input, InputManager, KeyCode, Platform, Tick, TwoAxisInputControl};
 use sf_maps::draw::{Arrow, Keybindings, MenuScript, OptionButton, Panel, PauseMenu, Screen};
-use sf_maps::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve, UnityRandom};
+use sf_maps::{AnimationType, CodeAnimation, Curve, StateAnimation, StateCurve, UnityRandom};
 use sf_stage::Frame;
 
 use super::{ActiveDevice, PauseManager, Presses, Request, Rights};
@@ -112,7 +112,7 @@ impl Builder {
         let own = self.add(Some(parent), name);
         let state = StateCurve { curve: still(), duration: 0.3, multiplier: 1.0 };
         self.screen.elements[own].state_animation = Some(StateAnimation {
-            animates: Animated::Position,
+            animates: AnimationType::Position,
             starts_in_first: true,
             rect_scale: true,
             scale_with_time_scale: false,
@@ -156,7 +156,7 @@ impl Builder {
         for side in ["Right", "Left"] {
             let element = self.button(both_arrows, side, false);
             self.screen.elements[element].code_animation = Some(CodeAnimation {
-                animates: Animated::Position,
+                animates: AnimationType::Position,
                 looping: false,
                 play_on_awake: false,
                 disables_object: false,

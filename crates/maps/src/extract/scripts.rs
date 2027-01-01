@@ -1,4 +1,4 @@
-use crate::model::{Accepts, Animated, Curve, Direction, Key, StateCurve};
+use crate::model::{AcceptedCollisions, AnimationType, Curve, Direction, Key, StateCurve};
 use crate::unity::{LocalPointer, Reader, Result, fail};
 
 pub struct EventCall {
@@ -48,11 +48,11 @@ pub fn axes(data: &mut Reader) -> Result<[bool; 3]> {
     Ok([data.script_bool()?, data.script_bool()?, data.script_bool()?])
 }
 
-pub fn accepts(value: i32) -> Result<Accepts> {
+pub fn accepts(value: i32) -> Result<AcceptedCollisions> {
     Ok(match value {
-        0 => Accepts::Any,
-        1 => Accepts::Player,
-        2 => Accepts::NonPlayer,
+        0 => AcceptedCollisions::Any,
+        1 => AcceptedCollisions::Player,
+        2 => AcceptedCollisions::NonPlayer,
         other => return fail(format!("collision filter {other}")),
     })
 }
@@ -66,7 +66,7 @@ pub fn direction(value: i32) -> Result<Direction> {
     })
 }
 
-pub fn animated(value: i32, first: Animated, second: Animated) -> Result<Animated> {
+pub fn animated(value: i32, first: AnimationType, second: AnimationType) -> Result<AnimationType> {
     match value {
         0 => Ok(first),
         1 => Ok(second),

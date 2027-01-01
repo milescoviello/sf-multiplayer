@@ -56,6 +56,7 @@ static partial class Fighters
         RecordTheNetwork(answers);
         RecordTheShots(answers);
         RecordTheHits(answers);
+        RecordTheGround(answers);
         foreach (Action one in undo) one();
         Answers.Set(typeof(SteamStatsAndAchievements), "_instance", null);
         Answers.Set(typeof(WorkshopStateHandler), "mIsPlaytestMode", false);
@@ -83,7 +84,11 @@ static partial class Fighters
 
     static void UnlockAchievement(SteamStatsAndAchievements own, SteamStatsAndAchievements.EAchievement achievement) => Unlocked.Add(achievement);
 
-    static void KillPlayer(GameManager own, Controller player) => told.Say("dies", Index(player));
+    static void KillPlayer(GameManager own, Controller player)
+    {
+        told.Say("dies", Index(player));
+        own.playersAlive.Remove(player);
+    }
 
     static string In(Vector3 value) => string.Join(",", new[] { value.x, value.y, value.z }.Select(part => BitConverter.ToUInt32(BitConverter.GetBytes(part), 0).ToString("x8")).ToArray());
 
@@ -168,12 +173,13 @@ static partial class Fighters
     {
         Levels.Start();
         Prepare(Dice.Chance());
+        foreach (GameObject one in All) Objects.In<Torso>(one, "torso");
         GameObject heavy = Objects.New("heavy");
         foreach (Type part in new[] { typeof(Rigidbody), typeof(MeshRenderer) }) Objects.Part(heavy, part);
         piece = Objects.Part(heavy, typeof(DestructiblePiece)) as DestructiblePiece;
         for (int i = 0; i < 25; i++)
         {
-            int own = Dice.Roll(2), what = Dice.Roll(21);
+            int own = Dice.Roll(2), what = Dice.Roll(23);
             told.Say(what, own);
             told.Try("it", () => Hurt(All[own], All[Dice.Roll(2)], what));
             Tell(All[own]);
@@ -235,8 +241,29 @@ static partial class Fighters
                 told.Ask(part, "KineticEnergy", part.GetComponent<Rigidbody>());
                 break;
             case 18: own.GetComponent<BlockHandler>().DoBlock(); break;
+            case 21: PassAKillingFloor(); break;
+            case 22: LetAHoleSeeTheEnd(); break;
             default: Crush(own.GetComponentsInChildren<BodyPart>(), part, damager); break;
         }
+    }
+
+    static void FindTheLiving() =>
+        GameManager.Instance.playersAlive = All.Where(one => !one.GetComponent<CharacterInformation>().isDead).Select(one => one.GetComponent<Controller>()).ToList();
+
+    static void PassAKillingFloor()
+    {
+        FindTheLiving();
+        foreach (GameObject one in All) one.GetComponentInChildren<Torso>().transform.position = Way();
+        var floor = (KillingFloor)Objects.Part(Objects.New("floor"), typeof(KillingFloor));
+        floor.transform.position = Way();
+        Answers.Call(floor, "Start");
+        Answers.Call(floor, "Update");
+    }
+
+    static void LetAHoleSeeTheEnd()
+    {
+        FindTheLiving();
+        ((BlackHole)Objects.Part(Objects.New("hole"), typeof(BlackHole))).OnMatchEnded();
     }
 
     static void Crush(BodyPart[] parts, BodyPart part, Controller damager)

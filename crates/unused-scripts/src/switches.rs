@@ -134,3 +134,18 @@ impl EnableParticlesByRaycast {
         }
     }
 }
+
+#[derive(Default)]
+pub struct AnyInputEvent {
+    frames: i32,
+}
+
+impl AnyInputEvent {
+    pub fn update(&mut self, buttons_were_pressed: impl IntoIterator<Item = bool>, any_key: bool) -> bool {
+        const FRAMES_BEFORE_IT_LISTENS: i32 = 5;
+        let is_invoked = (buttons_were_pressed.into_iter().any(|was_pressed| was_pressed) || any_key)
+            && self.frames > FRAMES_BEFORE_IT_LISTENS;
+        self.frames += 1;
+        is_invoked
+    }
+}

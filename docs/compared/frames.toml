@@ -1,4 +1,4 @@
-code = "a79359ce23b71b41"
+code = "6971e7df1717c752"
 
 [results]
 "frames/boss-1100" = [2072437, 2073600]
@@ -108,3 +108,10 @@ code = "a79359ce23b71b41"
 "frames/three-maps-60" = [2072511, 2073600]
 "frames/three-maps-700" = [2073596, 2073600]
 "frames/three-maps-765" = [2073597, 2073600]
+"frames/wounds-121" = [2072433, 2073600]
+"frames/wounds-124" = [2072381, 2073600]
+"frames/wounds-128" = [2072462, 2073600]
+"frames/wounds-150" = [2072435, 2073600]
+"frames/wounds-201" = [2072472, 2073600]
+"frames/wounds-204" = [2072490, 2073600]
+"frames/wounds-230" = [2072431, 2073600]

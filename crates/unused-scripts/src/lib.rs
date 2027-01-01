@@ -8,6 +8,7 @@ pub mod example_wheel_controller;
 pub mod extensions;
 pub mod god;
 pub mod moves;
+pub mod object_destruction_type;
 pub mod particles;
 pub mod selectable_gun_ui;
 pub mod steam_data_attribution;

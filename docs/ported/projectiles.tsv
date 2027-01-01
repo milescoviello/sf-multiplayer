@@ -17,7 +17,7 @@ ProjectileBounce.Start	inline	crates/characters/src/projectile_bounce.rs::Projec
 ProjectileBounce.Update	inline	crates/characters/src/projectile_bounce.rs::ProjectileBounce::new	empty in the game	alike in arms/*
 ProjectileBounce.Bounce	port	crates/characters/src/projectile_bounce.rs::ProjectileBounce::bounce	the bounce event is carried by Burst and drawn by the client; the last wrong pixels are #477	recorded in crates/game/tests/scripts/answers.tsv#ProjectileCollision
 RayCastForward..ctor	inline	crates/characters/src/ray_cast_forward.rs::RayCastForward::start	the values a script starts with	alike in arms/*
-RayCastForward.Start	port	crates/characters/src/ray_cast_forward.rs::RayCastForward::start	the spread is drawn by chance and left out of the recordings
+RayCastForward.Start	port	crates/characters/src/ray_cast_forward.rs::RayCastForward::start		recorded in crates/game/tests/scripts/answers.tsv#Fighter.RayCastForward.Start
 RayCastForward.FixedUpdate	port	crates/characters/src/ray_cast_forward.rs::RayCastForward::fixed_update		alike in arms/*
 Gravity..ctor	inline	crates/characters/src/gravity.rs::Gravity::new	the values a script starts with	alike in arms/*
 Gravity.Start	inline	crates/characters/src/gravity.rs::Gravity::new	empty in the game	alike in arms/*

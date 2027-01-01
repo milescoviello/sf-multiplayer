@@ -47,7 +47,7 @@ fn report(not_drawn: &BTreeSet<String>) {
 pub struct Loose<'a> {
     pub models: Vec<(Model, Affine3A)>,
     pub emitters: Vec<(usize, &'a Emitter)>,
-    pub ribbons: Vec<(usize, Outline)>,
+    pub ribbons: Vec<(Option<usize>, Outline)>,
     pub sheets: Vec<Arc<[Sheet]>>,
     pub menu: Arc<[Sheet]>,
     pub noise: Option<PictureNoise>,

@@ -120,7 +120,8 @@ impl LevelCreator {
     }
 
     fn ground_to_drag(name: &str, frame: &mut Frame<'_, impl Scene, impl Input>) -> Thing {
-        let made = frame.managers.resources.get_ground_object(frame.managers.levels.theme, frame.scene);
+        let made =
+            frame.managers.resources.get_ground_object(frame.managers.levels.current_map_settings.theme, frame.scene);
         frame.scene.set_position(made, vec3(0.0, -100.0, 0.0));
         frame.scene.set_name(made, name);
         made
@@ -160,7 +161,7 @@ impl LevelCreator {
     }
 
     fn update_drag_material(&self, frame: &mut Frame<'_, impl Scene, impl Input>) {
-        let theme = frame.managers.levels.theme;
+        let theme = frame.managers.levels.current_map_settings.theme;
         for window in [self.drag_window, self.drag_window_mirror] {
             frame.managers.resources.update_theme_material(window, theme, frame.scene);
         }
@@ -203,7 +204,7 @@ impl LevelCreator {
         let name = frame.scene.name(self.selected_game_object);
         let levels = &mut frame.managers.levels;
         let own = levels.new_level_object(block, &name, mirror, None, frame.scene);
-        let theme = levels.theme;
+        let theme = levels.current_map_settings.theme;
         levels.level_object_mut(own).init_ground(&frame.managers.resources, theme, frame.scene)?;
         let actions = levels.add_new_placed_level_object(own, true, frame.scene);
         self.hear(actions, frame)?;
@@ -211,7 +212,7 @@ impl LevelCreator {
     }
 
     fn plant(own: LevelObjectId, seed: i32, frame: &mut Frame<'_, impl Scene, impl Input>) -> Done {
-        let theme = frame.managers.levels.theme;
+        let theme = frame.managers.levels.current_map_settings.theme;
         let own = frame.managers.levels.level_object_mut(own);
         own.add_vegetation_props(seed, &frame.managers.resources, theme, frame.scene)
     }

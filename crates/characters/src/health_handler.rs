@@ -204,7 +204,7 @@ impl HealthHandler {
             fighter.events.push(Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward });
         }
         if !statics.is_network_match {
-            brawl.fighters[target].events.push(Event::TookDamage { damage });
+            brawl.fighters[target].controller.on_take_damage(damage, brawl.time_since_level_load);
         }
         true
     }
@@ -235,7 +235,7 @@ impl HealthHandler {
             brawl.lay_what_was_dropped_by(&stage.scene, target);
             brawl.forget_the_spawned_weapons_if_it_is_over();
         }
-        brawl.fighters[target].events.push(Event::TookDamage { damage });
+        brawl.fighters[target].controller.on_take_damage(damage, brawl.time_since_level_load);
     }
 
     pub(crate) fn deal_lava_damage(brawl: &mut Brawl, stage: &mut Stage, target: usize, direction: Vec3) {

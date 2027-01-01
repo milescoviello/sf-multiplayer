@@ -1,0 +1,17 @@
+match
+steps 260
+pictures 121 124 128 150 201 204 230
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 60 0 take 13
+at 60 0 aim 1 0.3
+at 60 1 fly 1
+at 60 1 aim -1 0
+at 120 0 hurt 10 1
+at 120 1 hurt 10 0
+at 200 0 hurt 10 1
+at 200 1 hurt 10 0

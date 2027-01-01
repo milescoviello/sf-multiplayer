@@ -1,4 +1,4 @@
-use sf_maps::{Animated, CallAction, StateAnimation, StateCurve, evaluate};
+use sf_maps::{AnimationType, CallAction, StateAnimation, StateCurve, evaluate};
 use sf_physics::math::Vec3;
 
 use super::animation_target::{AnimationTarget, Property, animated_by, set_axes};
@@ -28,10 +28,10 @@ struct Animation {
 impl CodeStateAnimation {
     pub fn start(own: &StateAnimation, target: &mut impl AnimationTarget) -> Self {
         let property = match own.animates {
-            Animated::Position if target.has_rect_transform() => Property::AnchoredPosition,
-            Animated::Position => Property::LocalPosition,
-            Animated::Scale if target.has_rect_transform() && own.rect_scale => Property::SizeDelta,
-            Animated::Scale => Property::LocalScale,
+            AnimationType::Position if target.has_rect_transform() => Property::AnchoredPosition,
+            AnimationType::Position => Property::LocalPosition,
+            AnimationType::Scale if target.has_rect_transform() && own.rect_scale => Property::SizeDelta,
+            AnimationType::Scale => Property::LocalScale,
         };
         let base = target.get(property);
         let mut made = Self {
@@ -59,7 +59,7 @@ impl CodeStateAnimation {
                 set_axes(target, self.property, self.own.axes, |_| end);
             }
             Property::LocalScale | Property::SizeDelta => {
-                set_axes(target, self.property, self.own.axes, animated_by(end, self.base, Animated::Scale));
+                set_axes(target, self.property, self.own.axes, animated_by(end, self.base, AnimationType::Scale));
             }
         }
         if self.property == Property::SizeDelta {

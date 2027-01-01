@@ -21,7 +21,7 @@ struct Fade {
 }
 
 #[derive(Clone, Copy)]
-struct Animated {
+struct AnimationType {
     node: usize,
     moves: Moves,
     usual: Local,
@@ -39,7 +39,7 @@ pub struct Animator {
     flag: bool,
     now: Playing,
     fade: Option<Fade>,
-    animated: Vec<Animated>,
+    animated: Vec<AnimationType>,
     switched: Vec<Switched>,
 }
 
@@ -61,11 +61,11 @@ fn share_beyond(exit_time: f32, before: f32, now: f32) -> Option<f32> {
 
 impl Animator {
     pub fn new(own: &Own, moment: &mut Moment) -> Self {
-        let mut animated: Vec<Animated> = Vec::new();
+        let mut animated: Vec<AnimationType> = Vec::new();
         for track in own.states.iter().flat_map(|state| &state.clip.tracks) {
             let (node, moves) = (track.node as usize, track.moves);
             if !animated.iter().any(|other| (other.node, other.moves) == (node, moves)) {
-                animated.push(Animated { node, moves, usual: local(&moment.tree.nodes[node]) });
+                animated.push(AnimationType { node, moves, usual: local(&moment.tree.nodes[node]) });
             }
         }
         let is_usually_on = |node: usize| moment.tree.nodes[node].active;
@@ -105,7 +105,7 @@ impl Animator {
         }
     }
 
-    fn sample(&self, Playing { state, rounds }: Playing, animated: &Animated) -> Option<Vec3> {
+    fn sample(&self, Playing { state, rounds }: Playing, animated: &AnimationType) -> Option<Vec3> {
         let clip = self.clip(state);
         let at = rounds.fract() * clip.seconds;
         let is_own = |track: &&Track| (track.node as usize, track.moves) == (animated.node, animated.moves);
@@ -119,7 +119,7 @@ impl Animator {
             _ => [Some((self.now, 1.0)), None],
         };
         for animated in &self.animated {
-            let Animated { node, moves, usual } = *animated;
+            let AnimationType { node, moves, usual } = *animated;
             let sampled = |(playing, weight)| Some((self.sample(playing, animated)?, weight));
             let parts = playing.map(|part| part.and_then(sampled));
             let turned = |(degrees, weight)| (from_animated_degrees(degrees), weight);

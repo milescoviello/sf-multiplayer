@@ -2,18 +2,19 @@ use glam::{Mat4, Vec2, Vec3};
 use sf_maps::draw::Art;
 
 use super::pieces::{Paint, Part, paint};
-use super::surfaces::{Instance, Surface, Surfaces, Vertex};
-use super::{Draw, Drawing, Gpu, RuntimeNumbers};
+use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use super::{Draw, Drawing, Gpu, RenderObjectData, RuntimeNumbers};
 use crate::figure::Outline;
 
 pub struct Ribbon {
-    material: usize,
+    material: Option<usize>,
     paint: Paint,
     image: wgpu::BindGroup,
 }
 
 pub struct Ribbons {
     materials: Vec<Option<Ribbon>>,
+    without_a_material: Ribbon,
     numbers: RuntimeNumbers,
 }
 
@@ -32,7 +33,22 @@ impl Ribbon {
         let paint = paint(&art.materials()[material]).ok()?;
         surfaces.prepare(gpu, Surface { shading: paint.shading, mirrored: false });
         let image = surfaces.images.group(gpu, paint.image.map(|image| &art.images()[image]));
-        Some(Self { material, paint, image })
+        Some(Self { material: Some(material), paint, image })
+    }
+
+    fn without_a_material(gpu: &Gpu, surfaces: &mut Surfaces) -> Self {
+        const COLOR_OF_THE_ENGINE: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
+        let paint = Paint {
+            shading: Shading::Unlit,
+            queue: 2000,
+            image: None,
+            color: COLOR_OF_THE_ENGINE,
+            emission: [0.0; 4],
+            uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
+            metallic_cutoff: [0.0; 2],
+        };
+        surfaces.prepare(gpu, Surface { shading: paint.shading, mirrored: false });
+        Self { material: None, paint, image: surfaces.images.group(gpu, None) }
     }
 
     pub fn draw(
@@ -51,8 +67,12 @@ impl Ribbon {
         let rows = Mat4::IDENTITY.transpose().to_cols_array_2d();
         let rows = [rows[0], rows[1], rows[2]];
         let place = Instance { rows, color, emission, uv_scale_offset, metallic_cutoff, is_batched: 0 };
+        let middle = Vec3::new(0.0, outline.middle.y, outline.middle.x);
         Some(Draw {
-            data: numbers.data((self.material, queue), (0, 0), Vec3::new(0.0, outline.middle.y, outline.middle.x)),
+            data: self.material.map_or_else(
+                || RenderObjectData::without_a_material(queue, middle),
+                |material| numbers.data((material, queue), (0, 0), middle),
+            ),
             surface: Surface { shading, mirrored: false },
             image: self.image.clone(),
             vertices: drawing.upload(&flat(outline)),
@@ -70,12 +90,17 @@ impl Ribbons {
         for material in used {
             materials[*material] = Ribbon::new(gpu, surfaces, art, *material);
         }
-        Self { materials, numbers: RuntimeNumbers::in_our_order(art) }
+        let without_a_material = Ribbon::without_a_material(gpu, surfaces);
+        Self { materials, without_a_material, numbers: RuntimeNumbers::in_our_order(art) }
     }
 
-    pub fn draws(&self, drawing: &mut Drawing<'_>, ribbons: &[(usize, Outline)]) -> Vec<Draw> {
-        let of_a_ribbon = |(material, outline): &(usize, Outline)| {
-            self.materials.get(*material)?.as_ref()?.draw(drawing, &self.numbers, outline, [1.0; 4])
+    pub fn draws(&self, drawing: &mut Drawing<'_>, ribbons: &[(Option<usize>, Outline)]) -> Vec<Draw> {
+        let of_a_ribbon = |(material, outline): &(Option<usize>, Outline)| {
+            let own = match material {
+                Some(material) => self.materials.get(*material)?.as_ref()?,
+                None => &self.without_a_material,
+            };
+            own.draw(drawing, &self.numbers, outline, [1.0; 4])
         };
         ribbons.iter().filter_map(of_a_ribbon).collect()
     }

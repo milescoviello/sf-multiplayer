@@ -199,8 +199,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
     let (_, mut data) = scripts::open(info.at.read()?)?;
     let spawns = data.list(Reader::pointer)?;
     data.script_bool()?;
-    let no_weapon_drops = data.script_bool()?;
-    data.script_bool()?;
+    let [no_weapon_drops, dont_spawn_bots] = [data.script_bool()?, data.script_bool()?];
     let extra_weapon_delay = data.f32()?;
     data.pointer()?;
     let meta_data = data.list(Reader::string)?;
@@ -219,6 +218,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
         world: world.to_owned(),
         spawn_points,
         no_weapon_drops,
+        dont_spawn_bots,
         extra_weapon_delay,
         map_size: None,
         tree,

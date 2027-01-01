@@ -4,8 +4,9 @@ use sf_characters::puppet::{GUN, ground, puppet};
 use sf_characters::{Brawl, Event, Limb, MAP, Moment, Source, Toss};
 use sf_maps::draw::{Scene, Shot as Shown};
 use sf_maps::{
-    Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive, Explosion, Give,
-    Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, SnakeSpawn, SpawnObject, Surface, Tree,
+    AcceptedCollisions, AnimationType, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive,
+    Explosion, Give, Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, Spawn, SpawnObject, Surface,
+    Tree,
 };
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::{Level, Luck, Side, Stage};
@@ -149,7 +150,7 @@ fn a_rocket_flies_ahead_and_blows_up_where_it_hits() {
     let blows_up =
         SpawnObject { obj: Some(0), can_only_be_called_once: false, identity_rotation: false, mirror_layers: false };
     let calls = [CallAction::SpawnObject, CallAction::Destroy].map(|action| Call { node: 0, action });
-    let hits = Part::CollisionEvent { calls: calls.to_vec(), ignore_seconds: 0.0, accepts: Accepts::Any };
+    let hits = Part::CollisionEvent { calls: calls.to_vec(), ignore_seconds: 0.0, accepts: AcceptedCollisions::Any };
     let launch = Part::LaunchForce { velocity: 15.0, whole_tree: false, own_forward: false };
     let parts = ball(200.0).into_iter().chain([launch, hits, Part::SpawnObject(blows_up)]).collect();
     let makes =
@@ -373,7 +374,7 @@ fn glue_holds_what_touches_it_until_it_is_pulled_too_hard() {
 fn hole() -> Makes {
     let key = |time: f32, value: f32| Key { time, value, slope_in: 0.0, slope_out: 0.0 };
     let grows = CodeAnimation {
-        animates: Animated::Scale,
+        animates: AnimationType::Scale,
         looping: false,
         play_on_awake: true,
         disables_object: false,
@@ -527,7 +528,7 @@ fn an_effect_without_bullets_draws_the_numbers_of_its_animations_once() {
 
 #[test]
 fn everything_that_one_script_makes_awakes_before_the_first_of_it_starts() {
-    let spawn = SnakeSpawn { spawnable: 0, rotation: [0.0; 3], position: [0.0; 3] };
+    let spawn = Spawn { spawnable: 0, rotation: [0.0; 3], position: [0.0; 3] };
     let maker = tree(vec![node(None, [0.0; 3], vec![Part::SnakeSpawner { spawns: vec![spawn; 2] }])]);
     let heard = vec![Part::RandomPitch { min: 0.0, max: 1.0 }, Part::PlayRandomClip { clips: 5 }];
     let made = tree(vec![node(None, [0.0; 3], heard)]);

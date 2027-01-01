@@ -1,4 +1,4 @@
-use sf_maps::{Animated, CallAction, evaluate};
+use sf_maps::{AnimationType, CallAction, evaluate};
 use sf_physics::math::Vec3;
 
 use super::Script;
@@ -118,7 +118,7 @@ impl CodeAnimation {
             let ignores_the_time_scale = self.own.in_real_time && frame.pause_time > 0.0;
             t += if ignores_the_time_scale { frame.unscaled_seconds } else { frame.seconds };
             let mut curve_value = evaluate(&self.own.curve, t / self.own.duration) * self.own.multiplier;
-            if self.own.animates == Animated::Scale && curve_value == 0.0 {
+            if self.own.animates == AnimationType::Scale && curve_value == 0.0 {
                 curve_value = 0.001;
             }
             let to = animated_by(curve_value, self.base, self.own.animates);
@@ -147,10 +147,10 @@ impl CodeAnimation {
     }
 }
 
-fn property(animation_type: Animated) -> Property {
+fn property(animation_type: AnimationType) -> Property {
     match animation_type {
-        Animated::Scale => Property::LocalScale,
-        Animated::Position => Property::LocalPosition,
+        AnimationType::Scale => Property::LocalScale,
+        AnimationType::Position => Property::LocalPosition,
     }
 }
 

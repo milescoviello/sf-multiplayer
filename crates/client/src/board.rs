@@ -3,12 +3,13 @@ use std::collections::HashMap;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
-use glam::{Affine3A, Mat4, Quat, Vec2, Vec3, Vec3A};
+use glam::{Affine3A, Mat4, Quat, Vec2, Vec3};
 use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Sprite, Trigger};
 use sf_physics::math;
 use sf_stage::Frame;
 
 use crate::letters::{Corner, lay};
+use crate::origo_me_bro;
 
 mod filled;
 mod live;
@@ -499,7 +500,7 @@ impl Board {
         let local = Affine3A::from_scale_rotation_translation(rect.scale, turn, position);
         let mut world = above.map_or(local, |above| above.world * local);
         if element.stays_at_origin {
-            world.translation = Vec3A::ZERO;
+            origo_me_bro::late_update(&mut world);
         }
         if let Some(at) = state.held_at {
             world.translation = at.into();
@@ -653,7 +654,7 @@ mod tests {
 
     use glam::{Mat4, Vec2, Vec3};
     use sf_maps::draw::{Element, Frame as Place, Screen};
-    use sf_maps::{Animated, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
+    use sf_maps::{AnimationType, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
     use super::Board;
@@ -688,7 +689,7 @@ mod tests {
     #[test]
     fn a_picture_fills_its_frame_grows_and_hides_itself() {
         let animation = CodeAnimation {
-            animates: Animated::Scale,
+            animates: AnimationType::Scale,
             looping: false,
             play_on_awake: true,
             disables_object: true,
@@ -721,7 +722,7 @@ mod tests {
     fn slides(starts_in_first: bool) -> StateAnimation {
         let state = |from: f32, to: f32| StateCurve { curve: line(from, to), duration: 0.02, multiplier: 100.0 };
         StateAnimation {
-            animates: Animated::Position,
+            animates: AnimationType::Position,
             starts_in_first,
             rect_scale: true,
             scale_with_time_scale: false,

@@ -92,7 +92,7 @@ static class Achievements
             string key = Dice.Of("a", "b", "c");
             int whole = Dice.Roll(9) - 4, turn = i;
             float part = (whole + 0.5f) / 7f;
-            int what = Dice.Roll(14);
+            int what = Dice.Roll(15);
             told.Say(what, key, whole);
             Attempt(() => ChangeABucket(own, what, key, whole, part, turn));
         }
@@ -119,7 +119,8 @@ static class Achievements
             case 10: own.OnValueRemoved<int>(key, name => told.Say("removed", turn, name)); break;
             case 11: own.OnValueRemoved<float>(key, name => told.Say("removed", turn, name)); break;
             case 12: if (Dice.Chance(3)) own.ClearMemory(); break;
-            default: if (Dice.Chance(3)) own.ClearEventBindings(); break;
+            case 13: if (Dice.Chance(3)) own.ClearEventBindings(); break;
+            default: if (Dice.Chance(3)) Answers.Call(own, "Finalize"); break;
         }
     }
 

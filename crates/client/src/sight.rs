@@ -116,10 +116,10 @@ impl Sight {
         &'a self,
         seen: &'a Seen,
         is_seen: impl Fn(usize) -> bool + 'a,
-    ) -> impl Iterator<Item = (usize, Outline)> + 'a {
+    ) -> impl Iterator<Item = (Option<usize>, Outline)> + 'a {
         let trails = self.trails.iter().map(|(node, _)| *node).zip(&seen.trails);
         let shown = trails.filter(move |(node, _)| is_seen(*node));
-        shown.filter_map(|(_, trail)| Some((trail.material()?, trail.outline())))
+        shown.filter_map(|(_, trail)| Some((Some(trail.material()?), trail.outline())))
     }
 }
 

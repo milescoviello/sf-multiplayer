@@ -46,6 +46,14 @@ impl DestructiblePiece {
         }
     }
 
+    fn network_force_simple_destruction(moment: &mut Moment) {
+        moment.take_apart();
+    }
+
+    fn network_force_event(&self, moment: &mut Moment) {
+        moment.asked.extend(self.own.calls.iter().cloned());
+    }
+
     fn shatter(&self, moment: &mut Moment, rig: BodyId, force: Vec3, multiplier: f32) {
         const LOOSE: f64 = 0.8_f32 as f64;
         let share = if is_kinematic(moment) { 1.0 } else { LOOSE };
@@ -114,14 +122,197 @@ impl Script for DestructiblePiece {
     fn network_force_destruction(&mut self, moment: &mut Moment, force: Vec3, multiplier: f32) {
         if self.own.simple {
             if self.breaks(force, multiplier, 1.0) {
-                moment.take_apart();
+                Self::network_force_simple_destruction(moment);
             }
         } else if self.own.event {
             if self.breaks(force, multiplier, 1.0) {
-                moment.asked.extend(self.own.calls.iter().cloned());
+                self.network_force_event(moment);
             }
         } else if let Some(rig) = moment.body() {
             self.shatter(moment, rig, force, multiplier);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::sync::Arc;
+
+    use sf_maps::{Body, Call, CallAction, Collider, Destructible, Node, Part, PhysicsSettings, Shape, Surface, Tree};
+    use sf_physics::math::{Vec3, vec3};
+
+    use super::DestructiblePiece;
+    use crate::answers::{Answers, compare, list, yes};
+    use crate::dice::Dice;
+    use crate::scripts::{Script, Touch};
+    use crate::{Happening, Level, Luck, Moment, People, Side, Stage};
+
+    const ICE: u32 = 0;
+    const OWN: usize = 1;
+    const AUDIO: u32 = 90;
+    const CALLED: u32 = 91;
+    const MASSES: [f32; 4] = [50.0, 250.0, 400.0, 1200.0];
+
+    fn words(value: Vec3) -> String {
+        value.to_array().map(|part| format!("{:08x}", (part + 0.0).to_bits())).join(",")
+    }
+
+    fn share(dice: &mut Dice, parts: f32) -> f32 {
+        dice.roll(17) as f32 / parts
+    }
+
+    fn force(dice: &mut Dice) -> Vec3 {
+        let mut part = |parts: f32| (dice.roll(33) as f32 - 16.0) / parts;
+        let y = part(7.0);
+        vec3(0.0, y, part(3.0))
+    }
+
+    fn node(name: String, parent: Option<u32>, at: Vec3, parts: Vec<Part>) -> Node {
+        let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+        let (position, file_orders) = (at.to_array(), vec![]);
+        Node { name, parent, active: true, layer: 0, position, rotation, scale, parts, file_orders }
+    }
+
+    fn body(kinematic: bool, mass: f32) -> Part {
+        let (drag, angular_drag, constraints) = (0.0, 0.0, 0);
+        let (file_order, gravity, is_smoothed, collides_continuously) = (0, false, false, false);
+        Part::Body(Body {
+            file_order,
+            mass,
+            drag,
+            angular_drag,
+            gravity,
+            kinematic,
+            is_smoothed,
+            collides_continuously,
+            constraints,
+        })
+    }
+
+    fn block() -> Part {
+        let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
+        let surface = Surface::default();
+        Part::Collider(Collider { file_order: 0, shape, trigger: false, enabled: true, surface, hazard: None })
+    }
+
+    struct Ice {
+        stage: Stage,
+        level: Level,
+        own: DestructiblePiece,
+        pieces: usize,
+        gone: BTreeSet<u32>,
+        met: usize,
+    }
+
+    impl Ice {
+        fn begin(dice: &mut Dice) -> Self {
+            dice.roll(1_000_000);
+            let (is_online, is_host) = (dice.chance(), dice.chance());
+            let mut nodes = vec![node("ice".into(), None, force(dice), vec![])];
+            nodes.extend(dice.some(2, 5, |dice, piece| {
+                let at = force(dice);
+                node(format!("piece{piece}"), Some(ICE), at, vec![body(!dice.one_in(4), 1.0), block()])
+            }));
+            let pieces = nodes.len() - OWN;
+            nodes.extend((0..dice.roll(3)).map(|_| node("prop".into(), Some(ICE), force(dice), vec![Part::Prop])));
+            let threshold = 0.5 + share(dice, 4.0);
+            let kind = dice.roll(6);
+            let own = Destructible {
+                threshold,
+                simple: kind == 0,
+                event: kind == 1,
+                calls: vec![Call { node: CALLED, action: CallAction::SpawnObject }],
+                ice_destruction_audio: dice.chance().then_some(AUDIO),
+                ..Destructible::default()
+            };
+            let own = DestructiblePiece::awake(&own);
+            let met = nodes.len();
+            nodes.extend(
+                MASSES.map(|mass| node("met".into(), None, vec3(0.0, 50.0 + mass, 0.0), vec![body(false, mass)])),
+            );
+            let mut stage = Stage::new(&PhysicsSettings::default());
+            stage.side = match (is_online, is_host) {
+                (false, _) => Side::Alone,
+                (true, true) => Side::Server,
+                (true, false) => Side::Guest,
+            };
+            let level = Level::load(&mut stage, &Tree { name: "Map".into(), nodes }, Luck::default());
+            Self { stage, level, own, pieces, gone: BTreeSet::new(), met }
+        }
+
+        fn run(&mut self, told: &mut Answers, act: impl FnOnce(&mut DestructiblePiece, &mut Moment)) {
+            let mut asked = vec![];
+            let own = &mut self.own;
+            self.level.act_at(&mut self.stage, OWN, 0.0, |moment| {
+                act(own, moment);
+                asked.append(&mut moment.asked);
+            });
+            self.tell(asked, told);
+        }
+
+        fn tell(&mut self, asked: Vec<Call>, told: &mut Answers) {
+            for happening in &self.level.happened {
+                if let Happening::Break { force, multiplier, .. } = happening {
+                    told.say(format_args!("tells {} {:08x}", words(*force), multiplier.to_bits()));
+                }
+            }
+            for call in asked {
+                match call.action {
+                    CallAction::Destroy => _ = self.gone.insert(call.node),
+                    CallAction::PlayDestruction => told.say("cracks"),
+                    _ => told.say("calls"),
+                }
+            }
+            for piece in 0..self.pieces {
+                let body = self.level.added.bodies[OWN + piece].expect("a piece has a body");
+                let kick = std::mem::take(&mut self.stage.scene.bodies[body].kick);
+                if kick != Vec3::ZERO {
+                    told.say(format_args!("pushes piece{piece} {}", words(kick)));
+                }
+            }
+            for happening in std::mem::take(&mut self.level.happened) {
+                if let Happening::Shake(force) = happening {
+                    told.say(format_args!("shakes {}", words(force)));
+                }
+            }
+            told.say(format_args!("{} props gone", self.gone.len()));
+        }
+
+        fn still(&self) -> String {
+            list((0..self.pieces).map(|piece| {
+                let body = self.level.added.bodies[OWN + piece].expect("a piece has a body");
+                yes(self.stage.scene.bodies[body].is_kinematic)
+            }))
+        }
+    }
+
+    #[test]
+    fn a_piece_breaks_as_in_the_game() {
+        compare("Map.DestructiblePiece", |dice, told| {
+            let mut ice = Ice::begin(dice);
+            for _ in 0..4 {
+                let force = force(dice);
+                let multiplier = dice.of(&[1.0, 1.0, 0.3, 10.0]);
+                let way = dice.roll(6);
+                let is_met = dice.chance();
+                let mass = dice.roll(4) as usize;
+                let (is_a_player, has_control) = (dice.one_in(3), dice.chance());
+                told.say(format_args!("way {way}"));
+                let met = ice.level.added.bodies[ice.met + mass].filter(|_| is_met);
+                let people = met.filter(|_| is_a_player).map(|body| (body, 0));
+                ice.level.people = Arc::new(people.into_iter().collect::<People>());
+                ice.level.plays_here = if has_control { vec![0] } else { vec![] };
+                let touch = Touch { by: met, at: Vec3::ZERO, rush: force * 4.0, is_new: true };
+                ice.run(told, |own, moment| match way {
+                    0 => own.collide(moment, force, multiplier),
+                    1 => own.network_force_destruction(moment, force, multiplier),
+                    2 => own.network_force_event(moment),
+                    3 => DestructiblePiece::network_force_simple_destruction(moment),
+                    _ => own.on_collision_enter(moment, &touch),
+                });
+                told.ask("stands", Some(format!("{} {}", ice.still(), ice.level.added.colliders_of(OWN))));
+            }
+        });
     }
 }

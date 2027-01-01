@@ -6,7 +6,7 @@ CharacterInformation.Fall	port	crates/characters/src/character_information.rs::C
 CheckForGroundCollision..ctor	inline	crates/characters/src/character_information.rs::CharacterInformation::start	the values a script starts with	alike in moves/*
 CheckForGroundCollision.Start	inline	crates/characters/src/check_for_ground_collision.rs::Limb::is_vital	finds its own parts	alike in moves/*
 CheckForGroundCollision.FixedUpdate	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::fixed_update		alike in moves/*
-CheckForGroundCollision.Collide	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::collide
+CheckForGroundCollision.Collide	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::collide	nothing in the files of the game carries Walkable	recorded in crates/game/tests/scripts/answers.tsv#CheckForGroundCollision
 CheckForGroundCollision.OnCollisionEnter	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
 CheckForGroundCollision.OnCollisionStay	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
 Movement..ctor	inline	crates/characters/src/movement.rs::Movement::from_values	the values a script starts with	alike in moves/*
@@ -26,7 +26,7 @@ Standing.ApplyGravity	port	crates/characters/src/standing.rs::Standing::apply_gr
 Standing.Stand	port	crates/characters/src/standing.rs::Standing::stand		alike in moves/*
 Standing.SetNewLeftStickYValue	port	crates/characters/src/standing.rs::Standing::set_new_left_stick_y_value		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
 Standing.get_LeftStickYValue	inline	crates/characters/src/movement.rs::Movement::move_along	a field	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
-Standing.TakeLocalControl	inline	crates/characters/src/fighter/remote.rs::Fighter::hear	Controller::has_control is the same for both scripts
+Standing.TakeLocalControl	inline	crates/characters/src/controller.rs::Controller::take_local_control	has_control is one field for both scripts	recorded in crates/game/tests/scripts/answers.tsv#Controller.Start
 Standing.StartGravity	port	crates/characters/src/standing.rs::Standing::start_gravity		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
 Standing.StopGravity	port	crates/characters/src/standing.rs::Standing::stop_gravity		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
 Rotation..ctor	inline	crates/characters/src/rotation.rs::Rotation::from_values	the values a script starts with	alike in moves/*
@@ -39,13 +39,13 @@ Balance.StayBalanced	port	crates/characters/src/balance.rs::Balance::stay_balanc
 StepController..ctor	inline	crates/characters/src/step_controller.rs::StepController::from_values	the values a script starts with	alike in moves/*
 StepController.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 StepController.Update	port	crates/characters/src/step_controller.rs::StepController::update		alike in moves/*
-StepController.PlayStepSound	port	crates/characters/src/step_controller.rs::StepController::play_step_sound	the client plays the clip that is drawn here
-StepController.<PlayStepSound>c__Iterator0..ctor	inline	crates/characters/src/step_controller.rs::StepController::update	the compiler wrote this part of the coroutine
-StepController.<PlayStepSound>c__Iterator0.MoveNext	port	crates/characters/src/step_controller.rs::StepController::play_step_sound	
-StepController.<PlayStepSound>c__Iterator0.Dispose	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine
-StepController.<PlayStepSound>c__Iterator0.Reset	inline	crates/characters/src/step_controller.rs::StepController::update	the compiler wrote this part of the coroutine; the game never calls it
-StepController.<PlayStepSound>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine
-StepController.<PlayStepSound>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine
+StepController.PlayStepSound	port	crates/characters/src/step_controller.rs::StepController::play_step_sound	the client plays the clip that is drawn here	recorded in crates/game/tests/scripts/answers.tsv#Fighter.StepController
+StepController.<PlayStepSound>c__Iterator0..ctor	inline	crates/characters/src/step_controller.rs::StepController::update	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Fighter.StepController
+StepController.<PlayStepSound>c__Iterator0.MoveNext	port	crates/characters/src/step_controller.rs::StepController::play_step_sound		recorded in crates/game/tests/scripts/answers.tsv#Fighter.StepController
+StepController.<PlayStepSound>c__Iterator0.Dispose	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Fighter.StepController
+StepController.<PlayStepSound>c__Iterator0.Reset	inline	crates/characters/src/step_controller.rs::StepController::update	the compiler wrote this part of the coroutine; the game never calls it	recorded in crates/game/tests/scripts/answers.tsv#Fighter.StepController
+StepController.<PlayStepSound>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Fighter.StepController
+StepController.<PlayStepSound>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Fighter.StepController
 JointAnimation..ctor	inline	crates/characters/src/joint_animation.rs::JointAnimation::from_values	the values a script starts with	alike in moves/*
 JointAnimation.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 JointAnimation.Update	inline	crates/characters/src/joint_animation.rs::JointAnimation::animate	empty in the game	alike in moves/*
@@ -201,9 +201,9 @@ Blink.Update	inline	crates/characters/src/armory.rs#armament	empty in the game	a
 Blink.DoBlink	inline	crates/characters/src/fighter/arms.rs::Fighter::blink	the client draws the copy	alike in arms/*
 Blink.LeaveTrail	inline	crates/client/src/show.rs::Show::leave_a_trail	no recording shows the copy
 Blink.Go	port	crates/characters/src/thrown_weapon.rs#go		recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
-FadeSprite..ctor	inline	crates/client/src/show.rs::Show::leave_a_trail	the values a script starts with
-FadeSprite.Start	inline	crates/client/src/show.rs::Show::leave_a_trail	finds its own parts
-FadeSprite.Update	port	crates/client/src/show.rs::Show::fade_the_copies	no recording shows the copy
+FadeSprite..ctor	inline	crates/client/src/show.rs::Show::leave_a_trail	has no values	recorded in crates/game/tests/scripts/answers.tsv#FadeSprite
+FadeSprite.Start	inline	crates/client/src/show.rs::Show::leave_a_trail	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#FadeSprite
+FadeSprite.Update	port	crates/client/src/fade_sprite.rs::FadeSprite::update	every color of a fighter is opaque, so one share fades them all	recorded in crates/game/tests/scripts/answers.tsv#FadeSprite
 AimTarget..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where the aim points, empty in the game	alike in moves/*
 AimTarget.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where the aim points, empty in the game	alike in moves/*
 AimTarget.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where the aim points, empty in the game	alike in moves/*
@@ -321,24 +321,24 @@ CountDown.<Count>c__Iterator0.MoveNext	port	crates/characters/src/count_down.rs:
 SetImageColorByID..ctor	inline	crates/client/src/board.rs::Board::color_by_id	the colors come from the game
 SetImageColorByID.Start	port	crates/client/src/board.rs::Board::color_by_id
 SetImageColorByID.Update	inline	crates/client/src/board.rs::Board::color_by_id	empty in the game
-OrigoMeBro..ctor	inline	crates/client/src/board.rs::Board::lay_out	has no values
-OrigoMeBro.Start	inline	crates/client/src/board.rs::Board::lay_out	empty in the game
-OrigoMeBro.LateUpdate	inline	crates/client/src/board.rs::Board::lay_out	what stays at the origin is laid out there
-SetColorWhenDamaged..ctor	inline	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	has no values
-SetColorWhenDamaged.Start	inline	crates/client/src/render/figures.rs::Figures::new	finds the colors
-SetColorWhenDamaged.Update	port	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	Figures::add_lines and Figures::head take the color
-SetLinePositions..ctor	inline	crates/client/src/figure.rs::Figure::new	has no values
-SetLinePositions.Start	inline	crates/client/src/figure.rs::Figure::new	finds the line and its material
-SetLinePositions.Update	inline	crates/client/src/figure.rs::Figure::lines	with Figures::add_lines for the material
-FollowRotation..ctor	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	has no values
-FollowRotation.Start	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	empty in the game
-FollowRotation.Update	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	the parts of a weapon that turn with the aim
+OrigoMeBro..ctor	inline	crates/client/src/origo_me_bro.rs#late_update	has no values	recorded in crates/game/tests/scripts/answers.tsv#OrigoMeBro
+OrigoMeBro.Start	inline	crates/client/src/origo_me_bro.rs#late_update	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#OrigoMeBro
+OrigoMeBro.LateUpdate	port	crates/client/src/origo_me_bro.rs#late_update		recorded in crates/game/tests/scripts/answers.tsv#OrigoMeBro
+SetColorWhenDamaged..ctor	inline	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	has no values	recorded in crates/game/tests/scripts/answers.tsv#SetColorWhenDamaged
+SetColorWhenDamaged.Start	inline	crates/client/src/render/figures.rs::Figures::new	finds the colors	recorded in crates/game/tests/scripts/answers.tsv#SetColorWhenDamaged
+SetColorWhenDamaged.Update	port	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	with sprite_color and shared_material	recorded in crates/game/tests/scripts/answers.tsv#SetColorWhenDamaged
+SetLinePositions..ctor	inline	crates/client/src/set_line_positions.rs::SetLinePositions::from	has no values	recorded in crates/game/tests/scripts/answers.tsv#SetLinePositions
+SetLinePositions.Start	inline	crates/client/src/set_line_positions.rs::SetLinePositions::from	finds the line and its material	recorded in crates/game/tests/scripts/answers.tsv#SetLinePositions
+SetLinePositions.Update	port	crates/client/src/set_line_positions.rs::SetLinePositions::update		recorded in crates/game/tests/scripts/answers.tsv#SetLinePositions
+FollowRotation..ctor	inline	crates/client/src/follow_rotation.rs#update	has no values	recorded in crates/game/tests/scripts/answers.tsv#FollowRotation
+FollowRotation.Start	inline	crates/client/src/follow_rotation.rs#update	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#FollowRotation
+FollowRotation.Update	port	crates/client/src/follow_rotation.rs#update		recorded in crates/game/tests/scripts/answers.tsv#FollowRotation
 StayInDimension..ctor	inline	crates/characters/src/stay_in_dimension.rs::StayInDimension::late_update	the values of the files
 StayInDimension.Start	inline	crates/characters/src/stay_in_dimension.rs::StayInDimension::late_update	empty in the game
 StayInDimension.LateUpdate	port	crates/characters/src/stay_in_dimension.rs::StayInDimension::late_update	the hip; what sights turn to is Fighter::aim_the_sight	alike in matches/online-room-players
-KeepLocalPositionButStayInDimention..ctor	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the values of the files
-KeepLocalPositionButStayInDimention.Start	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the place is that of the files
-KeepLocalPositionButStayInDimention.LateUpdate	port	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight
+KeepLocalPositionButStayInDimention..ctor	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the values of the files	recorded in crates/game/tests/scripts/answers.tsv#Fighter.KeepLocalPosition
+KeepLocalPositionButStayInDimention.Start	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the place is that of the files	recorded in crates/game/tests/scripts/answers.tsv#Fighter.KeepLocalPosition
+KeepLocalPositionButStayInDimention.LateUpdate	port	crates/characters/src/fighter/arms.rs#kept_in_dimension		recorded in crates/game/tests/scripts/answers.tsv#Fighter.KeepLocalPosition
 Controller.GetMemoryBucket	port	crates/characters/src/controller_achievements.rs::Controller::get_memory_bucket		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
 Controller.OnRoundKillCounterChanged	port	crates/characters/src/controller_achievements.rs::Controller::on_round_kill_counter_changed		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
 Controller.OnMultiKill	port	crates/characters/src/controller_achievements.rs::Controller::on_multi_kill		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements

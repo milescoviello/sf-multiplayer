@@ -1,7 +1,7 @@
 use sf_game::{
     Bumpers, LocalWorkshopWrapper, MapCategoryUI, MapSelectionHandler, MapSelectionPreviewUI, MapType, MapWorldsEnum,
-    Navigation, PresetMapCategoryUI, PreviewTexture, SaveableCategory, SavedMaps, SingleMapUI, SingleWeaponCellUI,
-    Steam, SteamRequest, Toggle, WorkshopMapWrapper,
+    Navigation, PresetMapCategoryUI, PresetSingleMapUI, PreviewTexture, SaveableCategory, SavedMaps, SingleMapUI,
+    SingleWeaponCellUI, Steam, SteamRequest, Toggle, WorkshopMapWrapper,
 };
 use sf_maps::UnityRandom;
 use sf_protocol::SteamId;
@@ -169,7 +169,7 @@ fn menu(dice: &mut Dice, answers: &mut Answers) -> (MapSelectionHandler, UnityRa
         created_on: "made on a day".into(),
     });
     let presets = if dice.one_in(3) {
-        let maps = dice.some(0, 5, |_, index| format!("preset {index}"));
+        let maps = dice.some(0, 5, |_, index| PresetSingleMapUI { map_name: format!("preset {index}") });
         vec![PresetMapCategoryUI { world_enum: MapWorldsEnum::Lava, maps }]
     } else {
         vec![]

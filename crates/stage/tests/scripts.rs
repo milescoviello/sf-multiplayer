@@ -1,8 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use sf_maps::{
-    Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Destructible, Direction, Key,
-    LavaFlow, Node, Part, PathMover, PhysicsSettings, ShakeOnImpact, Shape, StateAnimation, StateCurve, Surface, Tree,
+    AcceptedCollisions, AnimationType, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Destructible,
+    Direction, Key, LavaFlow, Node, Part, PathMover, PhysicsSettings, ShakeOnImpact, Shape, StateAnimation, StateCurve,
+    Surface, Tree,
 };
 use sf_physics::math::vec3;
 use sf_physics::{Push, Shown};
@@ -200,7 +201,7 @@ fn line(from: f32, to: f32) -> Curve {
 
 fn rise(play_on_awake: bool, first_delay: f32, on_end: Vec<Call>) -> CodeAnimation {
     CodeAnimation {
-        animates: Animated::Position,
+        animates: AnimationType::Position,
         looping: false,
         play_on_awake,
         disables_object: false,
@@ -271,7 +272,7 @@ fn a_hit_within_the_frame_starts_an_animation_that_moves_twice_in_it() {
 
 #[test]
 fn a_body_that_changes_its_size_is_put_where_its_object_is() {
-    let grows = CodeAnimation { animates: Animated::Scale, axes: [true; 3], ..rise(true, 0.0, vec![]) };
+    let grows = CodeAnimation { animates: AnimationType::Scale, axes: [true; 3], ..rise(true, 0.0, vec![]) };
     let mut pumpkin = node("Pumpkin", [0.0, 10.0, 0.0], vec![body(true), Part::CodeAnimation(grows)]);
     pumpkin.parent = Some(0);
     let (mut stage, mut level) = level(vec![still([0.0, -2.67, 0.0], vec![]), pumpkin]);
@@ -286,8 +287,11 @@ fn a_body_that_changes_its_size_is_put_where_its_object_is() {
 #[test]
 fn a_platform_that_is_touched_shakes_and_then_falls_without_colliders() {
     let call = |action| Call { node: 0, action };
-    let event =
-        Part::CollisionEvent { calls: vec![call(CallAction::RockGo)], ignore_seconds: 0.0, accepts: Accepts::Player };
+    let event = Part::CollisionEvent {
+        calls: vec![call(CallAction::RockGo)],
+        ignore_seconds: 0.0,
+        accepts: AcceptedCollisions::Player,
+    };
     let animation = Part::CodeAnimation(rise(false, 0.0, vec![call(CallAction::RockFall)]));
     let platform = still([0.0, 0.0, 0.0], vec![body(true), block([2.0, 1.0, 2.0], true), event, animation]);
     let foot = node("Foot", [0.0, 1.05, 0.0], vec![body(true), block([0.5, 1.0, 0.5], true)]);
@@ -348,7 +352,7 @@ fn a_held_body_that_a_script_moves_is_shown_between_two_steps() {
 fn ghost(start_on: bool, seconds: f32) -> (Stage, Level) {
     let state = || StateCurve { curve: line(0.5, 1.0), duration: 2.5, multiplier: 1.0 };
     let blink = StateAnimation {
-        animates: Animated::Scale,
+        animates: AnimationType::Scale,
         starts_in_first: true,
         rect_scale: true,
         scale_with_time_scale: false,

@@ -18,6 +18,13 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The big stone that falls through the factory (map 19) no longer flies through fighters and weapons when it is fast. It stops
   at the first thing in its way and pushes it on, as in the game, so a fight there goes on as it does in the game.
 
+## 2026-12-31: the last scripts of the maps
+
+- In the client without Unity the wings of a hurt fighter turn red with the body, and the string of the bow has the color
+  of the game.
+- Without a network, lava and everything else that kills by touch also hurts a fighter who has no control at the moment.
+- Five maps stay free of the zombies of the survival mode, as in the game.
+
 ## 2026-12-31: flames, snow and lightning like in the game
 
 - In the client without Unity every gun has its muzzle flame. It was a dot, because the flame was turned to the camera

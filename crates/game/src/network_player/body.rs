@@ -2,7 +2,7 @@ use sf_characters::{EAchievement, PushKind};
 use sf_physics::math::Vec3;
 
 use super::NetworkPlayer;
-use super::packages::ProjectilePackage;
+use super::packages::ProjectilePackageStruct;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ThrownByNetwork {
@@ -39,9 +39,9 @@ pub trait Body {
 
     fn take_fight_state(&mut self, player: usize) -> u8;
     fn current_weapon_index(&self, player: usize) -> u8;
-    fn get_projectile_packages(&mut self, player: usize) -> Vec<ProjectilePackage>;
+    fn get_projectile_packages(&mut self, player: usize) -> Vec<ProjectilePackageStruct>;
     fn set_fight_state(&mut self, player: usize, state: u8);
-    fn fire_packages(&mut self, player: usize, packages: &[ProjectilePackage], weapon_type: u8);
+    fn fire_packages(&mut self, player: usize, packages: &[ProjectilePackageStruct], weapon_type: u8);
     fn network_pick_up_weapon(&mut self, player: usize, index: u8);
     fn network_throw_weapon(&mut self, player: usize, thrown: ThrownByNetwork);
     fn take_damage(&mut self, player: usize, damage: f32, attacker: u8, has_control: bool);

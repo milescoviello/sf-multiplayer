@@ -1,4 +1,4 @@
-use sf_game::network_player::packages::{ProjectilePackage, ProjectilePackages};
+use sf_game::network_player::packages::{ProjectilePackageStruct, ProjectilePackages};
 use sf_physics::math::{Vec3, vec3};
 
 use crate::answers::{compare, list};
@@ -14,8 +14,8 @@ fn way(dice: &mut Dice) -> Vec3 {
     vec3(0.0, part(), part())
 }
 
-fn told(own: ProjectilePackage) -> String {
-    let ProjectilePackage { shoot_position: at, shoot_vector: toward, sync_index } = own;
+fn told(own: ProjectilePackageStruct) -> String {
+    let ProjectilePackageStruct { shoot_position: at, shoot_vector: toward, sync_index } = own;
     format!("{},{},{},{},{sync_index}", at.x, at.y, toward.x, toward.y)
 }
 

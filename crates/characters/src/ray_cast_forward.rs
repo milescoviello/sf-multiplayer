@@ -44,6 +44,11 @@ impl RayCastForward {
         bullet.forward.last_position = bullet.at;
     }
 
+    #[cfg(test)]
+    pub(crate) fn last_position(&self) -> Vec3 {
+        self.last_position
+    }
+
     /// After a bounce the next ray starts behind the wall, where the shot had already been moved to. The game does the
     /// same, and as it never hits a wall from inside, nothing comes of it.
     pub(crate) fn fixed_update(

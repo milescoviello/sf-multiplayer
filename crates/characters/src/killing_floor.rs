@@ -3,7 +3,7 @@ use sf_physics::math::Vec3;
 use sf_stage::{Level, Stage};
 
 use crate::anatomy::Limb;
-use crate::fighter::Brawl;
+use crate::fighter::{Brawl, Event};
 use crate::health_handler::{Damage, HealthHandler};
 use crate::levels::MAP;
 
@@ -36,7 +36,7 @@ impl Brawl {
                 continue;
             }
             HealthHandler::take_damage(self, stage, index, Damage::by_nobody(DEADLY));
-            if self.fighters[index].info.is_dead {
+            if self.fighters[index].events.iter().any(|event| matches!(event, Event::Died)) {
                 return;
             }
         }

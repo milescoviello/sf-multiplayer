@@ -30,7 +30,8 @@ pub struct WorkshopLevelManager {
 
 impl Surroundings<'_> {
     fn theme(&self, of_the_level: usize) -> usize {
-        theme_in_use(self.editor.as_ref().map(|levels| levels.theme), Some(of_the_level)).unwrap_or(of_the_level)
+        theme_in_use(self.editor.as_ref().map(|levels| levels.current_map_settings.theme), Some(of_the_level))
+            .unwrap_or(of_the_level)
     }
 }
 

@@ -2,7 +2,7 @@ MemoryBucket..ctor	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::
 MemoryBucket.ClearEventBindings	port	crates/characters/src/memory_bucket.rs::MemoryBucket::clear_event_bindings		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
 MemoryBucket.ClearMemory	port	crates/characters/src/memory_bucket.rs::MemoryBucket::clear_memory		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
 MemoryBucket.Copy	port	crates/characters/src/memory_bucket.rs::MemoryBucket::copy		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
-MemoryBucket.Finalize	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::clear_event_bindings	a bucket takes its values and functions along when it goes
+MemoryBucket.Finalize	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::default	a bucket takes its values and functions along	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
 MemoryBucket.Log	port	crates/characters/src/memory_bucket.rs::MemoryBucket::log		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
 MemoryBucket.OnValueChanged	port	crates/characters/src/memory_bucket.rs::MemoryBucket::on_value_changed		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
 MemoryBucket.OnValueRemoved	port	crates/characters/src/memory_bucket.rs::MemoryBucket::on_value_removed		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
