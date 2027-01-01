@@ -397,6 +397,13 @@ pub enum Part {
     },
     Torso,
     Glue,
+    BluntCollision {
+        special_effect: String,
+    },
+    AttachObject {
+        limit: f32,
+        spring: f32,
+    },
     ShakesTheCamera(Shake),
     Shrinks {
         seconds: f32,

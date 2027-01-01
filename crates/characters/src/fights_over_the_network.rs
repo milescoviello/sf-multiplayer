@@ -177,7 +177,7 @@ impl Elsewhere {
         let (before, random) = (self.weapon(), self.stage.random.clone());
         self.brawl.fighters[0].fighting.counter = 1.0;
         let attacks = shots.is_empty();
-        self.brawl.fire_packages(&mut self.stage, 0, shots, after);
+        self.brawl.start_firing(&mut self.stage, 0, shots, after);
         if attacks {
             told.say("attacks");
             self.brawl.fighters[0].fired.clear();

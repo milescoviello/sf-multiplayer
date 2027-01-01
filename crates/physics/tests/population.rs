@@ -1,101 +1,11 @@
+mod crates;
+
 use std::collections::BTreeSet;
 
+use crates::{HALF, SURFACE, at, box_of, crate_at, floor, height, run};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::pose_rotation;
-use sf_physics::{
-    Balance, Body, BodyId, Cast, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape,
-    ShapeId, Shown, Sleep, Surface, Zone,
-};
-
-const SURFACE: Surface = Surface {
-    static_friction: 0.6,
-    dynamic_friction: 0.6,
-    bounce: 0.0,
-    friction_combine: Combine::Average,
-    bounce_combine: Combine::Average,
-};
-const HALF: Vec3 = vec3(0.5, 0.5, 0.5);
-
-fn at(x: f32, y: f32) -> Transform {
-    Transform { rotation: Quat::IDENTITY, position: vec3(x, y, 0.0) }
-}
-
-fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
-    let form = Form::Box { half: HALF };
-    let mut body = Body {
-        center_to_world: at(x, y),
-        center_in_body: Transform::IDENTITY,
-        center_before: None,
-        velocity: Vec3::ZERO,
-        spin: Vec3::ZERO,
-        mass: 20.0,
-        inverse_mass: 0.05,
-        inverse_inertia: vec3(1.0, 1.0, 1.0),
-        drag: 0.0,
-        spin_drag: 0.05,
-        top_spin: 7.0,
-        locks: Locks::default(),
-        gravity: true,
-        is_kinematic: false,
-        layer: 0,
-        push: Vec3::ZERO,
-        spin_push: Vec3::ZERO,
-        kick: Vec3::ZERO,
-        spin_kick: Vec3::ZERO,
-        sleep: Sleep::default(),
-    };
-    body.set_balance(&Balance::of(20.0, [(&form, Transform::IDENTITY)]));
-    let body = scene.add(body);
-    box_of(scene, Some(body), Transform::IDENTITY, HALF);
-    body
-}
-
-fn box_of(scene: &mut Scene, body: Option<BodyId>, place: Transform, half: Vec3) -> ShapeId {
-    scene.add_shape(Shape {
-        body,
-        layer: 0,
-        place,
-        form: Form::Box { half },
-        surface: SURFACE,
-        is_trigger: false,
-        hears_lasting_touches: true,
-    })
-}
-
-fn floor() -> Scene {
-    let mut scene = Scene::new(Settings::default());
-    box_of(&mut scene, None, at(0.0, -0.5), vec3(20.0, 0.5, 20.0));
-    scene
-}
-
-fn run(scene: &mut Scene, steps: usize) {
-    (0..steps).for_each(|_| scene.step());
-}
-
-fn height(scene: &Scene, body: BodyId) -> f32 {
-    scene.bodies[body].pose().position.y
-}
-
-fn hold(scene: &mut Scene, bodies: [BodyId; 2]) -> JointId {
-    scene.add_joint(Joint {
-        bodies: bodies.map(Some),
-        bodies_collide: false,
-        frames_in_body: [at(-0.5, 0.0), at(0.5, 0.0)],
-        linear: [Freedom::Locked; 3],
-        twist: Freedom::Locked,
-        swing: [Freedom::Locked; 2],
-        linear_limit: 0.0,
-        twist_limits: [0.0; 2],
-        swing_limits: [0.0; 2],
-        linear_give: Give::default(),
-        twist_give: Give::default(),
-        swing_give: Give::default(),
-        twist_drive: sf_physics::Drive::default(),
-        swing_drive: sf_physics::Drive::default(),
-        target: Quat::IDENTITY,
-        projection_distance: None,
-    })
-}
+use sf_physics::{Balance, Body, BodyId, Cast, Form, Locks, Push, Scene, Settings, Shape, Shown, Zone};
 
 #[test]
 fn what_rested_on_a_removed_crate_wakes_and_falls() {
@@ -162,20 +72,6 @@ fn a_shape_that_grows_where_it_is_touches_what_it_reaches() {
     scene.resize_shape(0, Form::Box { half: vec3(20.0, 1.4, 20.0) });
     run(&mut scene, 1);
     assert_eq!(scene.touches().len(), 1);
-}
-
-#[test]
-fn a_joint_holds_until_it_is_removed() {
-    let mut scene = floor();
-    let bodies = [1.0, 0.0].map(|x| crate_at(&mut scene, x, 5.0));
-    scene.bodies[bodies[1]].is_kinematic = true;
-    let joint = hold(&mut scene, bodies);
-    run(&mut scene, 30);
-    assert!((height(&scene, bodies[0]) - 5.0).abs() < 0.05);
-    scene.remove_joint(joint);
-    assert!(scene.joint(joint).is_none());
-    run(&mut scene, 60);
-    assert!((height(&scene, bodies[0]) - 0.5).abs() < 0.1);
 }
 
 #[test]
@@ -578,34 +474,6 @@ fn contacts_end_in_whatever_way_a_held_body_goes_before_the_next_step() {
 }
 
 #[test]
-fn what_hangs_together_is_held_carried_and_let_go_again() {
-    let mut scene = floor();
-    let row = [0.0, 1.0, 2.0].map(|x| crate_at(&mut scene, x, 0.5));
-    let other = crate_at(&mut scene, 3.05, 0.5);
-    row.windows(2).for_each(|pair| {
-        hold(&mut scene, [pair[1], pair[0]]);
-    });
-    for up in [3.5, 2.5, 4.5] {
-        run(&mut scene, 40);
-        for body in row {
-            scene.set_kinematic(body, true);
-        }
-        run(&mut scene, 3);
-        for (x, body) in [0.0, 1.0, 2.0].into_iter().zip(row) {
-            scene.place(body, &at(x, up));
-        }
-        run(&mut scene, 3);
-        for body in row {
-            scene.set_kinematic(body, false);
-        }
-        run(&mut scene, 90);
-        let heights = row.map(|body| height(&scene, body));
-        assert!(heights.iter().all(|height| (height - 0.5).abs() < 0.05), "after {up}: {heights:?}");
-        assert!((height(&scene, other) - 0.5).abs() < 0.05);
-    }
-}
-
-#[test]
 fn a_held_body_forgets_the_forces_it_got_before() {
     let mut scene = Scene::new(Settings { gravity: Vec3::ZERO, ..Settings::default() });
     let own = crate_at(&mut scene, 0.0, 0.0);
@@ -944,4 +812,39 @@ fn a_touch_that_is_only_found_while_its_bodies_wake_pushes_from_the_next_step_on
         scene.bodies[beside].velocity.x > 0.0
     });
     assert_eq!(pushed, [false, true]);
+}
+
+#[test]
+fn pairs_begin_in_the_order_of_their_list_when_a_shape_comes_to_their_layer() {
+    let mut scene = Scene::new(Settings::default());
+    scene.layers_met[1] = 0;
+    let blocks = [0.0, 2.0, 4.0, 6.0].map(|x| box_of(&mut scene, None, at(x, -0.5), HALF));
+    let long = crate_at(&mut scene, 3.0, 0.5);
+    let middle = scene.shapes_of(long)[0];
+    scene.remove_shape(middle);
+    let long = box_of(&mut scene, Some(long), Transform::IDENTITY, vec3(4.0, 0.5, 0.5));
+    scene.set_layer(long, 1);
+    run(&mut scene, 1);
+    scene.remove_shape(blocks[0]);
+    scene.set_layer(long, 0);
+    run(&mut scene, 1);
+    assert_eq!(who_touches(&scene), [3, 1, 2]);
+}
+
+#[test]
+fn pairs_end_in_the_order_of_their_list_when_a_shape_leaves_its_layer() {
+    let mut scene = Scene::new(Settings::default());
+    scene.layers_met[1] = 0;
+    let blocks = [0.0, 2.0, 4.0, 6.0].map(|x| box_of(&mut scene, None, at(x, -0.5), HALF));
+    let long = crate_at(&mut scene, 3.0, 0.5);
+    let middle = scene.shapes_of(long)[0];
+    scene.remove_shape(middle);
+    let long = box_of(&mut scene, Some(long), Transform::IDENTITY, vec3(4.0, 0.5, 0.5));
+    run(&mut scene, 2);
+    scene.remove_shape(blocks[0]);
+    for layer in [1, 0] {
+        scene.set_layer(long, layer);
+        run(&mut scene, 1);
+    }
+    assert_eq!(who_touches(&scene), [3, 1, 2]);
 }

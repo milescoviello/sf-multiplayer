@@ -295,6 +295,9 @@ impl Shots {
         let size = Vec3::from_array(volley.size.to_array());
         let world = kind.world((root, size), &volley.bullets, &locals);
         let mut seen = kind.sight.begin(&world, self.gravity, &mut self.random);
+        if let Some(clip) = volley.clip_at_the_start {
+            kind.sight.start_with(&mut seen, clip);
+        }
         seen.lengthen_the_trails(&kind.sight, &kind.born((muzzle, size)), now);
         let (id, source, bullets) = (volley.id, volley.source, volley.bullets.clone());
         let (drawable_enabled, particles_enabled) = (kind.drawable_enabled.clone(), kind.particles_enabled.clone());

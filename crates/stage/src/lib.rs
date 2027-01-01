@@ -582,6 +582,7 @@ impl Stage {
             swing_drive: drive(&joint.swing_drive),
             target: Quat::IDENTITY,
             projection_distance: joint.projection_distance,
+            break_force: joint.break_force,
         });
         for (body, object) in std::iter::once((body, place)).chain(other) {
             self.fetch_pose_from_transform(body, object);

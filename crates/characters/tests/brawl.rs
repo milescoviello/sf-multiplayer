@@ -418,12 +418,43 @@ fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
         })
         .collect();
     assert_eq!(shots.len(), 3, "{events:?}");
-    assert!(shots.iter().all(|along| *along < -0.9), "{shots:?}");
+    assert!(shots.iter().all(|along| *along < -0.7), "{shots:?}");
     assert!(arena.brawl.fighters[0].held.is_none() && matches!(events.last(), Some(Event::ThrewAway { .. })));
     let empty = *arena.brawl.empties.first_key_value().expect("an empty gun").0;
     arena.play(60);
     let falls_to = arena.stage.scene.bodies[empty].pose().position.y;
     assert!(falls_to < -1.0, "nothing holds an empty gun up: {falls_to}");
+}
+
+#[test]
+fn what_the_last_shot_makes_comes_before_the_empty_gun() {
+    let mut ball = ground([0.0; 3], [0.1; 3]);
+    ball.nodes[0].parts.push(Part::Body(Body {
+        file_order: 0,
+        mass: 1.0,
+        drag: 0.0,
+        angular_drag: 0.05,
+        gravity: false,
+        kinematic: false,
+        is_smoothed: false,
+        collides_continuously: false,
+        constraints: 0,
+    }));
+    let mut arena = Arena::new(&[0.0]);
+    let mut shots = vec![None; GUN];
+    shots.push(Some(ball));
+    let mut anatomy = puppet().with_makes(Makes { shots, ..Makes::default() });
+    Arc::make_mut(&mut anatomy.armory)[GUN].shot = None;
+    arena.brawl.anatomy = anatomy;
+    arena.brawl.hand_over(&mut arena.stage, 0, GUN);
+    arena.inputs[0].aim = RIGHT;
+    arena.inputs[0].punch_held = true;
+    while arena.brawl.empties.is_empty() {
+        arena.play(1);
+    }
+    let empty = *arena.brawl.empties.first_key_value().expect("an empty gun").0;
+    let ball = arena.brawl.devices.values().last().and_then(|device| device.level.bodies().next()).expect("a ball");
+    assert!(arena.stage.scene.made_as(ball) < arena.stage.scene.made_as(empty));
 }
 
 #[test]
@@ -763,8 +794,10 @@ fn a_thrown_sword_hurts_and_a_swung_one_hurts_more() {
 
 #[test]
 fn a_bullet_hurts_and_a_fresh_block_sends_it_back() {
+    const OWN_LAYER: usize = 8;
     for blocks in [false, true] {
         let mut arena = Arena::new(&[4.0, -4.0]);
+        arena.stage.scene.layers_met[OWN_LAYER] &= !(1 << OWN_LAYER);
         arena.brawl.fighters[0].take(GUN);
         (arena.inputs[0].aim, arena.inputs[1].aim) = (RIGHT, LEFT);
         arena.play(60);

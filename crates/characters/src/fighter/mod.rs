@@ -11,7 +11,7 @@ use sf_maps::UnityRandom;
 use sf_physics::math::Vec3;
 use sf_physics::unity::Object;
 use sf_physics::{Balance, BodyId, Push, Scene};
-use sf_stage::{Frame, Stage};
+use sf_stage::{Added, Frame, Stage};
 
 pub use aim::Aim;
 pub use arms::Held;
@@ -27,7 +27,7 @@ use crate::character_stats::CharacterStats;
 use crate::controller::Controller;
 use crate::fighting::Rig;
 use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
-use crate::loose::{Empty, Loose};
+use crate::loose::{Emptied, Loose};
 use crate::movement::accelerations;
 use crate::one_shot::OneShot;
 use crate::set_color_when_damaged::SetColorWhenDamaged;
@@ -135,7 +135,7 @@ pub struct Fighter {
     pub(crate) is_disarmed: bool,
     pub(crate) takes: Option<usize>,
     pub(crate) tossed: Option<Loose>,
-    pub(crate) emptied: Option<(BodyId, Empty)>,
+    pub(crate) emptied: Option<(Emptied, (usize, Added))>,
     pub(crate) fired: Vec<Fired>,
     pub(crate) frame: Frame,
     pub random_at_its_death: Option<UnityRandom>,

@@ -112,6 +112,7 @@ pub struct Underway {
     pause_time: f32,
     acts: bool,
     made_before: u64,
+    volleys_before: u64,
     updated_levels: Vec<u64>,
 }
 
@@ -315,7 +316,8 @@ impl Brawl {
         for fighter in present(&mut self.fighters) {
             fighter.show_the_smoothed_weapon(&stage.scene, shown);
         }
-        for level in self.levels.values_mut() {
+        let devices = self.devices.values_mut().map(|device| &mut device.level);
+        for level in self.levels.values_mut().chain(devices) {
             level.show(&stage.scene, shown);
         }
     }
@@ -437,9 +439,10 @@ impl Brawl {
         let of_devices = self.devices.values_mut().map(|device| &mut device.level);
         self.levels.values_mut().chain(of_devices).for_each(|level| level.move_the_clock_on(moment.seconds));
         self.prepare_the_levels();
-        let (acts, made_before) = (self.lets_them_act(), self.devices_made);
+        let (acts, made_before, volleys_before) = (self.lets_them_act(), self.devices_made, self.volleys_fired);
         self.is_updating = true;
-        let underway = Underway { moment, pause_time: self.pause_time, acts, made_before, updated_levels };
+        let underway =
+            Underway { moment, pause_time: self.pause_time, acts, made_before, volleys_before, updated_levels };
         self.pass_the_levels(stage, underway.frame(), |id| id == START);
         underway
     }
@@ -455,24 +458,22 @@ impl Brawl {
         let Underway { moment, acts, .. } = *underway;
         if self.fighters[index].is_here() {
             self.fighters[index].update_from_the_controller_on(&self.anatomy, stage, moment, acts, &statics);
+            self.make_what_was_shot(stage, index);
         }
     }
 
     pub fn finish_the_update(&mut self, stage: &mut Stage, underway: Underway) {
         let frame = underway.frame();
-        let Underway { moment, made_before, updated_levels, .. } = underway;
+        let Underway { moment, made_before, volleys_before, updated_levels, .. } = underway;
         self.pass_the_levels(stage, frame, |id| id != START && updated_levels.contains(&id));
         self.pass_the_killing_floors(stage);
         self.update_weapons_and_devices(stage, frame, made_before);
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
-        self.pass_the_shots(stage, moment.seconds);
+        self.pass_the_shots(stage, moment.seconds, volleys_before);
         self.go_on_with_the_devices(stage, made_before);
         self.pass_the_glue(stage);
-        for (index, fired) in self.shots_just_fired() {
-            self.fire_what_was_shot(stage, index, fired);
-            self.start_the_newest_shot(stage);
-        }
+        self.start_the_shots(stage, volleys_before);
         self.is_updating = false;
         self.begin_what_was_made(stage);
         self.note_the_weapons();
@@ -481,6 +482,13 @@ impl Brawl {
         let seconds = moment.seconds;
         self.unfinished = Some(Unfinished { seconds, realtime_seconds, made_before, updated_levels });
         self.frame_seconds = None;
+    }
+
+    pub(crate) fn make_what_was_shot(&mut self, stage: &mut Stage, shooter: usize) {
+        for fired in std::mem::take(&mut self.fighters[shooter].fired) {
+            self.fire_what_was_shot(stage, shooter, fired);
+        }
+        self.lay_down_what_was_emptied(stage, shooter);
     }
 
     fn fire_what_was_shot(&mut self, stage: &mut Stage, shooter: usize, fired: Fired) {

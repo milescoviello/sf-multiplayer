@@ -90,6 +90,7 @@ pub struct Shot {
     pub seconds: f32,
     pub(crate) shakes_at_start: Vec<(Transform, Shake)>,
     pub(crate) draws_when_awake: Vec<[f32; 2]>,
+    pub(crate) clips_at_the_start: i32,
     pub(crate) shells_fly_for: f32,
     pub(crate) solid: Option<Tree>,
     pub(crate) goes_with_the_level: bool,
@@ -137,6 +138,7 @@ pub struct Volley {
     pub size: Vec3,
     pub(crate) goes_with_the_level: bool,
     shrinks: Option<ShrinkOverTime>,
+    pub clip_at_the_start: Option<usize>,
     flight_with_the_speaker: Option<usize>,
     turn: u64,
 }
@@ -218,6 +220,7 @@ impl Shot {
             seconds,
             shakes_at_start: vec![],
             draws_when_awake: vec![],
+            clips_at_the_start: 0,
             shells_fly_for,
             solid: None,
             goes_with_the_level: false,
@@ -244,9 +247,18 @@ impl Shot {
         };
         self.shakes_at_start = (0..tree.nodes.len()).flat_map(at_start).collect();
         self.draws_when_awake = draws_of_a_copy(tree);
+        let clips = tree.nodes.iter().flat_map(|node| &node.parts).find_map(|part| match part {
+            Part::PlayRandomClip { clips, enabled: true } => Some(*clips),
+            _ => None,
+        });
+        self.clips_at_the_start = clips.unwrap_or_default();
         self.goes_with_the_level = tree.nodes[0].parts.iter().any(|part| matches!(part, Part::RemovedOnLevelChange));
         self.solid = solid_parts(tree).filter(|_| !self.flights.is_empty());
     }
+}
+
+fn draw_a_clip(clips: i32, random: &mut UnityRandom) -> usize {
+    PlayRandomClip::clip(clips, |[low, high]| random.range(low, high) as f32)
 }
 
 fn place_in(tree: &Tree, node: usize) -> Transform {
@@ -397,16 +409,17 @@ impl Brawl {
                     stage.random.between(*low, *high);
                 }
             });
+            let clip = (shot.clips_at_the_start > 0).then(|| draw_a_clip(shot.clips_at_the_start, &mut stage.random));
             let flights = shot.flights.iter().enumerate();
             let started =
                 flights.map(|(index, flight)| Bullet::new(index, flight, &root, mask(flight), &mut stage.random));
-            started.collect::<Vec<_>>()
+            (started.collect::<Vec<_>>(), clip)
         });
         let charge = match source {
             Source::Shot(weapon) => self.anatomy.armory[weapon].settings.charge,
             _ => 1.0,
         };
-        let Some(mut bullets) = bullets else { return false };
+        let Some((mut bullets, clip_at_the_start)) = bullets else { return false };
         for bullet in &mut bullets {
             let own = &mut bullet.collision.own;
             for charged in [&mut bullet.forward.speed, &mut own.damage, &mut own.force] {
@@ -443,6 +456,7 @@ impl Brawl {
             size: FULL_SIZE,
             goes_with_the_level,
             shrinks: None,
+            clip_at_the_start,
             flight_with_the_speaker,
             turn: stage.next_in_the_order_of_updates(),
         });
@@ -451,9 +465,10 @@ impl Brawl {
 
     /// Unity starts what a script makes in its `Update` in the same frame, and what a coroutine makes in the next one.
     /// The guns that lie around cast their rays in between.
-    pub(crate) fn start_the_newest_shot(&mut self, stage: &mut Stage) {
+    pub(crate) fn start_the_shots(&mut self, stage: &mut Stage, volleys_before: u64) {
         let casts_rays = !self.loose.is_empty();
-        if let Some(solid) = self.volleys.last_mut().and_then(|volley| volley.solid.as_mut()) {
+        let new = self.volleys.iter_mut().filter(|volley| volley.id > volleys_before);
+        for solid in new.filter_map(|volley| volley.solid.as_mut()) {
             if casts_rays {
                 stage.scene.update_who_was_placed();
             }
@@ -585,11 +600,15 @@ impl Brawl {
         }
     }
 
-    pub(crate) fn pass_the_shots(&mut self, stage: &mut Stage, seconds: f32) {
+    pub(crate) fn pass_the_shots(&mut self, stage: &mut Stage, seconds: f32, volleys_before: u64) {
         const LONGEST: f32 = 0.02;
         const SHORTEST_WAIT: f32 = 0.001;
         let (mut called, mut heard) = (Vec::new(), Vec::new());
         for mut volley in std::mem::take(&mut self.volleys) {
+            if volley.id > volleys_before {
+                self.volleys.push(volley);
+                continue;
+            }
             volley.age += seconds;
             let shot = self.shot_of(volley.source);
             let flights = shot.iter().flat_map(|shot| &shot.flights);
@@ -605,7 +624,7 @@ impl Brawl {
                 }
                 if bullet.clips_to_start > 0 {
                     let clips = std::mem::take(&mut bullet.clips_to_start);
-                    let clip = PlayRandomClip::clip(clips, |[low, high]| stage.random.range(low, high) as f32);
+                    let clip = draw_a_clip(clips, &mut stage.random);
                     heard.push(News::OfAShot { volley: volley.id, clip });
                 }
                 if let BulletState::Sits { seconds_left, has_just_hit } = &mut bullet.state

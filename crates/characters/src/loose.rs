@@ -8,6 +8,7 @@ use sf_stage::{Added, ShrinkOverTime, Stage, torque_into_the_velocity};
 use crate::anatomy::Anatomy;
 use crate::armory::{Armament, Leftover};
 use crate::fighter::{Brawl, FIRST_LAYER};
+use crate::fighting::Fighting;
 use crate::weapon_pick_up::WeaponPickUp;
 
 pub const HOLLOW_LAYER: u8 = 20;
@@ -55,6 +56,27 @@ pub struct Empty {
     pub(crate) added: Added,
     leftover: Option<Leftover>,
     pub(crate) shrinks: Option<ShrinkOverTime>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Emptied {
+    weapon: usize,
+    tree: Tree,
+    leftover: Option<Leftover>,
+    at: Vec3,
+    degrees: [f32; 2],
+}
+
+impl Emptied {
+    pub fn new(
+        armament: &Armament,
+        (weapon, tree, leftover): (usize, &Tree, Option<Leftover>),
+        at: Vec3,
+        degrees: [f32; 2],
+    ) -> Self {
+        let leftover = leftover.map(|own| Leftover { node: own.node - armament.node, ..own });
+        Self { weapon, tree: branch(tree, armament.node), leftover, at, degrees }
+    }
 }
 
 impl Empty {
@@ -264,16 +286,11 @@ fn branch(tree: &Tree, top: usize) -> Tree {
     Tree { name: tree.name.clone(), nodes: nodes.collect() }
 }
 
-pub(crate) fn lay_empty(
+fn lay_empty(
     stage: &mut Stage,
-    armament: &Armament,
-    (weapon, tree, leftover): (usize, &Tree, Option<Leftover>),
-    at: Vec3,
-    [y, z]: [f32; 2],
+    Emptied { weapon, mut tree, leftover, at, degrees: [y, z] }: Emptied,
 ) -> Option<(BodyId, Empty)> {
     const TUMBLES: f32 = 20.0;
-    let mut tree = branch(tree, armament.node);
-    let leftover = leftover.map(|own| Leftover { node: own.node - armament.node, ..own });
     let place = Transform { position: at, rotation: stored_rotation(from_euler_degrees([0.0, y, z])) };
     let mut added = stage.load(&tree, Some(place));
     let body = added.bodies.first().copied().flatten()?;
@@ -294,7 +311,7 @@ impl Brawl {
     pub fn lay_empty(&mut self, stage: &mut Stage, weapon: usize, at: Vec3, degrees: [f32; 2]) -> Option<BodyId> {
         let armament = self.anatomy.armory.get(weapon)?;
         let own = (weapon, &armament.tree, armament.leftover);
-        let (body, empty) = lay_empty(stage, armament, own, at, degrees)?;
+        let (body, empty) = lay_empty(stage, Emptied::new(armament, own, at, degrees))?;
         self.empties.insert(body, empty);
         Some(body)
     }
@@ -368,11 +385,17 @@ impl Brawl {
         }
     }
 
+    pub(crate) fn lay_down_what_was_emptied(&mut self, stage: &mut Stage, player: usize) {
+        let fighter = &mut self.fighters[player];
+        let Some((emptied, put_away)) = fighter.emptied.take() else { return };
+        self.empties.extend(lay_empty(stage, emptied));
+        Fighting::switch_off(fighter, stage, put_away);
+    }
+
     pub(crate) fn lay_down_what_was_tossed(&mut self, stage: &mut Stage) {
         for body in std::mem::take(&mut self.taken) {
             self.take_away(stage, body);
         }
-        self.empties.extend(self.fighters.iter_mut().filter_map(|fighter| fighter.emptied.take()));
         let tossed = self.fighters.iter_mut().filter_map(|fighter| fighter.tossed.take());
         for loose in tossed.collect::<Vec<_>>() {
             self.insert_into_black_hole(&stage.scene, loose.body);

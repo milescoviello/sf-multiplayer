@@ -648,6 +648,8 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
         }
         "Torso" => Part::Torso,
         "Glue" => Part::Glue,
+        "BluntCollision" => Part::BluntCollision { special_effect: data.string()? },
+        "AttachObject" => Part::AttachObject { limit: data.f32()?, spring: data.f32()? },
         "AddShake" => Part::ShakesTheCamera(Shake {
             in_the_world: data.floats()?,
             in_itself: data.floats()?,

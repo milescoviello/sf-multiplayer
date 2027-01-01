@@ -4,15 +4,15 @@ use crate::rows::{Drawn, Row};
 use crate::trig::tangent;
 
 const CLOSE: f32 = 1e-6;
-const TURNING_PAD: f32 = 0.2;
-const MOVING_PAD: f32 = 0.01;
+/// Unity lets a limit that doesn't bounce act this early, for degrees and for lengths alike.
+const PAD: f32 = 0.2;
 
 pub fn turning(joint: &Joint, frames: &Frames, rows: &mut Drawn) {
     let (swing, twist) = swing_and_twist(frames.b_in_a.rotation);
     let (y_is_limited, z_is_limited) = (joint.swing[0] == Freedom::Limited, joint.swing[1] == Freedom::Limited);
     let ([y, z], give) = (joint.swing_limits, joint.swing_give);
     if y_is_limited && z_is_limited {
-        let cone = Cone { most: [tangent(z / 4.0), tangent(y / 4.0)], pad: pad(give, TURNING_PAD / 4.0) };
+        let cone = Cone { most: [tangent(z / 4.0), tangent(y / 4.0)], pad: pad(give, PAD / 4.0) };
         if let Some((axis, error)) = cone.limit(swing) {
             rows.limit(Row::turning(frames.a.rotation.rotate(axis), error).limit(give));
         }
@@ -43,7 +43,7 @@ fn pad(give: Give, angle: f32) -> f32 {
 }
 
 fn pair(angle: f32, [low, high]: [f32; 2], share: f32, axis: Vec3, give: Give, rows: &mut Drawn) {
-    let pad = pad(give, TURNING_PAD / share);
+    let pad = pad(give, PAD / share);
     if angle < low + pad {
         rows.limit(Row::turning(-axis, -(low - angle) * share).limit(give));
     }
@@ -59,7 +59,7 @@ pub fn moving(joint: &Joint, frames: &Frames, arms: [Vec3; 2], rows: &mut Drawn)
     let away = (0..3).filter(limited).fold(Vec3::ZERO, |away, axis| away + frames.axes_a[axis] * parts[axis]);
     let distance = away.magnitude();
     let give = joint.linear_give;
-    let pad = if give.is_soft() { 0.0 } else { MOVING_PAD };
+    let pad = if give.is_soft() { 0.0 } else { PAD };
     if (0..3).any(|axis| limited(&axis)) && distance > CLOSE && distance + pad > joint.linear_limit {
         rows.limit(Row::moving(away * (1.0 / distance), arms, joint.linear_limit - distance).limit(give));
     }

@@ -174,6 +174,37 @@ impl Object {
         (self.stretch(), position)
     }
 
+    fn inverse_matrix(&self) -> (Mat33, Vec3) {
+        let inverse = |step: &Local| {
+            let shrink = step.scale.map(reciprocal);
+            Mat33 { columns: matrix(step.rotation).transposed().columns.map(|side| side.multiply(shrink)) }
+        };
+        let in_order = |outer: &Mat33, side: Vec3| {
+            let [x, y, z] = outer.columns;
+            (x * side.x + y * side.y) + z * side.z
+        };
+        let mut steps = self.own_and_parents.iter();
+        let Some(own) = steps.next() else { return (matrix(Quat::IDENTITY), vec3(0.0, 0.0, 0.0)) };
+        let back = inverse(own);
+        let away = in_order(&back, -own.position);
+        steps.fold((back, away), |(back, away), parent| {
+            let above = inverse(parent);
+            let [x, y, z] = above.columns;
+            let start = (z * -parent.position.z + y * -parent.position.y) + x * -parent.position.x;
+            (Mat33 { columns: above.columns.map(|side| in_order(&back, side)) }, in_order(&back, start) + away)
+        })
+    }
+
+    /// Unity takes the bounds of a mesh to the world and back again, and that moves their top by some last digits.
+    pub fn top_of_its_mesh(&self, half_height: f32) -> f32 {
+        let (looks, place) = self.matrix_of_looks();
+        let (back, away) = self.inverse_matrix();
+        let [x, y, z] = back.columns;
+        let height = |side: Vec3| (side.y * y.y + side.x * x.y) + side.z * z.y;
+        let [x, y, z] = looks.columns.map(|side| (height(side) * half_height).abs());
+        ((x + y) + z) + (height(place) + away.y)
+    }
+
     pub fn scale(&self) -> Vec3 {
         let [x, y, z] = self.stretch().columns;
         let [a, b, c] = matrix(self.place().rotation).columns;
@@ -441,8 +472,8 @@ fn capsule_along(axis: usize, object: Quat) -> Quat {
 
 #[cfg(test)]
 mod tests {
-    use super::{Object, Outline, form, from_animated_degrees, stored_rotation};
-    use crate::math::{Transform, vec3};
+    use super::{Local, Object, Outline, form, from_animated_degrees, stored_rotation};
+    use crate::math::{Quat, Transform, vec3};
     use crate::scene::Form;
 
     #[test]
@@ -455,6 +486,15 @@ mod tests {
         assert!(
             matches!(form(&tiny, Outline::Sphere { radius: 1.0 }), Form::Sphere { radius } if radius.to_bits() == 1e-5_f32.to_bits())
         );
+    }
+
+    #[test]
+    fn the_top_of_a_mesh_comes_back_from_the_world_with_other_last_digits() {
+        let [x, y, z, w] = [0x3a98_7cb8, 0x3f5b_6d27, 0xbf03_dd08, 0x3a2b_d192].map(f32::from_bits);
+        let position = vec3(0.0, f32::from_bits(0xc10d_203c), f32::from_bits(0x3e60_591f));
+        let turned =
+            Local { position, rotation: Quat { x, y, z, w }, scale: vec3(0.458_006_5, 0.458_006_44, 0.458_006_44) };
+        assert_eq!(Object::world().holding(turned).top_of_its_mesh(0.5).to_bits(), 0x3f00_0002);
     }
 
     #[test]

@@ -8,6 +8,7 @@ use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Frame, Happening, Level, Luck, Side, Stage, count_the_draws_of_a_copy};
 
 use crate::anatomy::Limb;
+use crate::attach_object::AttachObject;
 use crate::beam::Beam;
 use crate::black_hole::BlackHole;
 use crate::collision_damage::CollisionDamage;
@@ -44,6 +45,7 @@ pub struct Device {
     pub snake: Option<Mind>,
     pub(crate) black_hole: Option<BlackHole>,
     pub(crate) glue: Option<Glue>,
+    pub(crate) attach_object: Option<AttachObject>,
     pub(crate) beams: Vec<Beam>,
     explosions: Vec<(ExplosionId, Explosion)>,
     size_at_birth: f32,
@@ -196,6 +198,7 @@ impl Brawl {
             snake,
             black_hole: BlackHole::of(&level, by),
             glue: None,
+            attach_object: AttachObject::of(&level),
             beams: Beam::all_of(&level),
             explosions: Self::explosions_of(&level, id, (source, by)),
             size_at_birth: tree.nodes.first()?.scale[0],
@@ -476,6 +479,7 @@ impl Brawl {
         }
         if let Some(other) = other {
             self.glue_to(stage, id, other);
+            self.strike_with(stage, (id, body), (other, struck.map(|(player, _)| player)));
         }
     }
 

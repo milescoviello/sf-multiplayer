@@ -335,6 +335,7 @@ impl Builder {
             swing_drive: Drive::default(),
             target: Quat::IDENTITY,
             projection_distance: None,
+            break_force: None,
         };
         self.joints.insert(name.to_owned(), self.scene.add_joint(made));
     }

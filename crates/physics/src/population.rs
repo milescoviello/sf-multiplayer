@@ -94,6 +94,9 @@ impl Scene {
         let id = self.body_ids.take();
         fill(&mut self.are_bodies_here, id, true);
         self.groups.add_body(id);
+        if body.is_kinematic {
+            self.groups.hold(id, true);
+        }
         fill(&mut self.bodies, id, body);
         fill(&mut self.shapes_of_bodies, id, vec![]);
         let number = Some(self.numbers.take());
@@ -126,11 +129,6 @@ impl Scene {
     }
 
     pub fn add_joint(&mut self, joint: Joint) -> JointId {
-        if let ([Some(a), Some(b)], false) = (joint.bodies, joint.bodies_collide) {
-            for key in self.pairs_between(a, b) {
-                self.end_a_pair(key);
-            }
-        }
         self.pass_by_the_world(&joint);
         let id = self.new_link(joint.bodies);
         self.lists.add_joint(joint.bodies, id);
@@ -205,10 +203,11 @@ impl Scene {
     /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of
     /// held bodies that were filtered so get their numbers first when the bodies are let go.
     pub fn set_layer(&mut self, shape: ShapeId, layer: u8) {
-        for key in self.listed_with(shape) {
-            if !self.pairs.contains_key(&self.moving_first(key)) {
+        let listed = self.listed_with(shape);
+        for key in &listed {
+            if !self.pairs.contains_key(&self.moving_first(*key)) {
                 let turn = self.filtered_first.len();
-                self.filtered_first.entry(key).or_insert(turn);
+                self.filtered_first.entry(*key).or_insert(turn);
             }
         }
         if self.shapes[shape].layer == layer {
@@ -217,13 +216,15 @@ impl Scene {
         self.shapes[shape].layer = layer;
         let near = self.sweep.pairs_with(shape);
         let minded = self.minded(&near);
-        let known: Vec<(usize, usize)> =
-            self.pairs.keys().filter(|key| key.0 == shape || key.1 == shape).copied().collect();
+        let listed: Vec<(usize, usize)> = listed.into_iter().map(|key| self.moving_first(key)).collect();
+        let (known, left_out): (Vec<_>, Vec<_>) = listed.into_iter().partition(|key| self.pairs.contains_key(key));
+        let unlisted = minded.iter().filter(|key| !left_out.contains(key) && !known.contains(key));
+        let begins: Vec<_> = left_out.iter().filter(|key| minded.contains(key)).chain(unlisted).copied().collect();
         for key in known.iter().filter(|key| !minded.contains(key)) {
             self.part(*key);
             self.met_early.push(Early { was_a_pair: true, ..Early::new(*key) });
         }
-        for key in minded.into_iter().filter(|key| !known.contains(key)) {
+        for key in begins {
             if !self.met_early.iter().any(|early| self.moving_first(early.key) == key) {
                 self.met_early.push(Early::new(key));
             }
@@ -295,13 +296,6 @@ impl Scene {
             let near = self.sweep.pairs_of(|shape| self.shapes[shape].body, [a, b]);
             self.met_early.extend(near.into_iter().map(Early::new));
         }
-    }
-
-    fn pairs_between(&self, a: BodyId, b: BodyId) -> Vec<(usize, usize)> {
-        let owners = |(one, other): &(usize, usize)| [self.shapes[*one].body, self.shapes[*other].body];
-        let is_between =
-            |key: &&(usize, usize)| matches!(owners(key), [Some(x), Some(y)] if [x, y] == [a, b] || [x, y] == [b, a]);
-        self.pairs.keys().filter(is_between).copied().collect()
     }
 
     pub fn remove_shape(&mut self, shape: ShapeId) {

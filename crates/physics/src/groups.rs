@@ -69,14 +69,6 @@ impl Link {
         self.are_held.contains(&true)
     }
 
-    fn free(&self) -> impl Iterator<Item = usize> {
-        self.bodies.into_iter().zip(self.are_held).filter_map(|(body, is_held)| body.filter(|_| !is_held))
-    }
-
-    fn is_a_joint_between_held_bodies(&self) -> bool {
-        matches!(self.hold, Hold::Joint(_)) && self.free().next().is_none()
-    }
-
     fn held(&self) -> impl Iterator<Item = usize> {
         self.bodies.into_iter().zip(self.are_held).filter_map(|(body, is_held)| body.filter(|_| is_held))
     }
@@ -163,7 +155,6 @@ pub struct Groups {
     node_of: Vec<usize>,
     passing_nodes: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
-    resting_joints: Vec<Link>,
     listed_last: BTreeSet<usize>,
     taken: usize,
     places: usize,
@@ -188,7 +179,6 @@ impl Default for Groups {
             node_of: vec![],
             passing_nodes: vec![],
             by_id: BTreeMap::new(),
-            resting_joints: vec![],
             listed_last: BTreeSet::new(),
             taken: 0,
             places: PLACES_AT_FIRST,
@@ -246,7 +236,7 @@ impl Groups {
     }
 
     /// Before the engine builds the groups it makes room for the stand-ins of held bodies. A body that leaves has its place
-    /// until then. The ids of the new places come before all that were free.
+    /// until then.
     pub fn make_room(&mut self, held_bodies: usize, new: &[Link], lost: &[Hold]) {
         const ROUNDED_TO: usize = 32;
         self.switch();
@@ -257,6 +247,10 @@ impl Groups {
             self.places = wanted.next_multiple_of(ROUNDED_TO);
             self.make_nodes();
         }
+    }
+
+    /// The ids of the new places come before all that were free, also those that were given back in this step.
+    pub fn make_ids(&mut self) {
         if self.places > self.ids_until {
             self.ids.grow(self.ids_until..self.places);
             self.ids_until = self.places;
@@ -274,7 +268,6 @@ impl Groups {
         let leaving = bodies.iter().map(|body| self.node_of[*body]);
         leaving.chain(passing).for_each(|node| self.nodes.give_back(node));
         let mut empty = BTreeSet::new();
-        self.resting_joints.retain(|link| !link.held().any(|body| bodies.contains(&body)));
         self.unplaced.retain(|body| !bodies.contains(body));
         for body in bodies {
             self.held.remove(body);
@@ -296,18 +289,13 @@ impl Groups {
         for _ in 0..std::mem::take(&mut self.unplaced_elsewhere) {
             self.ids.take();
         }
-        let (resting, new): (Vec<Link>, Vec<Link>) = std::mem::take(&mut self.resting_joints)
-            .into_iter()
-            .chain(new.iter().copied())
-            .partition(Link::is_a_joint_between_held_bodies);
-        self.resting_joints = resting;
         self.held.extend(new.iter().flat_map(Link::held));
         for body in new.iter().flat_map(|link| link.bodies).flatten() {
             if self.of_body[body] == UNPLACED {
                 self.place(body);
             }
         }
-        for link in &new {
+        for link in new {
             let mut bodies = link.bodies.into_iter().flatten().filter_map(|body| self.with_the_held(body));
             let (Some(kept), other) = (bodies.next(), bodies.next()) else { continue };
             let Some(group) = self.by_id.get_mut(&kept) else { continue };
@@ -330,7 +318,7 @@ impl Groups {
     /// Nothing is built again for a body that is held or let go: it keeps its place, its contacts and its joints.
     fn switch(&mut self) {
         for (body, on) in std::mem::take(&mut self.switched) {
-            for link in self.by_id.values_mut().flat_map(|group| &mut group.links).chain(&mut self.resting_joints) {
+            for link in self.by_id.values_mut().flat_map(|group| &mut group.links) {
                 if let Some(end) = link.bodies.iter().position(|end| *end == Some(body)) {
                     link.are_held[end] = on;
                 }
@@ -455,7 +443,6 @@ impl Groups {
 
     pub fn drop_links(&mut self, lost: &[Hold]) -> Vec<usize> {
         let mut changed = Vec::new();
-        self.resting_joints.retain(|link| !lost.contains(&link.hold));
         for group in self.by_id.values_mut() {
             let is_lost = |link: &Link| lost.contains(&link.hold);
             if group.links.iter().any(is_lost) {
@@ -580,7 +567,7 @@ impl Groups {
 
 #[cfg(test)]
 mod tests {
-    use super::{Groups, Hold, Link, PLACES_AT_FIRST};
+    use super::{Groups, Hold, JointId, Link, PLACES_AT_FIRST};
     use crate::math::{Quat, Transform, Vec3, vec3};
     use crate::{Balance, Body, Combine, Form, Locks, Scene, Settings, Shape, Sleep, Surface};
 
@@ -703,6 +690,16 @@ mod tests {
     }
 
     #[test]
+    fn a_joint_between_two_held_bodies_makes_them_one_group() {
+        let mut groups = groups(2, &[]);
+        for body in [0, 1] {
+            groups.hold(body, true);
+        }
+        groups.connect(&[Link { hold: Hold::Joint(JointId(1)), bodies: [Some(0), Some(1)], are_held: [true; 2] }]);
+        assert_eq!(groups.of_body, [0, 0]);
+    }
+
+    #[test]
     fn a_player_that_is_held_and_let_go_keeps_the_joints_in_the_order_of_the_engine() {
         let joints = [
             [0, 9],
@@ -770,9 +767,21 @@ mod tests {
         groups.connect(&[]);
         groups.hold(1, true);
         groups.make_room(1, &[], &[]);
+        groups.make_ids();
         groups.add_body(2);
         groups.connect(&[]);
         assert_eq!(groups.of_body, [0, PLACES_AT_FIRST - 1, PLACES_AT_FIRST]);
+    }
+
+    #[test]
+    fn new_ids_come_before_those_of_bodies_that_leave_in_the_same_step() {
+        let mut groups = groups(3, &[]);
+        groups.make_room(PLACES_AT_FIRST, &[], &[]);
+        groups.remove_bodies(&[2]);
+        groups.make_ids();
+        groups.add_body(3);
+        groups.connect(&[]);
+        assert_eq!(groups.of(3), Some(PLACES_AT_FIRST));
     }
 
     fn block(scene: &mut Scene, at: Vec3, is_kinematic: bool) -> usize {
@@ -814,6 +823,17 @@ mod tests {
             is_trigger: false,
             hears_lasting_touches: true,
         })
+    }
+
+    #[test]
+    fn a_held_body_counts_as_held_before_it_touches_anything() {
+        let mut scene = Scene::new(Settings::default());
+        let bodies = [true, false].map(|is_kinematic| {
+            let shape = block(&mut scene, vec3(0.0, if is_kinematic { 9.0 } else { 0.0 }, 0.0), is_kinematic);
+            scene.shapes[shape].body.expect("a body")
+        });
+        scene.step();
+        assert_eq!(bodies.map(|body| scene.groups.of(body).is_some()), [false, true]);
     }
 
     #[test]

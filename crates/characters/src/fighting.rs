@@ -12,7 +12,7 @@ use super::anatomy::{Anatomy, Limb};
 use super::block_handler::BlockHandler;
 use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direction, length, position};
 use super::fighter::{Event, FIRST_LAYER, Fighter, Held, Piece, Stance};
-use super::loose::{KEPT_LAYERS, Toss, lay, lay_empty};
+use super::loose::{Emptied, KEPT_LAYERS, Toss, lay};
 use super::network::PackageFire;
 use super::punch_force::PunchForce;
 use super::{Clips, FromScript, Weapon, WeaponPart, count, curve, records};
@@ -293,8 +293,8 @@ impl Fighting {
         let (weapon, at, degrees) = (held.weapon, vec3(0.0, at.y, at.z), [turn.y, turn.z]);
         fighter.events.push(Event::ThrewAway { weapon, at, degrees });
         let own = (weapon, &held.tree, held.leftover);
-        fighter.emptied = lay_empty(stage, &anatomy.armory[weapon], own, at, degrees);
-        Self::dissarm(fighter, stage);
+        let emptied = Emptied::new(&anatomy.armory[weapon], own, at, degrees);
+        fighter.emptied = Some(emptied).zip(Self::put_the_weapon_away(fighter, stage));
     }
 
     pub fn follow_through_a_throw(fighter: &mut Fighter, stage: &mut Stage) {
@@ -306,19 +306,31 @@ impl Fighting {
     }
 
     pub fn dissarm(fighter: &mut Fighter, stage: &mut Stage) {
+        if let Some(put_away) = Self::put_the_weapon_away(fighter, stage) {
+            Self::switch_off(fighter, stage, put_away);
+        }
+    }
+
+    pub(crate) fn switch_off(fighter: &mut Fighter, stage: &mut Stage, (weapon, added): (usize, Added)) {
+        let Some(held) = fighter.put_away.get_mut(&weapon) else { return };
+        stage.switch_off(&held.tree, &added);
+        held.saw.iter_mut().for_each(|saw| saw.switch_off(stage, &fighter.holder));
+    }
+
+    fn put_the_weapon_away(fighter: &mut Fighter, stage: &mut Stage) -> Option<(usize, Added)> {
         fighter.fighting.has_requested_throw = false;
-        let Some(mut held) = fighter.held.take() else { return };
+        let mut held = fighter.held.take()?;
+        let weapon = held.weapon;
         let bodies = held.added.bodies.iter();
         held.before = bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect();
         held.bodies.clear();
-        stage.switch_off(&held.tree, &held.added);
-        held.added = Added::default();
-        held.saw.iter_mut().for_each(|saw| saw.switch_off(stage, &fighter.holder));
+        let added = std::mem::take(&mut held.added);
         held.parts.iter_mut().for_each(WeaponPart::on_disable);
         fighter.movement_ability.boss_timer.connect_weapon(None);
-        let clips = Clips::Drops { weapon: held.weapon };
+        let clips = Clips::Drops { weapon };
         fighter.play_one_shot(&mut stage.random, clips, held.drop_sound, 1.0);
-        fighter.put_away.insert(held.weapon, held);
+        fighter.put_away.insert(weapon, held);
+        Some((weapon, added))
     }
 
     /// Unity runs a coroutine up to its first pause at once, and goes on with it only in the next frame.

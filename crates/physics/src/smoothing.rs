@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::body::UNIT;
 use crate::math::{Quat, Transform};
-use crate::trig::sine;
+use crate::trig::{arc_cosine, sine};
 use crate::unity::{Local, stored_rotation};
 use crate::{BodyId, Scene};
 
@@ -127,7 +127,7 @@ fn slerp(from: Quat, to: Quat, share: f32) -> Quat {
         let length = turned.magnitude_squared().sqrt();
         return Quat { x: x / length, y: y / length, z: z / length, w: w / length };
     }
-    let angle = f64::from(along).acos() as f32;
+    let angle = arc_cosine(along);
     let shrink = 1.0 / sine(angle);
     let (of_from, of_to) = (sine((1.0 - share) * angle), sine(angle * share));
     let part = |from: f32, to: f32| (from * of_from + to * of_to) * shrink;

@@ -31,6 +31,11 @@ AddShake.Shake	port	crates/characters/src/add_shake.rs::AddShake::shake		recorde
 CollisionDamage.Start	inline	crates/characters/src/collision_damage.rs::CollisionDamage::on_collision_enter	the body is the caller's	recorded in crates/game/tests/scripts/answers.tsv#CollisionDamage
 CollisionDamage.OnCollisionEnter	port	crates/characters/src/collision_damage.rs::CollisionDamage::on_collision_enter	with Brawl::bump and push_away	recorded in crates/game/tests/scripts/answers.tsv#CollisionDamage
 IceEffect.IceSpecial	inline	crates/characters/src/fighter/mod.rs::Fighter::freeze		alike in hits/ice
+AttachObject.Start	inline	crates/characters/src/attach_object.rs::AttachObject::of	the ball has no line, and the device knows its body	recorded in crates/game/tests/scripts/answers.tsv#AttachObject
+AttachObject.Attach	port	crates/characters/src/attach_object.rs::AttachObject::attach		recorded in crates/game/tests/scripts/answers.tsv#AttachObject
+AttachObject.Update	inline	crates/characters/src/attach_object.rs::AttachObject::attach	it only moves a line, and the ball has none	recorded in crates/game/tests/scripts/answers.tsv#AttachObject
+BluntCollision.Start	inline	crates/characters/src/blunt_collision.rs::BluntCollision::of	the team is who shot the ball	recorded in crates/game/tests/scripts/answers.tsv#BluntCollision
+BluntCollision.OnCollisionEnter	port	crates/characters/src/blunt_collision.rs::BluntCollision::on_collision_enter		recorded in crates/game/tests/scripts/answers.tsv#BluntCollision
 Glue.Start	inline	crates/characters/src/glue.rs::Glue::of	finds its own parts	alike in arms/w27
 Glue.Update	inline	crates/characters/src/glue.rs::Brawl::pass_the_glue		alike in arms/w27
 Glue.OnCollisionEnter	inline	crates/characters/src/glue.rs::Brawl::glue_to		alike in arms/w27

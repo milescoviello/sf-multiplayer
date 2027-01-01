@@ -2,9 +2,7 @@ use sf_maps::{Joint, Motion};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
 use sf_unused_scripts::particles::{PlayParticles, PlayParticlesFromAnimation, SetParticlesFree};
-use sf_unused_scripts::touches::{
-    AddForceByRay, AddJoints, AttachObject, BluntCollision, CollisionParticle, GoOnlineWhenTouched,
-};
+use sf_unused_scripts::touches::{AddForceByRay, AddJoints, CollisionParticle, GoOnlineWhenTouched};
 
 use crate::answers::{Answers, compare, list, yes};
 use crate::bosses::{share, word, words};
@@ -75,50 +73,6 @@ fn each_body_is_tied_to_the_one_before_it() {
         let tied = joints.iter().filter_map(|joint| joint.connected).map(|to| format!("part {to}"));
         let all: Vec<_> = (rigs > 0).then(|| "free".to_string()).into_iter().chain(tied).collect();
         told.say(all.join(" "));
-    });
-}
-
-#[test]
-fn a_ball_is_chained_to_the_first_it_is_told_of() {
-    compare("AttachObject", |dice, told| {
-        dice.roll(1_000_000);
-        let has_a_line = dice.chance();
-        let mut own = AttachObject { limit: share(dice, 8.0), spring: share(dice, 2.0), has_a_line, other: None };
-        for _ in 0..12 {
-            let ball = spot(dice);
-            let others = [spot(dice), spot(dice)];
-            let joint = if dice.one_in(4) { own.attach(dice.roll(2) as usize) } else { None };
-            if let Some(joint) = joint {
-                tell_the_motions(&joint, told);
-                told.say(format_args!("limit {}", list([joint.linear_limit, 0.0, 0.0].map(word))));
-                told.say(format_args!(
-                    "spring {}",
-                    list([joint.linear_give.spring, joint.linear_give.damper].map(word))
-                ));
-                told.say(format_args!("projectionMode {}", i32::from(joint.projection_distance.is_some())));
-            }
-            for (index, end) in own.update(ball, |other| others[other]).into_iter().flatten().enumerate() {
-                told.say(format_args!("line {index} {}", words(end)));
-            }
-            let other = own.other.map_or("free", |other| ["one", "two"][other]);
-            told.say(format_args!("{other} {}", i32::from(own.other.is_some())));
-        }
-    });
-}
-
-#[test]
-fn a_blunt_thing_works_on_players_of_another_team() {
-    compare("BluntCollision", |dice, told| {
-        dice.roll(1_000_000);
-        let special_effect = dice.of(&["", "Attach"]).to_string();
-        let own = BluntCollision { special_effect, team: dice.of(&[99, 0, 1]) };
-        for number in 0..8 {
-            let (is_solid, is_a_player) = (dice.chance(), dice.chance());
-            let player = is_a_player.then(|| dice.roll(2) as i32);
-            if let Some(effect) = own.on_collision_enter(is_solid, player) {
-                told.say(format_args!("{effect} met {number}"));
-            }
-        }
     });
 }
 

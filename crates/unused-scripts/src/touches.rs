@@ -75,46 +75,6 @@ impl AddJoints {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct AttachObject {
-    pub limit: f32,
-    pub spring: f32,
-    pub has_a_line: bool,
-    pub other: Option<usize>,
-}
-
-impl AttachObject {
-    pub fn attach(&mut self, other: usize) -> Option<Joint> {
-        if self.other.is_some() {
-            return None;
-        }
-        self.other = Some(other);
-        Some(Joint {
-            connected: Some(other as u32),
-            linear_limit: self.limit,
-            linear_give: Give { spring: self.spring, damper: 0.0 },
-            ..joint(Motion::Limited, Motion::Free)
-        })
-    }
-
-    pub fn update(&self, own: Vec3, place_of: impl Fn(usize) -> Vec3) -> Option<[Vec3; 2]> {
-        self.other.filter(|_| self.has_a_line).map(|other| [own, place_of(other)])
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct BluntCollision {
-    pub special_effect: String,
-    pub team: i32,
-}
-
-impl BluntCollision {
-    pub fn on_collision_enter(&self, has_a_body: bool, player_id: Option<i32>) -> Option<&str> {
-        let is_another = player_id.is_some_and(|player| player != self.team);
-        (has_a_body && is_another && !self.special_effect.is_empty()).then_some(&self.special_effect)
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CollisionParticle {
     counter: f32,
