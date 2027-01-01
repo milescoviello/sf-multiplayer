@@ -3,7 +3,7 @@ use glam::Affine3A;
 use sf_maps::draw::{OneShots, Particles, Scene, TrailLook, Voice};
 use sf_maps::sound::SoundId;
 
-use crate::figure::Outline;
+use crate::line::Stroke;
 use crate::map_sounds::OneShotOnTheMap;
 use crate::mimic_rotation_particle::MimicRotationParticle;
 use crate::mixer::{Origin, Tone};
@@ -168,10 +168,10 @@ impl Sight {
         &'a self,
         seen: &'a Seen,
         is_seen: impl Fn(usize) -> bool + 'a,
-    ) -> impl Iterator<Item = (Option<usize>, Outline)> + 'a {
+    ) -> impl Iterator<Item = Stroke<'a>> + 'a {
         let trails = self.trails.iter().map(|(node, _)| *node).zip(&seen.trails);
         let shown = trails.filter(move |(node, _)| is_seen(*node));
-        shown.filter_map(|(_, trail)| Some((Some(trail.material()?), trail.outline())))
+        shown.filter_map(|(_, trail)| trail.stroke())
     }
 }
 

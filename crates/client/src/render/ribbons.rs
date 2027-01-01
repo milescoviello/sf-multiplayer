@@ -5,6 +5,7 @@ use super::pieces::{Paint, Part, paint};
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use super::{Draw, Drawing, Gpu, RenderObjectData, RuntimeNumbers};
 use crate::figure::Outline;
+use crate::line::{CameraMatrices, Stroke};
 
 pub struct Ribbon {
     material: Option<usize>,
@@ -93,14 +94,14 @@ impl Ribbons {
         Self { materials, without_a_material, numbers: RuntimeNumbers::in_our_order(art) }
     }
 
-    pub fn draws(&self, drawing: &mut Drawing<'_>, ribbons: &[(Option<usize>, Outline)]) -> Vec<Draw> {
-        let of_a_ribbon = |(material, outline): &(Option<usize>, Outline)| {
-            let own = match material {
-                Some(material) => self.materials.get(*material)?.as_ref()?,
+    pub fn draws(&self, drawing: &mut Drawing<'_>, strokes: &[Stroke<'_>], camera: &CameraMatrices) -> Vec<Draw> {
+        let of_a_stroke = |stroke: &Stroke<'_>| {
+            let own = match stroke.material {
+                Some(material) => self.materials.get(material)?.as_ref()?,
                 None => &self.without_a_material,
             };
-            own.draw(drawing, &self.numbers, outline, [1.0; 4])
+            own.draw(drawing, &self.numbers, &stroke.outline(camera), [1.0; 4])
         };
-        ribbons.iter().filter_map(of_a_ribbon).collect()
+        strokes.iter().filter_map(of_a_stroke).collect()
     }
 }

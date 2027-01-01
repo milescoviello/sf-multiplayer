@@ -10,6 +10,7 @@ use super::{Draw, Drawing, Gpu, RuntimeNumbers, sprite_properties_hash};
 use crate::fade_sprite::FadeSprite;
 use crate::fight::Limbs;
 use crate::figure::Figure;
+use crate::line::CameraMatrices;
 
 const SPRITE_QUEUE: u32 = 3000;
 const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
@@ -102,22 +103,29 @@ impl Figures {
         Self { figure, numbers, hurt, head, plain: surfaces.images.group(gpu, None) }
     }
 
-    pub fn draws(&self, drawing: &mut Drawing<'_>, players: &[Player]) -> Vec<Draw> {
+    pub fn draws(&self, drawing: &mut Drawing<'_>, players: &[Player], camera: &CameraMatrices) -> Vec<Draw> {
         let mut draws = Vec::new();
         for player in players {
             let pose = self.figure.posed(&player.limbs);
-            self.add_lines(drawing, player, &pose, &mut draws);
+            self.add_lines(drawing, (player, &pose), camera, &mut draws);
             draws.extend(self.head(drawing, player, &pose));
         }
         draws
     }
 
-    fn add_lines(&self, drawing: &mut Drawing<'_>, player: &Player, pose: &[Affine3A], draws: &mut Vec<Draw>) {
+    fn add_lines(
+        &self,
+        drawing: &mut Drawing<'_>,
+        (player, pose): (&Player, &[Affine3A]),
+        camera: &CameraMatrices,
+        draws: &mut Vec<Draw>,
+    ) {
         let own = Ink { material: player.material, queue: SPRITE_QUEUE, shading: FLAT.shading };
         let faded = |[red, green, blue, alpha]: [f32; 4]| [red, green, blue, alpha * player.fade_sprite.alpha];
-        for (material, layer, outline) in self.figure.lines(pose, player.material, player.is_hurt) {
+        for (layer, stroke) in self.figure.lines(pose, player.material, player.is_hurt) {
+            let outline = stroke.outline(camera);
             let (ink, color) = match &self.hurt {
-                Some((ink, color)) if material == Some(ink.material) => (ink, *color),
+                Some((ink, color)) if stroke.material == Some(ink.material) => (ink, *color),
                 _ => (&own, player.color),
             };
             let places = drawing.upload(&[instance(Affine3A::IDENTITY, faded(color))]);

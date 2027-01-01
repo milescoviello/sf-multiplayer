@@ -4,12 +4,11 @@ use fastrand::Rng;
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
-use sf_maps::{CallAction, NodeId, evaluate};
+use sf_maps::{CallAction, NodeId};
 use sf_stage::Happening;
 
 use crate::enable_particle_if_active::EnableParticleIfActive;
-use crate::figure::Outline;
-use crate::line::Line;
+use crate::line::Stroke;
 use crate::map_sounds::OneShotOnTheMap;
 use crate::mixer::Tone;
 use crate::noises::Hum;
@@ -453,17 +452,15 @@ impl Devices {
         self.each().flat_map(|(kind, shown)| kind.sight.emitters(&shown.seen, |node| kind.is_shown(node, shown)))
     }
 
-    pub fn ribbons(&self) -> impl Iterator<Item = (Option<usize>, Outline)> {
+    pub fn ribbons(&self) -> impl Iterator<Item = Stroke<'_>> {
         self.each().flat_map(|(kind, shown)| {
             let lines = kind.lines.iter().filter(|(node, _)| kind.is_shown(*node, shown));
             let lines = lines.map(|(_, look)| {
                 let at = |node: usize| shown.world[node].translation.into();
-                let LineRenderer { positions, shared_material } =
+                let LineRenderer { positions: points, shared_material: material } =
                     SetLinePositions::from(look).update(look.material, shown.is_hurting, at);
-                let LineLook { corner_vertices, cap_vertices, .. } = *look;
-                let line = Line { points: &positions, corner_vertices, cap_vertices };
-                let outline = line.outline(|way| look.width * evaluate(&look.width_along, way) / 2.0);
-                (shared_material, outline)
+                let LineLook { corner_vertices, cap_vertices, width, .. } = *look;
+                Stroke { material, points, corner_vertices, cap_vertices, width, width_along: &look.width_along }
             });
             kind.sight.ribbons(&shown.seen, |_| true).chain(lines)
         })

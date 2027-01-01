@@ -12,8 +12,9 @@ use sf_stage::{Look, PictureNoise};
 use crate::back_ground::BackGround;
 use crate::board::{Board, Sheet, middle_of};
 use crate::devices::{self, things};
-use crate::figure::{Outline, in_hand};
+use crate::figure::in_hand;
 use crate::gestures::effects;
+use crate::line::Stroke;
 use crate::particles::{Emitter, Obstacles};
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
@@ -48,7 +49,7 @@ fn report(not_drawn: &BTreeSet<String>) {
 pub struct Loose<'a> {
     pub models: Vec<(Model, Affine3A)>,
     pub emitters: Vec<(usize, &'a Emitter)>,
-    pub ribbons: Vec<(Option<usize>, Outline)>,
+    pub ribbons: Vec<Stroke<'a>>,
     pub sheets: Vec<Arc<[Sheet]>>,
     pub menu: Arc<[Sheet]>,
     pub noise: Option<PictureNoise>,
@@ -391,14 +392,17 @@ impl Painter {
         loose: &Loose<'_>,
         seen_by: (Mat4, [u32; 2]),
     ) {
-        let mut draws = self.ribbons.as_ref().map_or_else(Vec::new, |own| own.draws(drawing, &loose.ribbons));
+        let camera = &self.view.camera_matrices();
+        let mut draws = self.ribbons.as_ref().map_or_else(Vec::new, |own| own.draws(drawing, &loose.ribbons, camera));
         draws.extend(self.props.iter().flat_map(|own| own.draws(drawing, &loose.models)));
-        draws.extend(self.figures.iter().flat_map(|own| own.draws(drawing, players)));
+        draws.extend(self.figures.iter().flat_map(|own| own.draws(drawing, players, camera)));
         if self.draws_particles {
-            let (map, eye) = (self.map.iter(), self.view.eye());
-            draws.extend(map.flat_map(|map| map.sparks.draws(drawing, map.swarm.emitters.iter().enumerate(), eye)));
+            let (map, seen_from) = (self.map.iter(), (self.view.eye(), camera));
+            draws.extend(
+                map.flat_map(|map| map.sparks.draws(drawing, map.swarm.emitters.iter().enumerate(), seen_from)),
+            );
             let shots = self.shot_sparks.iter();
-            draws.extend(shots.flat_map(|own| own.draws(drawing, loose.emitters.iter().copied(), eye)));
+            draws.extend(shots.flat_map(|own| own.draws(drawing, loose.emitters.iter().copied(), seen_from)));
         }
         let mut things: Vec<_> = draws.into_iter().map(|draw| (draw.data, Thing::Draw(draw))).collect();
         let canvases = loose.sheets.iter().filter(|canvas| !canvas.is_empty());

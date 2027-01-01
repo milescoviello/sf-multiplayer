@@ -2,10 +2,8 @@ use std::collections::VecDeque;
 
 use glam::Vec3;
 use sf_maps::draw::TrailLook;
-use sf_maps::evaluate;
 
-use crate::figure::Outline;
-use crate::line::Line;
+use crate::line::Stroke;
 
 struct Place {
     at: Vec3,
@@ -34,7 +32,7 @@ impl Trail {
         }
     }
 
-    pub fn material(&self) -> Option<usize> {
+    fn material(&self) -> Option<usize> {
         self.look.material.filter(|_| self.look.enabled)
     }
 
@@ -43,10 +41,10 @@ impl Trail {
         self.head.filter(|_| !self.behind.is_empty()).into_iter().chain(places).collect()
     }
 
-    pub fn outline(&self) -> Outline {
-        let TrailLook { width, width_along, corner_vertices, cap_vertices, .. } = &self.look;
-        let line = Line { points: &self.points(), corner_vertices: *corner_vertices, cap_vertices: *cap_vertices };
-        line.outline(|way| width * evaluate(width_along, way) / 2.0)
+    pub fn stroke(&self) -> Option<Stroke<'_>> {
+        let (material, points) = (Some(self.material()?), self.points());
+        let TrailLook { width, corner_vertices, cap_vertices, .. } = self.look;
+        Some(Stroke { material, points, corner_vertices, cap_vertices, width, width_along: &self.look.width_along })
     }
 }
 
@@ -99,7 +97,7 @@ mod tests {
         trail.add_point(Vec3::Z, 1.0);
         trail.add_point(Vec3::Z, 2.0);
         assert_eq!(points_of(&trail), [0.0; 0]);
-        assert_eq!(trail.outline().corners, []);
+        assert_eq!(trail.stroke().map(|stroke| stroke.points), Some(vec![]));
         trail.add_point(Vec3::Z, 2.1);
         assert_eq!(points_of(&trail), [0.0; 0]);
         trail.add_point(Vec3::Z * 1.01, 2.2);

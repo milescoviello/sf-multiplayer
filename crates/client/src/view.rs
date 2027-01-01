@@ -1,5 +1,7 @@
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
+use crate::line::CameraMatrices;
+
 const NEAR: f32 = 0.3;
 const FAR: f32 = 1000.0;
 const NARROWEST_ASPECT: f32 = 1.78;
@@ -32,6 +34,10 @@ impl View {
     pub fn eye(&self) -> Vec3 {
         let center = self.looks_at();
         Vec3::new(CAMERA_AT, center.y, -center.x)
+    }
+
+    pub fn camera_matrices(&self) -> CameraMatrices {
+        camera_from_world(self.looks_at()).into()
     }
 
     pub fn clip_from_world(&self, aspect: f32) -> Mat4 {

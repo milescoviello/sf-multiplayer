@@ -1,10 +1,9 @@
 use glam::{Affine3A, Vec2, Vec3};
 use sf_maps::Curve;
 use sf_maps::draw::{Look, Scene};
-use sf_maps::evaluate;
 
 use crate::fight::Limbs;
-use crate::line::Line;
+use crate::line::Stroke;
 use crate::place::Placed;
 use crate::set_line_positions::{LineRenderer, SetLinePositions};
 
@@ -95,14 +94,15 @@ impl Figure {
         pose: &[Affine3A],
         material: usize,
         shows_damage: bool,
-    ) -> impl Iterator<Item = (Option<usize>, (i16, i16), Outline)> {
+    ) -> impl Iterator<Item = ((i16, i16), Stroke<'_>)> {
         self.limbs.iter().map(move |limb| {
             let Limb { corner_vertices, cap_vertices, dmg_mat, .. } = *limb;
             let own = SetLinePositions { transforms: &limb.through, dmg_mat };
             let LineRenderer { positions, shared_material } =
                 own.update(Some(material), shows_damage, |node| pose[node].translation.into());
-            let line = Line { points: &positions, corner_vertices, cap_vertices };
-            (shared_material, limb.layer, line.outline(|way| limb.width * evaluate(&limb.width_along, way) / 2.0))
+            let Limb { layer, width, width_along, .. } = limb;
+            let (material, points, width) = (shared_material, positions, *width);
+            (*layer, Stroke { material, points, corner_vertices, cap_vertices, width, width_along })
         })
     }
 

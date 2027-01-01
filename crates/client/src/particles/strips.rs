@@ -4,7 +4,7 @@ use sf_maps::draw::ParticleShape;
 use super::random::{Module, drawn};
 use super::{Emitter, Particle, amount, tint};
 use crate::figure::Outline;
-use crate::line::Line;
+use crate::line::{CameraMatrices, Line};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Left {
@@ -40,7 +40,7 @@ impl Emitter {
         }
     }
 
-    pub fn strips(&self, shape: ParticleShape) -> impl Iterator<Item = Strip> {
+    pub fn strips(&self, shape: ParticleShape, camera: &CameraMatrices) -> impl Iterator<Item = Strip> {
         let own = self.system.strips.iter();
         own.flat_map(move |strips| {
             self.particles.iter().filter(|particle| !particle.strip.is_empty()).map(move |particle| {
@@ -48,7 +48,7 @@ impl Emitter {
                 let width = if strips.wide_as_particles { self.width_of(particle, shape) } else { 1.0 };
                 let outline =
                     Line { points: &self.points(particle, strips.in_world), corner_vertices: 0, cap_vertices: 0 }
-                        .outline(|way| width * amount(&strips.width_along, way, thick) / 2.0);
+                        .outline(camera, |along| width * amount(&strips.width_along, along, thick));
                 let own = if strips.in_their_color { self.color(particle) } else { [1.0; 4] };
                 let over_life = tint(&strips.color_over_life, particle.life(), dyed);
                 let along = tint(&strips.color_along, 0.0, dyed);
@@ -82,6 +82,7 @@ mod tests {
 
     use super::super::Emitter;
     use super::super::tests::{AIR, rain};
+    use crate::view::View;
 
     fn falling(lifetime: f32) -> Emitter {
         let strips = Strips {
@@ -114,7 +115,7 @@ mod tests {
     #[test]
     fn a_strip_is_as_wide_as_its_curve_says_and_has_the_color_of_its_own() {
         let emitter = falling(0.1);
-        let strips: Vec<_> = emitter.strips(ParticleShape::Billboard).collect();
+        let strips: Vec<_> = emitter.strips(ParticleShape::Billboard, &View::default().camera_matrices()).collect();
         assert_eq!(strips.len(), emitter.particles.len());
         let [first, second] = [strips[0].outline.corners[0], strips[0].outline.corners[1]];
         assert!((first.distance(second) - 0.5).abs() < 1e-3, "{first} {second}");
