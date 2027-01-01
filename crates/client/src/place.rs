@@ -85,8 +85,11 @@ impl Placed {
     }
 
     pub fn with_what_is_above(&self, nodes: impl IntoIterator<Item = usize>) -> Vec<usize> {
-        let above = |node: usize| std::iter::successors(Some(node), |node| self.steps[*node].parent);
-        nodes.into_iter().flat_map(above).collect::<BTreeSet<_>>().into_iter().collect()
+        nodes.into_iter().flat_map(|node| self.with_all_above(node)).collect::<BTreeSet<_>>().into_iter().collect()
+    }
+
+    pub fn with_all_above(&self, node: usize) -> impl Iterator<Item = usize> + '_ {
+        std::iter::successors(Some(node), |node| self.steps[*node].parent)
     }
 
     pub fn shown_with(&self, switched: &HashMap<usize, bool>) -> Vec<bool> {
@@ -149,8 +152,12 @@ impl Placed {
         let place = |(node, step): (usize, &Step)| {
             let is_moved = moved.contains_key(&node) || step.parent.is_some_and(|parent| hangs_on_moved[parent]);
             hangs_on_moved.push(is_moved);
-            let hanging = || matrix_of(&self.hanging_from(node, |node| moved.get(&node)));
-            self.on_the_background(node).unwrap_or_else(|| if is_moved { hanging() } else { self.stored[node] })
+            let placed = || match moved.get(&node) {
+                Some(object) => matrix_of(object),
+                None if is_moved => matrix_of(&self.hanging_from(node, |node| moved.get(&node))),
+                None => self.stored[node],
+            };
+            self.on_the_background(node).unwrap_or_else(placed)
         };
         self.steps.iter().enumerate().map(place).collect()
     }

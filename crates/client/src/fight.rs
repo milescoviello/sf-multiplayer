@@ -8,7 +8,7 @@ use sf_maps::{Node, Part};
 use sf_physics::BodyId;
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::unity::{Local, Object};
-use sf_stage::{Look, Stage};
+use sf_stage::{Level, Look, Stage};
 
 use crate::devices::{LevelNow, Lit, Made, Saw};
 use crate::follow_rotation;
@@ -347,11 +347,10 @@ impl<'a> Fight<'a> {
 
     pub fn places_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Object> {
         let Some(level) = self.brawl.levels.get(&level) else { return HashMap::new() };
-        let object = |node: usize| {
-            let nodes = level.nodes_that_show(node);
-            Object::new(local(&nodes[node]), with_all_above(nodes, node).skip(1))
-        };
-        (0..level.tree.nodes.len()).filter_map(|node| Some((place_in_file(node)?, object(node)))).collect()
+        let object =
+            |node: usize, nodes: &[Node]| Object::new(local(&nodes[node]), with_all_above(nodes, node).skip(1));
+        let shown = level.nodes_that_show_each().into_iter().enumerate();
+        shown.filter_map(|(node, nodes)| Some((place_in_file(node)?, object(node, nodes)))).collect()
     }
 
     pub fn animated_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Local> {
@@ -362,16 +361,16 @@ impl<'a> Fight<'a> {
     }
 
     pub fn switched_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, bool> {
-        let level = self.brawl.levels.get(&level).into_iter();
-        let nodes = level.flat_map(|level| (0..level.tree.nodes.len()).map(|node| (node, level.nodes_that_show(node))));
-        nodes.filter_map(|(node, nodes)| Some((place_in_file(node)?, nodes[node].active))).collect()
+        let shown = self.brawl.levels.get(&level).map_or_else(Vec::new, Level::nodes_that_show_each);
+        let shown = shown.into_iter().enumerate();
+        shown.filter_map(|(node, nodes)| Some((place_in_file(node)?, nodes[node].active))).collect()
     }
 
     pub fn stand_ins_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashSet<usize> {
-        let level = self.brawl.levels.get(&level).into_iter();
-        let stand_ins =
-            level.flat_map(|level| (0..level.tree.nodes.len()).filter(|node| level.is_shown_by_a_stand_in(*node)));
-        stand_ins.filter_map(place_in_file).collect()
+        let Some(level) = self.brawl.levels.get(&level) else { return HashSet::new() };
+        let own = level.tree.nodes.as_slice();
+        let shown = level.nodes_that_show_each().into_iter().enumerate();
+        shown.filter(|(_, nodes)| !std::ptr::eq(*nodes, own)).filter_map(|(node, _)| place_in_file(node)).collect()
     }
 
     pub fn looks_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Look> {

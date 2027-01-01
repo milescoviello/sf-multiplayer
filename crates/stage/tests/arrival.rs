@@ -170,6 +170,8 @@ fn a_copy_does_not_know_the_scale_of_what_it_hangs_on() {
     let mut level = Level::new(&mut stage, &Tree { name: "Map".into(), nodes }, Luck::of(|_, [least, _]| least));
     let mut lamp = |cue| {
         follow(&mut stage, &mut level, cue);
+        let each = level.nodes_that_show_each();
+        assert!((0..3).all(|node| std::ptr::eq(each[node], level.nodes_that_show(node))));
         let own = &level.nodes_that_show(2)[2];
         (own.position, own.scale)
     };

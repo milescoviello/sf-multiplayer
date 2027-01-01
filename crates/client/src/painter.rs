@@ -286,10 +286,9 @@ impl Painter {
         self.ribbons = Some(Ribbons::new(&self.gpu, &mut self.surfaces, art, &materials));
     }
 
-    pub fn move_maps(&mut self, [leaving, newest]: &[Option<MapNow>; 2]) {
+    pub fn move_maps(&mut self, [leaving, newest]: [Option<MapNow>; 2]) {
         if let (Some(leaving), Some(_)) = (leaving, &self.next_map) {
-            let map = self.map.take();
-            self.map = map.map(|map| Self::move_objects(map, leaving));
+            self.map = self.map.take().map(|map| Self::move_objects(map, leaving));
         }
         let Some(newest) = newest else { return };
         let is_next = self.next_map.is_some();
@@ -298,18 +297,18 @@ impl Painter {
         *(if is_next { &mut self.next_map } else { &mut self.map }) = Some(map);
     }
 
-    fn move_objects(mut map: Map, now: &MapNow) -> Map {
+    fn move_objects(mut map: Map, now: MapNow) -> Map {
         let MapNow { places, animated, switched, looks, stand_ins, playing_particles, cues } = now;
-        for particle in map.stage.switch_materials(looks) {
+        for particle in map.stage.switch_materials(&looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
             }
         }
-        map.stage.switch_nodes(switched);
-        let world = map.stage.place_nodes(places.clone(), animated.clone());
+        map.stage.switch_nodes(&switched);
+        let world = map.stage.place_nodes(places, animated);
         map.swarm.place(&map.particles, &world, map.slid);
         for (emitter, node) in map.particles.iter().enumerate() {
-            let shows = stand_ins.iter().any(|above| map.stage.is_under(*node, *above));
+            let shows = map.stage.with_all_above(*node).any(|node| stand_ins.contains(&node));
             map.swarm.let_a_stand_in_show(emitter, shows);
         }
         map.swarm.switch(&map.particles, map.stage.shown());
@@ -318,7 +317,7 @@ impl Painter {
                 emitter.keep_playing();
             }
         }
-        for Cued { node, cue } in cues {
+        for Cued { node, cue } in &cues {
             for (index, own) in map.particles.iter().enumerate() {
                 let emitter = &mut map.swarm.emitters[index];
                 match cue {

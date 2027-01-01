@@ -195,8 +195,12 @@ impl Stage {
         }
     }
 
+    pub fn with_all_above(&self, node: usize) -> impl Iterator<Item = usize> + '_ {
+        self.placed.with_all_above(node)
+    }
+
     pub fn is_under(&self, node: usize, above: usize) -> bool {
-        self.placed.with_what_is_above([node]).contains(&above)
+        self.with_all_above(node).any(|node| node == above)
     }
 
     pub fn shown(&self) -> &[bool] {
