@@ -1,0 +1,44 @@
+steps 240
+material rough 0.6 0.6 0 average average
+material slick 0.05 0.05 0 average average
+material bouncy 0.4 0.4 0.5 average average
+body floor static 0 0 0 0 0 0 1
+box floor rough 0 -0.5 0 60 1 60
+body s0 dynamic -1.3 0.5 0.0 0 0 0 1 20 0 0.05 0
+box s0 rough 0 0 0 1 1 1
+velocity s0 0 0 0 0 0 0
+body s1 dynamic 0.0 0.5 0.01 0 0 0 1 20 0 0.05 0
+box s1 rough 0 0 0 1 1 1
+velocity s1 0 0 0 0 0 0
+body s2 dynamic 1.3 0.5 0.02 0 0 0 1 20 0 0.05 0
+box s2 rough 0 0 0 1 1 1
+velocity s2 0 0 0 0 0 0
+body s3 dynamic -1.3 1.52 0.03 0 0 0 1 20 0 0.05 0
+box s3 rough 0 0 0 1 1 1
+velocity s3 0 0 0 0 0 0
+body s4 dynamic 0.0 1.52 0.04 0 0 0 1 20 0 0.05 0
+box s4 rough 0 0 0 1 1 1
+velocity s4 0 0 0 0 0 0
+body s5 dynamic 1.3 1.52 0.05 0 0 0 1 20 0 0.05 0
+box s5 rough 0 0 0 1 1 1
+velocity s5 0 0 0 0 0 0
+at 20 remove s5
+at 20 remove s0
+at 20 remove s3
+at 21 body n0 dynamic -1.2 2.2 0.02 0 0 0 1 20 0 0.05 0
+at 21 box n0 rough 0 0 0 1 1 1
+at 21 velocity n0 0 0 0 0 0 0
+at 21 body n1 dynamic 1.25 2.3 0.01 0 0 0 1 20 0 0.05 0
+at 21 box n1 rough 0 0 0 1 1 1
+at 21 velocity n1 0 0 0 0 0 0
+at 21 body n2 dynamic 0 3.0 0.03 0 0 0 1 20 0 0.05 0
+at 21 box n2 rough 0 0 0 1 1 1
+at 21 velocity n2 0 0 0 0 0 0
+at 70 remove n1
+at 70 remove s2
+at 75 body n3 dynamic 1.2 3.3 0 0 0 0 1 20 0 0.05 0
+at 75 box n3 rough 0 0 0 1 1 1
+at 75 velocity n3 0 0 0 0 0 0
+at 75 body n4 dynamic 1.25 4.5 0.02 0 0 0 1 20 0 0.05 0
+at 75 box n4 rough 0 0 0 1 1 1
+at 75 velocity n4 0 0 0 0 0 0

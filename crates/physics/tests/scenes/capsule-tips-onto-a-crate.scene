@@ -1,0 +1,12 @@
+steps 260
+material rough 0.6 0.6 0 average average
+material slick 0.05 0.05 0 average average
+material bouncy 0.4 0.4 0.5 average average
+body floor static 0 0 0 0 0 0 1
+box floor rough 0 -0.5 0 60 1 60
+body a dynamic 0 0.5 0 0 0 0 1 40 0 0.05 0
+box a rough 0 0 0 1.8 1 1.4
+velocity a 0 0 0 0 0 0
+body c dynamic -0.2 1.75 0.02 0.05 0.03 0.02 0.998 12 0 0.05 0
+capsule c rough 0 0 0 0.3 1.4 1
+velocity c 0 0 0 0 0 0
