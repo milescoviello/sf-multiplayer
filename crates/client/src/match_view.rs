@@ -168,6 +168,7 @@ impl MatchView {
         }
         self.show.hold_the_shields(&Fight::of(game), frame);
         self.show.count_the_bombs_down(&Fight::of(game), frame);
+        self.show.remember_who_is_drawn(&Fight::of(game));
         turn
     }
 
@@ -235,10 +236,9 @@ impl MatchView {
                 None
             }
             Happening::ReadyUp | Happening::MatchEnds { .. } => None,
-            Happening::LeftATrail { player, moved_by } => {
-                let fight = Fight::of(game);
-                if let Some(slot) = fight.slot_of(player) {
-                    self.show.leave_a_trail(&fight, slot, drawn(moved_by), 0);
+            Happening::LeftATrail { player } => {
+                if let Some(slot) = Fight::of(game).slot_of(player) {
+                    self.show.leave_a_trail(slot, 0);
                 }
                 None
             }

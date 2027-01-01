@@ -101,7 +101,7 @@ impl Game {
             let up = HEIGHT + self.stage.random.between(-1.0, 1.0);
             let along = side + self.stage.random.between(-1.0, 1.0);
             let by = vec3(0.0, up, along) - self.torso(player);
-            self.happened.push(Happening::LeftATrail { player, moved_by: by });
+            self.happened.push(Happening::LeftATrail { player });
             self.brawl.fighters[player].move_the_root_by(&self.brawl.anatomy, &mut self.stage, by);
         }
     }
