@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: parts of a map lie as in the game
+
+- In the client without Unity, parts of a map that lie at the same depth cover each other as in the game also in a match of
+  its own, not only in the compared recordings.
+
 ## 2027-01-01: snow melts
 
 - In the client without Unity, the snow on the winter and christmas maps melts on the ground from the first moment on, as in

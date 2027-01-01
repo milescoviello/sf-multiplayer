@@ -204,7 +204,12 @@ impl Painter {
     }
 
     pub fn prepare(&mut self, art: &Art, scene: &Scene, gravity: f32) {
-        self.next_map = Some(self.map(art, scene, gravity));
+        let is_recorded = self.recorded_numbers.is_some();
+        let mut map = self.map(art, scene, gravity);
+        if !is_recorded {
+            map.stage.come_on();
+        }
+        self.next_map = Some(map);
     }
 
     pub fn change_map_size(&mut self, scale: f32) {
