@@ -3,6 +3,7 @@ use sf_physics::unity::look_along;
 use sf_physics::{BodyId, Push};
 use sf_stage::Stage;
 
+use crate::punch_force::PunchForce;
 use crate::weapon::{NetworkShot, ShotBy};
 use crate::{BlockHandler, Brawl, Clips, Controller, Fighting, HealthHandler, Stance, Toss, Weapon};
 
@@ -50,11 +51,7 @@ impl Brawl {
     }
 
     pub fn play_punch_sound(&mut self, stage: &mut Stage, player: usize) {
-        const SHAKES: f32 = 15.0;
-        let own = &mut self.fighters[player];
-        let Some(clips) = own.first_punch_force().map(|own| own.clips) else { return };
-        own.play_one_shot(&mut stage.random, Clips::Punches { weapon: None }, clips, 1.0);
-        own.shakes.push(own.aim.forward * SHAKES * 0.02);
+        PunchForce::play_punch_sound(&mut self.fighters[player], &mut stage.random);
     }
 
     pub fn network_pick_up_weapon(&mut self, stage: &mut Stage, player: usize, weapon: Option<usize>) {

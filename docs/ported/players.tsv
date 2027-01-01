@@ -105,8 +105,9 @@ PunchForce.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds
 PunchForce.Update	port	crates/characters/src/punch_force.rs::PunchForce::update	finds its own parts again in every frame, which changes nothing	alike in moves/*
 PunchForce.SetPunch	port	crates/characters/src/punch_force.rs::PunchForce::set_punch	the client shows the particles	alike in moves/*
 PunchForce.OnCollisionEnter	port	crates/characters/src/punch_force.rs::PunchForce::on_collision_enter	missing: what a hit on the ground sets off (no weapon has it)	alike in moves/*
-PunchForce.PlayPunchSound	missing		only messages of other players call it
-PunchForce.HitStop	missing		nothing calls it
+PunchForce.PlayPunchSound	port	crates/characters/src/punch_force.rs::PunchForce::play_punch_sound	only messages of other players call it	recorded in crates/game/tests/scripts/answers.tsv#PunchForce.PlayPunchSound
+PunchForce.HitStop	port	crates/unused-scripts/src/hit_stop.rs::HitStop::begin	nothing calls it	recorded in crates/game/tests/scripts/answers.tsv#PunchForce.HitStop
+PunchForce.<HitStop>c__Iterator0.MoveNext	port	crates/unused-scripts/src/hit_stop.rs::HitStop::move_next		recorded in crates/game/tests/scripts/answers.tsv#PunchForce.HitStop
 BlockHandler..ctor	inline	crates/characters/src/block_handler.rs::BlockHandler::default	the values a script starts with	alike in moves/*
 BlockHandler.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 BlockHandler.Update	port	crates/characters/src/block_handler.rs::BlockHandler::update		alike in moves/*

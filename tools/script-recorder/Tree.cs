@@ -271,9 +271,12 @@ static partial class Objects
         return Engine.Address(made);
     }
 
+    public static Func<Mesh, Mesh> CopiesMesh;
+
     static object CloneOf(object own)
     {
         if (own is GameObject alone) return Clone(alone);
+        if (own is Mesh mesh) return CopiesMesh(mesh);
         var part = (Component)own;
         GameObject made = Clone(part.gameObject);
         return part is Transform ? PlaceOf(made).Own : Here(Engine.Address(made), part.GetType()).First();

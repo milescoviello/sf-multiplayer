@@ -87,6 +87,7 @@ static class Program
             Fractures.Record(answers);
             Dust.Record(answers);
             Looks.Record(answers);
+            Punches.Record(answers);
         }
         Environment.Exit(0);
         return 0;
