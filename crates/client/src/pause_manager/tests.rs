@@ -4,7 +4,9 @@ use std::sync::OnceLock;
 use glam::Vec2;
 use sf_game::{OptionsHolder, Preferences, Resolution};
 use sf_incontrol::{Input, InputManager, KeyCode, Platform, Tick, TwoAxisInputControl};
-use sf_maps::draw::{Arrow, Keybindings, MapPage, MenuScript, OptionButton, Panel, PauseMenu, Screen, SelectionPage};
+use sf_maps::draw::{
+    Arrow, Keybindings, MapPage, MenuScript, OptionButton, Panel, PauseMenu, PreviewCanvas, Screen, SelectionPage,
+};
 use sf_maps::{AnimationType, CodeAnimation, Curve, StateAnimation, StateCurve, UnityRandom};
 use sf_stage::Frame;
 
@@ -219,6 +221,7 @@ impl Builder {
             map_selection,
             weapon_page: SelectionPage::default(),
             map_page: MapPage::default(),
+            preview_canvas: PreviewCanvas::default(),
             hidden_on_unpause,
         };
         let board = Board::with(menu.screen.clone(), &[], HashMap::new());

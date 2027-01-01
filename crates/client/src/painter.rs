@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::UnityRandom;
-use sf_maps::draw::{Art, Pictures, Scene, Shot};
+use sf_maps::draw::{Art, Image, Pictures, Scene, Shot};
 use sf_physics::math::vec3;
 use sf_physics::unity::Local;
 use sf_stage::{Look, PictureNoise};
@@ -18,8 +18,8 @@ use crate::particles::{Emitter, Obstacles};
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
 use crate::render::{
-    Camera, DEPTH_FORMAT, Draw, Drawing, Figures, Finisher, Frame, Gpu, Player, Props, Recording, RenderObjectData,
-    Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
+    Camera, DEPTH_FORMAT, Draw, Drawing, Figures, Finisher, Frame, Gpu, Overlay, Player, Props, Recording,
+    RenderObjectData, Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
 };
 use crate::shots::{shot_part_models, volleys};
 use crate::swarm::{Cue, Cued, Swarm};
@@ -123,6 +123,7 @@ pub struct Painter {
     figures: Option<Figures>,
     props: Option<Props>,
     sheets: Option<Sheets>,
+    pub overlay: Overlay,
     targets: Option<Targets>,
     pub view: View,
     pub shown: Shown,
@@ -144,6 +145,7 @@ impl Painter {
         Ok(Self {
             camera: Camera::new(&gpu, &surfaces),
             menu_camera: Camera::new(&gpu, &surfaces),
+            overlay: Overlay::new(&gpu, &surfaces.images, output),
             surfaces,
             finisher,
             main_effects: ScreenEffects::new(&gpu, SCENE_FORMAT, &[main, blurred], &noise, art.images()),
@@ -233,6 +235,10 @@ impl Painter {
     pub fn meet_screens(&mut self, art: &Art, screens: &[&Board]) {
         let images = screens.iter().flat_map(|board| board.images());
         self.sheets = Some(Sheets::new(&self.gpu, &mut self.surfaces, art, images));
+    }
+
+    pub fn lay_over(&mut self, image: Option<&Image>) {
+        self.overlay.show(&self.gpu, &self.surfaces.images, image);
     }
 
     pub fn meet_players(&mut self, art: &Art, character: &Scene) {
@@ -438,5 +444,8 @@ impl Painter {
             Shown::Screen => finished,
         };
         self.menu_effects.turn_over(&self.gpu, recording, shown, target);
+        if self.shown == Shown::Screen {
+            self.overlay.draw(&self.gpu, recording, target, finished.size());
+        }
     }
 }

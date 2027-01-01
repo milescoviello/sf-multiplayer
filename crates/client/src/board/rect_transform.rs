@@ -75,6 +75,18 @@ impl Board {
         self.places_of_the_file[element] = Some([from_the_anchors, to.truncate()]);
     }
 
+    pub fn corners(&self, element: usize) -> [Vec3; 4] {
+        self.lay_alone(element).corners()
+    }
+
+    pub fn cover(&mut self, [width, height]: [f32; 2]) {
+        const REFERENCE_HEIGHT: f32 = 1080.0;
+        let rect = &mut self.states[0].rect;
+        let scale = height / REFERENCE_HEIGHT;
+        (rect.size, rect.scale) = (Vec2::new(width, height) / scale, Vec3::splat(scale));
+        rect.position = Vec2::new(width, height).extend(0.0) / 2.0;
+    }
+
     pub fn width(&self, element: usize) -> f32 {
         self.size_and_place(element, Some(self.above(element).rect)).0.x
     }

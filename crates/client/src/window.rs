@@ -9,7 +9,7 @@ use sf_game::aspect_fix::USUAL_MAP_SIZE;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
 use sf_game::{Bumpers, Game, NonStaticOptions, OnScreen, Passed, Preferences, Resolution, Script};
-use sf_incontrol::{CharacterActions, Input, InputControlType};
+use sf_incontrol::{CharacterActions, Input};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene, Songs};
 use sf_maps::editor::CustomLevel;
@@ -35,6 +35,7 @@ use crate::link::Role;
 use crate::loading_screen::LoadingScreen;
 use crate::loading_screen_manager::LoadingRequest;
 use crate::local_match::LocalMatch;
+use crate::map_picture;
 use crate::match_view::{MapTurn, MatchView};
 use crate::music_handler::Seconds;
 use crate::online::Online;
@@ -498,7 +499,7 @@ impl Viewer {
         let asked = self.move_the_camera_rig(&times);
         self.update_the_music(&times, in_menu || paused);
         let shake = self.options.shake();
-        let menu = self.update_the_menu(seconds);
+        let menu = self.update_the_menu(seconds)?;
         let mut room = Vec::new();
         if let (Some((_, game)), Some(own)) = (played(&mut self.online, &mut self.local_match), &mut self.online_room) {
             own.update(Frame::of(seconds), game);
@@ -561,8 +562,8 @@ impl Viewer {
         }
     }
 
-    fn update_the_menu(&mut self, seconds: f32) -> Arc<[Sheet]> {
-        let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) else { return Arc::default() };
+    fn update_the_menu(&mut self, seconds: f32) -> Result<Arc<[Sheet]>, Box<dyn Error>> {
+        let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) else { return Ok(Arc::default()) };
         let size = [open.config.width, open.config.height];
         let aspect = size[0] as f32 / size[1] as f32;
         own.board.fill_the_view(aspect);
@@ -600,7 +601,14 @@ impl Viewer {
         open.painter.is_blurred = own.is_blurred;
         self.local_match.iter_mut().for_each(|playing| playing.pause(own.pause_time, own.is_paused));
         self.online.iter_mut().for_each(|online| online.game.is_paused = own.is_paused);
-        own.board.sheets(Some(View::clip_from_menu(aspect)))
+        if let (Some(pages), Some(playing)) = (&mut self.selection_pages, &mut self.local_match) {
+            pages.update(Bumpers::of(manager.active_device()), own, (&mut playing.game).into())?;
+            open.painter.overlay.corners = pages.corners_of_the_picture(&own.board, size);
+            if let Some(map) = pages.take_new_map() {
+                open.painter.lay_over(map_picture::of(&self.art, map)?.as_ref());
+            }
+        }
+        Ok(own.board.sheets(Some(View::clip_from_menu(aspect))))
     }
 
     fn move_the_camera_rig(&mut self, passed: &Passed) -> Vec<LoadingRequest> {
@@ -755,38 +763,12 @@ impl Viewer {
                     self.online.iter_mut().try_for_each(Online::leave)?;
                     begins_to_leave = true;
                 }
-                _ => self.ask_the_selection_pages(&request)?,
+                _ => {}
             }
         }
         self.lower_the_sound(begins_to_leave)?;
-        self.turn_the_pages_with_a_pad()?;
         let menu = self.pause_manager.as_ref().filter(|_| self.stopwatch.is_none());
         menu.map_or(Ok(()), |menu| self.options.save(&menu.preferences))
-    }
-
-    fn ask_the_selection_pages(&mut self, request: &Request) -> Result<(), Box<dyn Error>> {
-        match (&mut self.selection_pages, &mut self.pause_manager, &mut self.local_match) {
-            (Some(pages), Some(menu), Some(playing)) => pages.answer(request, menu, (&mut playing.game).into()),
-            _ => Ok(()),
-        }
-    }
-
-    fn turn_the_pages_with_a_pad(&mut self) -> Result<(), Box<dyn Error>> {
-        let Some(menu) = &mut self.pause_manager else { return Ok(()) };
-        let device = self.inputs.manager.active_device();
-        let was_pressed =
-            |button| device.and_then(|device| device.get_control(button)).is_some_and(|control| control.was_pressed());
-        let bumpers = Bumpers {
-            left_bumper: was_pressed(InputControlType::LeftBumper),
-            right_bumper: was_pressed(InputControlType::RightBumper),
-            action3: was_pressed(InputControlType::Action3),
-        };
-        match (&mut self.selection_pages, &mut self.local_match) {
-            (Some(pages), Some(playing)) => {
-                pages.listen_for_controller_input(bumpers, menu, (&mut playing.game).into())
-            }
-            _ => Ok(()),
-        }
     }
 
     fn lower_the_sound(&mut self, begins: bool) -> Result<(), Box<dyn Error>> {

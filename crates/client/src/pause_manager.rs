@@ -222,6 +222,17 @@ impl PauseManager {
         self.requests.pop_front()
     }
 
+    pub fn next_request_to_a_page(&mut self) -> Option<Request> {
+        let is_to_a_page = |request: &Request| {
+            use Request::{Click, CloseMapSelect, Deselect, OpenMapSelect, PointAt, Select, Toggle};
+            matches!(
+                request,
+                OpenMapSelect | CloseMapSelect | Select(_) | Deselect(_) | PointAt(_) | Click(_) | Toggle { .. }
+            )
+        };
+        self.requests.iter().position(is_to_a_page).and_then(|place| self.requests.remove(place))
+    }
+
     fn check_keyboard_input(&mut self, presses: Presses) {
         if presses.is_typing && !self.is_paused || !presses.escape {
             return;

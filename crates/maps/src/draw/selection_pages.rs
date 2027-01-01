@@ -1,7 +1,9 @@
-use super::Art;
+use super::image::{self, Image};
+use super::screen::record;
+use super::{Art, Screen};
 use crate::extract::hierarchy::{Hierarchy, MadeLater};
 use crate::extract::start_scene::reference;
-use crate::managed::Record;
+use crate::managed::{Record, Value};
 use crate::unity::{Pointer, Result, fail};
 
 const MAPS_PER_PAGE: usize = 8;
@@ -33,7 +35,16 @@ pub struct MapPage {
     pub go_right_arrow: usize,
     pub go_left_arrow: usize,
     pub random_order_maps_toggle: usize,
+    pub preview_ui: usize,
     pub info_text: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PreviewCanvas {
+    pub screen: Screen,
+    pub follower: usize,
+    pub multiplier: f32,
+    pub image: usize,
 }
 
 struct Handler<'a> {
@@ -117,7 +128,35 @@ impl Art {
             go_right_arrow: handler.element("m_GoRightArrow")?,
             go_left_arrow: handler.element("m_GoLeftArrow")?,
             random_order_maps_toggle: handler.element("m_RandomOrderMapsToggle")?,
+            preview_ui: handler.element("m_PreviewUI")?,
             info_text: handler.text_in(handler.element("m_PreviewUI")?)?,
         })
+    }
+
+    pub(super) fn preview_canvas(&mut self, main: &Hierarchy) -> Result<PreviewCanvas> {
+        let branch = main.branch(&self.files, "MenuNoImages")?;
+        let (follower, script) = branch.find_script("FollowTransform")?;
+        let multiplier = self.settings.read(&self.files, &script.at)?.values.number("multiplier")?;
+        let image = self.handler(main, &branch, "MapSelectionPreviewUI")?.element("m_Image")?;
+        Ok(PreviewCanvas { screen: self.screen_of(&branch)?, follower, multiplier, image })
+    }
+
+    pub(super) fn find_the_map_images(&mut self, main: &Hierarchy) -> Result<()> {
+        let at = main.find_script("LevelSelection")?.1.at.clone();
+        let settings = self.settings.read(&self.files, &at)?.values;
+        let Value::List(files) = record(&settings, "m_ImageData")?.get("ImageFiles")? else {
+            return fail("the pictures of the maps are no list");
+        };
+        for file in files {
+            let Value::Record(file) = file else { return fail("a picture of a map has no parts") };
+            if let Some(image) = self.files.follow(&at, reference(file, "MapImage")?)? {
+                self.map_images.insert(file.integer("Index")? as u32, image);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn map_image(&self, index: u32) -> Result<Option<Image>> {
+        self.map_images.get(&index).map(|at| image::image(&self.files, at.read()?)).transpose()
     }
 }

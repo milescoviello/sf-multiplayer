@@ -34,6 +34,7 @@ pub mod hands;
 pub mod inputs;
 #[cfg(test)]
 mod invented_screen;
+pub mod jpeg;
 pub mod keybinding_button_handler;
 pub mod keybinding_text;
 pub mod laser_audio_handler;
@@ -44,6 +45,7 @@ pub mod loading_screen;
 pub mod loading_screen_manager;
 pub mod local_match;
 pub mod map_info;
+pub mod map_picture;
 pub mod map_sounds;
 pub mod match_view;
 pub mod mimic_rotation_particle;
