@@ -56,7 +56,7 @@ fn scaled(Local { position, rotation, scale }: Local) -> Affine3A {
     placed(Transform { position, rotation }) * Affine3A::from_scale(drawn(scale))
 }
 
-fn local(node: &Node) -> Local {
+pub fn local(node: &Node) -> Local {
     let [x, y, z, w] = node.rotation;
     let at = |[x, y, z]: [f32; 3]| vec3(x, y, z);
     Local { position: at(node.position), rotation: math::Quat { x, y, z, w }, scale: at(node.scale) }

@@ -3,6 +3,7 @@ use glam::{Quat, Vec2, Vec3};
 use sf_maps::Call;
 use sf_maps::draw::Element;
 use sf_physics::math;
+use sf_physics::unity::Local;
 use sf_stage::{AnimationTarget, CodeAnimation, CodeStateAnimation, Frame, Property};
 
 use super::selectable::Selectable;
@@ -23,6 +24,7 @@ pub struct Live {
     pub rect: Rect,
     pub tint: [f32; 4],
     pub held_at: Option<Vec3>,
+    pub placed: Option<Local>,
     pub turned_to: Option<Quat>,
     was_seen: bool,
     code_animation: Option<CodeAnimation>,
@@ -79,6 +81,7 @@ impl Live {
             rect,
             tint: [1.0; 4],
             held_at: None,
+            placed: None,
             turned_to: None,
             was_seen: false,
             code_animation: None,

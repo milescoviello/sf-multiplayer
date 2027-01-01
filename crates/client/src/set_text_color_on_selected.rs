@@ -30,7 +30,7 @@ mod tests {
             let color = [0; 4].map(|_| dice.roll(5) as f32 / 4.0);
             let text = sf_maps::draw::Label { color, ..label() };
             let text = Element { label: Some(text), ..element(None, "text") };
-            let board = Board::with(Screen { elements: vec![text] }, &[], HashMap::new());
+            let board = Board::with(Screen { elements: vec![text], ..Screen::default() }, &[], HashMap::new());
             let own = SetTextColorOnSelected::start(&board, 0);
             let color = own.color.expect("a color").map(|part| format!("{:08x}", part.to_bits()));
             answers.say(color.join(" "));

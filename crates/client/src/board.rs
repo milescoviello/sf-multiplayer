@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Quat, Vec2, Vec3};
-use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Trigger};
+use sf_maps::draw::{Above, Art, Button, Filling, Font, Label, Picture, Screen, Trigger};
 use sf_physics::math;
 use sf_physics::unity::Local;
 use sf_stage::Frame;
@@ -124,6 +124,10 @@ fn rotation([x, y, z, w]: [f32; 4]) -> math::Quat {
     math::Quat { x, y, z, w }
 }
 
+fn placed_by(above: &Above) -> Local {
+    Local { position: kept(above.position.into()), rotation: rotation(above.rotation), scale: kept(above.scale.into()) }
+}
+
 fn in_triangle(point: Vec2, [a, b, c]: [Vec2; 3]) -> bool {
     let side = |a: Vec2, b: Vec2, c: Vec2| (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     let sides = [side(a, b, point), side(b, c, point), side(c, a, point)];
@@ -139,11 +143,12 @@ impl Board {
 
     pub(crate) fn with(screen: Screen, fonts: &[Font], cutouts: HashMap<usize, Cutout>) -> Self {
         let states = screen.elements.iter().map(Live::of).collect();
+        let hangs_from = screen.above.iter().map(placed_by).collect();
         let mut board = Self {
             states,
             places_of_the_file: vec![],
             screen,
-            hangs_from: Branch::default(),
+            hangs_from,
             stands_at: None,
             fonts: fonts.into(),
             cutouts,
@@ -194,17 +199,10 @@ impl Board {
         const HEIGHT_IN_PIXELS: f32 = 1080.0;
         const HEIGHT: f32 = 20.0;
         const BEFORE_THE_CAMERA_OF_THE_PAUSE: f32 = -1.28;
-        const TURN_OF_THE_GAME_MANAGEMENT: f32 = -1.490_116_1e-8;
         let Some(state) = self.states.first_mut() else { return };
         state.rect.size = Vec2::new(HEIGHT_IN_PIXELS * aspect, HEIGHT_IN_PIXELS);
         state.rect.position = Vec3::Z * BEFORE_THE_CAMERA_OF_THE_PAUSE;
         state.rect.scale = Vec3::splat(HEIGHT / HEIGHT_IN_PIXELS);
-        let turned = math::Quat { x: 0.0, y: TURN_OF_THE_GAME_MANAGEMENT, z: 0.0, w: 1.0 };
-        self.hangs_from = Branch::default().holding(Local {
-            position: math::Vec3::ZERO,
-            rotation: turned,
-            scale: math::vec3(1.0, 1.0, 1.0),
-        });
     }
 
     pub fn stand_at(&mut self, there: Branch) {
@@ -225,6 +223,12 @@ impl Board {
 
     pub fn hold_at(&mut self, element: usize, at: Vec3) {
         self.states[element].held_at = Some(at);
+    }
+
+    pub fn place(&mut self, element: usize, there: Local) {
+        if self.states[element].placed.replace(there) != Some(there) {
+            self.changes += 1;
+        }
     }
 
     pub fn scale_of(&self, element: usize) -> Vec3 {
@@ -478,6 +482,7 @@ impl Board {
         let mut position = stored.map_or(anchored, |[_, stored]| stored).extend(rect.position.z);
         position.x += self.typed.as_ref().filter(|typed| typed.element == index).map_or(0.0, |typed| typed.scrolled);
         let own = Local { position: kept(position), rotation: rotation(element.rotation), scale: kept(rect.scale) };
+        let own = state.placed.map_or(own, |there| Local { scale: own.scale, ..there });
         let stands_at = self.stands_at.as_ref().filter(|_| above.is_none());
         let hanging = || above.map_or(&self.hangs_from, |above| &above.branch).holding(own);
         let mut branch = stands_at.cloned().unwrap_or_else(hanging);
@@ -549,7 +554,12 @@ impl Board {
             let pivot = element.frame.map_or(Vec2::ZERO, |frame| frame.pivot.into());
             let canvas = self.canvas_of(index, &laid);
             let drawn_with = canvas.map_or(Affine3A::IDENTITY, |canvas| canvas.world);
-            let in_its_place = canvas.map_or(*world, |canvas| canvas.branch.local_from_world() * *world);
+            let is_a_mesh_of_its_own = element.has_its_own_matrix && element.label.is_some();
+            let in_its_place = match canvas {
+                Some(_) if is_a_mesh_of_its_own => Affine3A::IDENTITY,
+                Some(canvas) => canvas.branch.local_from_world() * *world,
+                None => *world,
+            };
             let tint = self.states[index].tint;
             let picture = element.picture.iter();
             let picture = picture.map(|own| (tinted(own.color, tint), self.image(own, *rect, pivot)));
@@ -640,14 +650,17 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::f32::consts::FRAC_1_SQRT_2;
 
     use glam::{Mat4, Vec2, Vec3};
-    use sf_maps::draw::{Element, Frame as Place, Screen};
+    use sf_maps::draw::{Above, Element, Frame as Place, Screen};
     use sf_maps::{AnimationType, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
-    use super::{Board, tinted};
+    use super::{Board, Branch, Local, math, tinted};
     use crate::invented_screen::{self, button, picture};
+    use crate::letters::lay;
+    use crate::letters::tests::{font, label};
 
     const HALF: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.5, pause_time: 1.0 };
     const STEP: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.01, pause_time: 1.0 };
@@ -661,7 +674,7 @@ mod tests {
     }
 
     fn board(elements: Vec<Element>) -> Board {
-        Board::with(Screen { elements }, &[], HashMap::new())
+        Board::with(Screen { elements, ..Screen::default() }, &[], HashMap::new())
     }
 
     fn line(from: f32, to: f32) -> Curve {
@@ -773,12 +786,41 @@ mod tests {
 
     #[test]
     fn the_menu_hangs_where_the_game_has_it() {
-        let mut board = board(vec![element(None, [0.0; 2], [1.0, 1.0])]);
+        let management = Above { position: [0.0; 3], rotation: [0.0, -1.490_116_1e-8, 0.0, 1.0], scale: [1.0; 3] };
+        let screen = Screen { elements: vec![element(None, [0.0; 2], [1.0, 1.0])], above: vec![management] };
+        let mut board = Board::with(screen, &[], HashMap::new());
         board.fill_the_view(16.0 / 9.0);
         let size = 0x3c97_b426;
         let in_the_game =
             [size, 0, 0x3017_b426, 0, size, 0, 0xb017_b426, 0, size, 0x3323_d70a, 0, 0xbfa3_d70a].map(f32::from_bits);
         assert_eq!(board.lay_alone(0).world.to_cols_array(), in_the_game);
+    }
+
+    #[test]
+    fn letters_with_a_matrix_of_their_own_keep_their_corners() {
+        let text = Element {
+            label: Some(label("A")),
+            picture: None,
+            has_its_own_matrix: true,
+            rotation: [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2],
+            ..element(None, [0.3, 0.7], [100.0, 100.0])
+        };
+        let in_points = lay(&font(), &label("A"), [Vec2::splat(-50.0), Vec2::splat(50.0)]).letters;
+        let board = Board::with(Screen { elements: vec![text], ..Screen::default() }, &[font()], HashMap::new());
+        let corners = board.sheets(None)[0].quads[0].map(|(at, _)| at);
+        assert_eq!(corners, in_points[0].map(|corner| corner.at.extend(0.0)));
+    }
+
+    #[test]
+    fn a_loose_sign_stands_and_turns_as_its_body_does() {
+        let mut board = board(vec![element(None, [0.0; 2], [1.0, 1.0]), element(Some(0), [3.0, 4.0], [1.0, 1.0])]);
+        let body = Local {
+            position: math::vec3(0.1, -2.3, 0.7),
+            rotation: math::Quat { x: 0.0, y: FRAC_1_SQRT_2, z: 0.0, w: FRAC_1_SQRT_2 },
+            scale: math::vec3(1.0, 1.0, 1.0),
+        };
+        board.place(1, body);
+        assert_eq!(board.lay_alone(1).world, Branch::default().holding(body).world_from_local());
     }
 
     #[test]

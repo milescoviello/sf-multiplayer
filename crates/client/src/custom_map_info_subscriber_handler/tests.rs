@@ -129,7 +129,11 @@ fn canvas() -> Board {
         text("By"),
         moving(Some(0), "Subscribe"),
     ];
-    Board::with(Screen { elements: above.into_iter().chain(images).collect() }, &[], HashMap::new())
+    Board::with(
+        Screen { elements: above.into_iter().chain(images).collect(), ..Screen::default() },
+        &[],
+        HashMap::new(),
+    )
 }
 
 fn map(dice: &mut Dice) -> u64 {

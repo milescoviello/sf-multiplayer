@@ -35,6 +35,7 @@ pub struct Hierarchy {
     components: HashMap<(Rc<str>, i64), usize>,
     instances: Vec<usize>,
     made_later: MadeLater,
+    pub above: Vec<Transform>,
 }
 
 pub type MadeLater = HashMap<(Rc<str>, i64), Vec<Pointer>>;
@@ -77,7 +78,9 @@ impl Hierarchy {
         let Some(node) = self.nodes.iter().find(is_it) else {
             return fail(format!("no {name} in the scene"));
         };
-        let mut branch = Self { owners: vec![HashMap::new()], made_later, ..Self::default() };
+        let parent = |node: &&RawNode| node.parent.map(|parent| &self.nodes[parent]);
+        let above = std::iter::successors(parent(&node), parent).map(|node| node.transform.clone()).collect();
+        let mut branch = Self { owners: vec![HashMap::new()], made_later, above, ..Self::default() };
         branch.add(files, &node.components[0].at, None, 0)?;
         Ok(branch)
     }

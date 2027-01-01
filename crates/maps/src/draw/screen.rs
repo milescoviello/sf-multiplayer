@@ -91,9 +91,17 @@ pub struct Element {
     pub colors_by_id: Option<[[f32; 4]; 4]>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Above {
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Screen {
     pub elements: Vec<Element>,
+    pub above: Vec<Above>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -532,7 +540,9 @@ impl Art {
             element.button = self.button(branch, raw, index)?;
             element.triggers = self.triggers(branch, raw, index)?;
         }
-        Ok(Screen { elements })
+        let above =
+            branch.above.iter().map(|own| Above { position: own.position, rotation: own.rotation, scale: own.scale });
+        Ok(Screen { elements, above: above.collect() })
     }
 
     pub fn pause_menu(&mut self) -> Result<PauseMenu> {

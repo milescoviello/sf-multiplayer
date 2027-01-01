@@ -80,7 +80,7 @@ mod tests {
         compare("WinCounterUI", |dice, answers| {
             dice.roll(1_000_000);
             let elements = ["1", "2", "3", "4"].map(|name| Element { label: Some(label()), ..element(None, name) });
-            let mut board = Board::with(Screen { elements: elements.into() }, &[], HashMap::new());
+            let mut board = Board::with(Screen { elements: elements.into(), ..Screen::default() }, &[], HashMap::new());
             let mut own = WinCounterUI { player_win_texts: [0, 1, 2, 3], is_enabled: false };
             let mut players = dice.some(0, 5, |dice, _| (!dice.one_in(4)).then(|| dice.roll(12)));
             let shows = dice.of(&[0, 1, 2]);

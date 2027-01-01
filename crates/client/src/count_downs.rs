@@ -110,7 +110,7 @@ mod tests {
             1 => element(Some(0), name),
             _ => Element { is_active: false, picture: Some(picture()), ..element(Some(1), name) },
         };
-        let screen = Screen { elements: NAMES.iter().enumerate().map(of).collect() };
+        let screen = Screen { elements: NAMES.iter().enumerate().map(of).collect(), ..Screen::default() };
         let board = Board::with(screen, &[], HashMap::new());
         let digits = digits_of(&board).expect("four digits");
         Template { board, digits }

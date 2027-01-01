@@ -66,7 +66,7 @@ mod tests {
         compare("WhiteTextOnHover", |dice, answers| {
             dice.roll(1_000_000);
             let text = Element { label: Some(label()), ..element(None, "text") };
-            let mut board = Board::with(Screen { elements: vec![text; 3] }, &[], HashMap::new());
+            let mut board = Board::with(Screen { elements: vec![text; 3], ..Screen::default() }, &[], HashMap::new());
             let own = [0, 1, 2].map(|button| WhiteTextOnHover::start(button, button));
             let mut module = ExtendedInputModule::default();
             for _ in 0..20 {
