@@ -360,7 +360,7 @@ impl Game {
 
     fn kick_my_self(&mut self) {
         matchmaking_handler::disconnect(self, false);
-        self.show(OnScreen::LoadsThenFails { error: ConnectionErrorType::Kicked, extra: String::new() });
+        self.load_screen_then_fail(ConnectionErrorType::Kicked, String::new());
     }
 
     pub fn late_update(&mut self) {

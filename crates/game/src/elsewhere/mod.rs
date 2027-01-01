@@ -15,6 +15,7 @@ use crate::multiplayer_manager::elsewhere::{
 use crate::multiplayer_manager::{MultiplayerManager, Shared};
 use crate::network_player;
 use crate::steam::SteamRequest;
+use crate::travel::Routine;
 use crate::workshop::{ItemState, Items};
 use crate::workshop_maps_loader::LoaderRequest;
 
@@ -48,12 +49,18 @@ impl Game {
         self.happened.push(Happening::OnScreen(what));
     }
 
+    pub(crate) fn load_screen_then_fail(&mut self, error: ConnectionErrorType, extra: String) {
+        const SECONDS_UNTIL_IT_FAILS: f64 = 1.0;
+        self.show(OnScreen::LoadsThenFails { error, extra });
+        self.manager.routines.push(Routine::ShowTheErrorText { until: self.realtime + SECONDS_UNTIL_IT_FAILS });
+    }
+
     fn show_what_the_loader_does(&mut self, request: LoaderRequest) {
         match request {
             LoaderRequest::StartLoading => self.show(OnScreen::Loads),
             LoaderRequest::ChangeLoadingScreenText(text) => self.show(OnScreen::LoadingText(text)),
             LoaderRequest::StopLoading => self.show(OnScreen::StopsLoading),
-            LoaderRequest::LoadThenFail(error) => self.show(OnScreen::LoadsThenFails { error, extra: String::new() }),
+            LoaderRequest::LoadThenFail(error) => self.load_screen_then_fail(error, String::new()),
             LoaderRequest::CallBack(_) => {}
         }
     }
@@ -362,7 +369,7 @@ impl Elsewhere for Game {
     }
 
     fn load_then_fail(&mut self, error: ConnectionErrorType, extra: String) {
-        self.show(OnScreen::LoadsThenFails { error, extra });
+        self.load_screen_then_fail(error, extra);
     }
 
     fn go_back(&mut self) {

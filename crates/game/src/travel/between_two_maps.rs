@@ -11,7 +11,7 @@ use crate::invented::files;
 use crate::multiplayer_manager::elsewhere::Elsewhere;
 use crate::network_player::NetworkPlayer;
 use crate::options_holder::WeaponsSpawn;
-use crate::{ConnectedClientData, Controls, Game, Happening, MapType, MapWrapper, OnScreen};
+use crate::{ConnectedClientData, ConnectionErrorType, Controls, Game, Happening, MapType, MapWrapper, OnScreen};
 
 const DEVICES: [Device; 4] = [Device::Keyboard, Device::Gamepad(0), Device::Gamepad(1), Device::Gamepad(2)];
 const OWN: SteamId = SteamId(0x0110_0001_0000_0001);
@@ -172,4 +172,22 @@ fn time_players_and_maps_go_from_one_map_to_the_next_as_in_the_game() {
         game.disable_all_players();
         answers.say(list(game.players().into_iter().map(|player| yes(game.brawl.fighters[player].is_active))));
     });
+}
+
+#[test]
+fn the_text_of_a_failed_connection_takes_one_random_number_a_second_later() {
+    const FRAMES_A_SECOND: usize = 64;
+    let game = || Game::new(Arc::new(files()), 1).expect("the invented files have a start scene");
+    let (mut fails, mut waits) = (game(), game());
+    fails.load_screen_then_fail(ConnectionErrorType::SteamNotInit, String::new());
+    let mut numbers = |frames: usize| {
+        [&mut fails, &mut waits].map(|game| {
+            (0..frames).for_each(|_| game.frame(1.0 / FRAMES_A_SECOND as f32, &Controls::default()));
+            game.stage.random.between(0.0, 1.0)
+        })
+    };
+    let [failing, waiting] = numbers(FRAMES_A_SECOND / 2);
+    assert_eq!(failing.to_bits(), waiting.to_bits());
+    let [[failing, _], [_, waiting]] = [numbers(FRAMES_A_SECOND), numbers(0)];
+    assert_eq!(failing.to_bits(), waiting.to_bits());
 }

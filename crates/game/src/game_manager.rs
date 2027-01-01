@@ -43,6 +43,7 @@ pub struct GameManager {
     count_down: CountDown,
     pub is_wait_text_shown: bool,
     pub(crate) playing_countdown: bool,
+    pub(crate) error_text_is_awake: bool,
 }
 
 impl GameManager {
@@ -72,6 +73,7 @@ impl GameManager {
             count_down: CountDown::default(),
             is_wait_text_shown: false,
             playing_countdown: false,
+            error_text_is_awake: false,
         }
     }
 
