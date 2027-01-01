@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: maps with many chains arrive smoothly
+
+- The maps with many hanging platforms no longer stop the picture for a moment when they slide in. The worst frame of Lava9 is
+  three times as fast.
+
 ## 2027-01-01: the picture of a map in the menu
 
 - In the client without Unity, the map page shows the picture of the map under the cursor beside its name, as in the game.
