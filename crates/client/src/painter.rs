@@ -6,6 +6,7 @@ use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Pictures, Scene, Shot};
 use sf_physics::math::vec3;
+use sf_physics::unity::Local;
 use sf_stage::{Look, PictureNoise};
 
 use crate::back_ground::BackGround;
@@ -56,6 +57,7 @@ pub struct Loose<'a> {
 #[derive(Default)]
 pub struct MapNow {
     pub places: HashMap<usize, Affine3A>,
+    pub animated: HashMap<usize, Local>,
     pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,
     pub stand_ins: HashSet<usize>,
@@ -287,14 +289,14 @@ impl Painter {
     }
 
     fn move_objects(&mut self, mut map: Map, now: &MapNow) -> Map {
-        let MapNow { places, switched, looks, stand_ins, playing_particles, cues } = now;
+        let MapNow { places, animated, switched, looks, stand_ins, playing_particles, cues } = now;
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
             }
         }
         map.stage.switch_nodes(&self.gpu, &mut self.surfaces, switched);
-        let world = map.stage.place_nodes(places.clone());
+        let world = map.stage.place_nodes(places.clone(), animated.clone());
         map.swarm.place(&map.particles, &world, map.slid);
         for (emitter, node) in map.particles.iter().enumerate() {
             let shows = stand_ins.iter().any(|above| map.stage.is_under(*node, *above));

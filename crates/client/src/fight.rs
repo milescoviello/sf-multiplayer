@@ -332,6 +332,13 @@ impl<'a> Fight<'a> {
         (0..level.tree.nodes.len()).filter_map(|node| Some((place_in_file(node)?, place(node)))).collect()
     }
 
+    pub fn animated_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Local> {
+        let nodes = self.brawl.levels.get(&level).into_iter().flat_map(|level| level.tree.nodes.iter().enumerate());
+        let is_animated = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::CodeAnimation(_)));
+        let animated = nodes.filter(|(_, own)| is_animated(own));
+        animated.filter_map(|(node, own)| Some((place_in_file(node)?, local(own)))).collect()
+    }
+
     pub fn switched_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, bool> {
         let level = self.brawl.levels.get(&level).into_iter();
         let nodes = level.flat_map(|level| (0..level.tree.nodes.len()).map(|node| (node, level.nodes_that_show(node))));
