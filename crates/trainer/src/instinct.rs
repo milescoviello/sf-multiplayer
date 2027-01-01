@@ -7,6 +7,7 @@ use crate::aim::{
     BULLET, NEAREST_ENEMY, OTHER_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims,
     direction_and_rest, living_enemies,
 };
+use crate::dodge::dodge;
 use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
 use crate::routes::Ways;
@@ -149,7 +150,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         None if sprints => TO_THE_RIGHT,
         None => aims_at,
     };
-    Choice([
+    let choice = Choice([
         if stays || waits || stops { 0 } else { across },
         0,
         u8::from(
@@ -164,7 +165,8 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         u8::from(blocks || soars && me.held.is_none()),
         target as u8,
         grabs.filter(|_| threat.is_none()).map_or(0, |(_, offset)| offset as u8),
-    ])
+    ]);
+    if rides { choice } else { dodge(game, view, seat, choice) }
 }
 
 // A weapon is taken when something begins to touch it, and it is locked for its first second. Whoever stands on it by then
@@ -379,6 +381,7 @@ mod tests {
             place: Transform { position: from + vec3(0.0, up, 1.0), rotation: Quat::IDENTITY },
             velocity: Vec3 { z: speed, ..Vec3::ZERO },
             is_on,
+            was_at: None,
         };
         let mut stops = |danger: Solid, across: u8| {
             view.dangers = vec![danger];

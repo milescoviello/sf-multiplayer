@@ -279,7 +279,7 @@ impl Writer<'_> {
             self.put(if danger.is_on { 1.0 } else { 0.5 });
             self.put_place(away, MAP);
             self.put(1.0 - (away.y.hypot(away.z) / NEAR).min(1.0));
-            self.put_place(danger.velocity, SPEED);
+            self.put_place(danger.velocity_at(from + away), SPEED);
         }
         let begin = begin + DANGERS * OF_A_DANGER;
         let mut things: Vec<_> = view.things.iter().map(|thing| (thing.at - from, thing)).collect();

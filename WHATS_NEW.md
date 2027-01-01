@@ -8,6 +8,10 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The maps with many hanging platforms no longer stop the picture for a moment when they slide in. The worst frame of Lava9 is
   three times as fast.
 
+## 2027-01-01: bots get out of the way
+
+- Bots see where a sweeping laser or a pusher will be and step back, go on or jump before it gets there. They ran into them.
+
 ## 2027-01-01: the picture of a map in the menu
 
 - In the client without Unity, the map page shows the picture of the map under the cursor beside its name, as in the game.

@@ -4,6 +4,7 @@ pub mod arena;
 pub mod bot;
 pub mod compare;
 pub mod diary;
+pub mod dodge;
 pub mod eyes;
 pub mod file;
 pub mod foresight;

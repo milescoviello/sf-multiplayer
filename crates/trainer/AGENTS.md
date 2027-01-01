@@ -67,8 +67,10 @@ Read in the game's code and measured. Lengths are in units of the game.
 - Up and ahead: 4.2 high and 11.4 far, a plain running jump 2.4 and 8.7.
 - A jump off a wall works again and again, so walls can be climbed. A jump still works 0.2 s after leaving the ground.
 
-- A laser stops no ray. Stop before one that stands, where it reaches from the knee to the head. Running from one that moves is worse
-  than running on.
+- A laser stops no ray, and one that sweeps is no body with a speed: `Solid::velocity_at` knows it from where it was before.
+- **`dodge.rs` looks 0.65 s ahead** whether a run, a stand or a jump meets a danger, and takes the way that meets none. On the three
+  worst maps (62, 66, 120) the instinct wins 59.0 instead of 44.5 %, on all maps 70.8 instead of 69.3 %. It must not let go in the
+  middle of a leap over a pit of spikes: that lost 91 of 107 fights on map 29, which only the list of the worst maps showed.
 
 **Fists and blocks**
 - A punch does 22.5, one every 0.3 s.
@@ -199,7 +201,7 @@ measure that one thing alone, on a hundred maps and at several frame rates.
 
 | File | What it decides |
 |---|---|
-| `instinct.rs` | What a bot does before it has learned anything, and the rules it cannot break |
+| `instinct.rs`, `dodge.rs` | What a bot does before it has learned anything, and the rules it cannot break |
 | `foresight.rs`, `thinker.rs` | Thinking ahead, and doing it in time |
 | `weapons.rs` | What a weapon is worth, and which ones kick |
 | `sight.rs`, `view.rs`, `routes.rs`, `paths.rs` | What it sees, and the ways it knows |
