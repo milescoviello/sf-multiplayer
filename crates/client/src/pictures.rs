@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::error::Error;
 use std::path::PathBuf;
 
@@ -11,7 +12,7 @@ use winit::window::{Window, WindowId};
 use crate::painter::{Loose, Painter, Shown};
 use crate::picture;
 use crate::render::{RuntimeNumbers, sprite_properties_hash, view_of};
-use crate::window::Screen;
+use crate::window::{Album, Screen};
 
 const SIZE: [u32; 2] = [1920, 1080];
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -40,7 +41,7 @@ pub fn save(art: Art, folder: PathBuf, levels: Vec<u32>) -> Result<(), Box<dyn E
     pictures.result
 }
 
-pub fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<RuntimeNumbers, Box<dyn Error>> {
+fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<RuntimeNumbers, Box<dyn Error>> {
     let mut numbers = RuntimeNumbers::in_our_order(art);
     let lines: Vec<Vec<&str>> = table.lines().map(|line| line.split('\t').collect()).collect();
     if lines.len() != scene.drawables.len() {
@@ -74,6 +75,34 @@ pub fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<Runtime
         }
     }
     Ok(numbers)
+}
+
+impl Album {
+    pub fn numbers(&self, level: u32, art: &Art, scene: &Scene) -> Result<Option<RuntimeNumbers>, Box<dyn Error>> {
+        let name = self.recording.file_stem().unwrap_or_default().to_string_lossy();
+        let recorded = |what: String| self.recording.with_file_name(format!("{name}-{level}-{what}.tsv"));
+        let numbers = recorded("numbers".into());
+        if !numbers.exists() {
+            return Ok(None);
+        }
+        let mut numbers = recorded_numbers(&std::fs::read_to_string(numbers)?, art, scene)?;
+        for frame in &self.frames {
+            let places = recorded(format!("places-{frame}"));
+            if places.exists() {
+                let places = recorded_places(&std::fs::read_to_string(places)?, scene)?;
+                numbers.places_by_picture.insert(*frame, places);
+            }
+        }
+        Ok(Some(numbers))
+    }
+}
+
+fn recorded_places(table: &str, scene: &Scene) -> Result<HashMap<usize, i32>, Box<dyn Error>> {
+    let places: Vec<i32> = table.lines().map(str::parse).collect::<Result<_, _>>()?;
+    if places.len() != scene.drawables.len() {
+        return Err(format!("{} places in the recording, {} in the level", places.len(), scene.drawables.len()).into());
+    }
+    Ok(scene.drawables.iter().map(|drawable| drawable.node).zip(places).collect())
 }
 
 impl Open {
@@ -161,5 +190,28 @@ impl ApplicationHandler for Pictures {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::draw::{Drawable, Look, Scene};
+
+    use super::recorded_places;
+
+    #[test]
+    fn every_drawn_object_gets_its_place_in_the_list_of_the_picture() {
+        let drawable = |node| Drawable {
+            node,
+            enabled: true,
+            look: Look::Mesh(None),
+            materials: vec![],
+            layer: 0,
+            order: 0,
+            place_in_file: 0,
+        };
+        let scene = Scene { drawables: vec![drawable(4), drawable(9)], ..Scene::default() };
+        assert_eq!(recorded_places("85\n-1\n", &scene).expect("two places"), [(4, 85), (9, -1)].into());
+        assert!(recorded_places("85\n", &scene).is_err());
     }
 }

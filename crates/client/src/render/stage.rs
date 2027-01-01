@@ -71,6 +71,7 @@ pub struct Stage {
     lives_at: HashMap<usize, Object>,
     slid: Vec3,
     eye: f32,
+    places_by_picture: HashMap<usize, HashMap<usize, i32>>,
     backgrounds: BTreeMap<(usize, usize), Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
@@ -132,6 +133,7 @@ impl Stage {
             lives_at: HashMap::new(),
             slid: Vec3::ZERO,
             eye: EYE_AT_REST.x,
+            places_by_picture: numbers.places_by_picture.clone(),
             backgrounds,
             placed,
             batches: vec![],
@@ -238,6 +240,14 @@ impl Stage {
             if let Some(sprite) = *fades {
                 item.instance.color[3] = item.material_alpha * in_a_byte(sprites[sprite][3]);
             }
+        }
+        self.keep_in_order();
+    }
+
+    pub fn draw_in_the_order_of_picture(&mut self, picture: usize) {
+        let Some(places) = self.places_by_picture.get(&picture) else { return };
+        for item in self.items.iter_mut().chain(self.kept.iter_mut().map(|kept| &mut kept.item)) {
+            item.data.place_in_the_list = places.get(&item.node).copied().unwrap_or_default();
         }
         self.keep_in_order();
     }

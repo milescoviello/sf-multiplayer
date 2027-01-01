@@ -19,6 +19,13 @@ namespace PictureRecorder
             File.WriteAllLines(path, Known[level].Values.ToArray());
         }
 
+        // The place of an object in the engine's list changes whenever something before it goes.
+        public static void WritePlaces(string path, Scene level)
+        {
+            Note(level);
+            File.WriteAllLines(path, Known[level].Values.Select(line => line.Substring(line.LastIndexOf('\t') + 1)).ToArray());
+        }
+
         private static readonly Dictionary<Scene, SortedDictionary<int, string>> Known =
             new Dictionary<Scene, SortedDictionary<int, string>>();
 

@@ -241,7 +241,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   first difference of each picture on stderr and saves amplified difference pictures in `CLIENT_FOLDER/diffs/`. Record and
   draw on the same graphics card: another one rounds differently.
   Frames of a running match are compared as well. A match of `character-recorder` with the line `pictures FRAME...` saves
-  `NAME-FRAME.png` and the engine's numbers beside its `.steps`, with the noise that the match draws and again without
+  `NAME-FRAME.png` and the engine's numbers beside its `.steps`, the places in the list of renderers for each picture
+  (`NAME-LEVEL-places-FRAME.tsv`), with the noise that the match draws and again without
   particles, unless the match has the line `particles`: those are only good to look at, as they fly by chance. With the
   `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the same frames, and
   `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME` prints one
