@@ -46,14 +46,14 @@ impl Foresight {
 impl Default for Foresight {
     fn default() -> Self {
         Self {
-            ideas: 8,
+            ideas: 4,
             forced_ideas: 4,
             plans: 6,
             tries_of_each: 2,
-            decisions_ahead: 12,
+            decisions_ahead: 8,
             decisions_held: 1,
             threads: 1,
-            most_frames_a_second: 120.0,
+            most_frames_a_second: 240.0,
         }
     }
 }

@@ -192,7 +192,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     is the one that shoots from afar. `think:FILE.bot` is a bot that plays a dozen choices on
     for a moment before it takes one, which needs many times the time. It compares whole plans as well: what the instinct
     would do, away from the enemy, straight at it, up, behind a block, from the air. In every second try the others follow the
-    instinct, because nobody plays like a copy of the bot. `think:8,4,6,2,12,1,120:FILE.bot` says how many ideas of
+    instinct, because nobody plays like a copy of the bot. `think:4,4,6,2,8,1,240:FILE.bot` says how many ideas of
     its own, given ones and plans it has, how often it tries each, for how many decisions it plays on and holds an idea, and at
     how many frames a second it plays on at most. `late:12:FILE.bot` begins 12 milliseconds
     before the decision, as the window does as soon as it knows how long it takes.

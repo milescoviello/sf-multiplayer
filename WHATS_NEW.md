@@ -8,6 +8,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - In the client without Unity the error text of the loading screen comes in the same frame as in the game, also after the
   game has run for a while. The same goes for the pause menu and the names above the players.
 
+## 2027-01-01: bots that foresee the game as it runs
+
+- A bot that thinks ahead plays its futures at the frame rate of the game, up to 240 frames a second, and not at 120. It won 77 of
+  120 fights against the same bot with the coarser ones. It needs half the time for it.
+
 ## 2027-01-01: golden swords, rockets and spikes
 
 - In the client without Unity the golden sword appears behind the one it hits, waits and dashes in with a line of sparks, as in
