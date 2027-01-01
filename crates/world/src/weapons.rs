@@ -155,7 +155,7 @@ impl World {
         let mut reader = Reader::new(request);
         let ids = self.held_weapon(&mut reader).and_then(|(weapon, at)| {
             let turn = look_along(direction(&mut reader)?);
-            Some(self.lay(weapon, at, turn, Toss::Drops { by: None, leaps: LEAPS, spins: true }))
+            Some(self.lay(weapon, at, turn, Toss::Drops { layer: None, leaps: LEAPS, spins: true }))
         });
         self.with_ids(request, ids)
     }
@@ -168,7 +168,7 @@ impl World {
         let ids = thrown.and_then(|((weapon, at), by)| {
             let (turn, aim) = (look_along(direction(&mut reader)?), direction(&mut reader)?);
             let spins = self.brawl.spins_when_thrown(usize::from(weapon));
-            Some(self.lay(weapon, at, turn, Toss::Flies { by, aim, spins }))
+            Some(self.lay(weapon, at, turn, Toss::thrown_by(by, aim, spins)))
         });
         self.with_ids(request, ids)
     }

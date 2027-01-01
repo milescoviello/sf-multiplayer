@@ -263,7 +263,7 @@ fn a_shot_that_goes_with_the_level_shrinks_to_where_it_began_and_is_gone_after_a
     let mut range = range_with_blocks(0.0, &[]);
     range.brawl.fire(&mut range.stage, 0, GUN, ALONG * 10.0, ALONG);
     range.pass(1);
-    range.brawl.shrink_what_goes_with_the_level();
+    range.brawl.shrink_what_goes_with_the_level(&mut range.stage);
     range.pass(30);
     let volley = &range.brawl.volleys[0];
     let heights: Vec<f32> = volley.bullets.iter().map(|bullet| bullet.at.y).collect();

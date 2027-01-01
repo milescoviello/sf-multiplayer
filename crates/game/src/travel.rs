@@ -172,7 +172,7 @@ impl Game {
         let maps = &mut self.manager.maps;
         maps.animation.end_of_frame(frame, &mut maps.holder);
         if std::mem::take(&mut maps.lets_things_shrink) {
-            self.brawl.shrink_what_goes_with_the_level();
+            self.brawl.shrink_what_goes_with_the_level(&mut self.stage);
         }
         let blown_away = std::mem::take(&mut maps.blown_away);
         if let Some(scene) = self.brawl.levels.get_mut(&START) {
@@ -432,7 +432,7 @@ impl Game {
     fn move_player(&mut self, player: usize, target_position: Vec3) {
         self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
         self.disarm_players();
-        self.brawl.fighters[player].set_collision(&mut self.stage.scene, false);
+        self.brawl.fighters[player].set_collision(&mut self.stage, false);
         let movement_direction = target_position + ONE_ABOVE - self.hip(player);
         self.manager.moving.push(Moving { player, target_position, movement_direction, t: 0.0, is_new: true });
     }
@@ -477,7 +477,7 @@ impl Game {
             if !self.is_network_match() {
                 self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);
             }
-            self.brawl.fighters[player].set_collision(&mut self.stage.scene, true);
+            self.brawl.fighters[player].set_collision(&mut self.stage, true);
             self.revive_all_players();
             self.manager.in_fight |= !self.is_network_match();
             return;

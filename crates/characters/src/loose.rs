@@ -22,8 +22,14 @@ const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Toss {
     Falls,
-    Drops { by: Option<usize>, leaps: f32, spins: bool },
-    Flies { by: usize, aim: Vec3, spins: bool },
+    Drops { layer: Option<u8>, leaps: f32, spins: bool },
+    Flies { by: usize, layer: u8, aim: Vec3, spins: bool },
+}
+
+impl Toss {
+    pub fn thrown_by(by: usize, aim: Vec3, spins: bool) -> Self {
+        Self::Flies { by, layer: FIRST_LAYER + by as u8, aim, spins }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -217,15 +223,15 @@ pub(crate) fn lay(
     }
     match toss {
         Toss::Falls => {}
-        Toss::Drops { by, leaps, spins } => {
-            if let Some(by) = by {
-                made.set_layer(stage, FIRST_LAYER + by as u8);
+        Toss::Drops { layer, leaps, spins } => {
+            if let Some(layer) = layer {
+                made.set_layer(stage, layer);
                 stage.scene.bodies[body].drag = DRAG_IN_THE_AIR;
                 (made.pick_up.was_dropped, made.pick_up.since_drop_counter) = (true, STAYS_WITH_ITS_OWNER_FOR);
             }
             kick(&mut stage.scene, body, UP * leaps, if spins { TUMBLES } else { 0.0 });
         }
-        Toss::Flies { by, aim, spins } => {
+        Toss::Flies { by, layer, aim, spins } => {
             let spin = if !spins {
                 0.0
             } else if aim.z < 0.0 {
@@ -235,7 +241,7 @@ pub(crate) fn lay(
             };
             kick(&mut stage.scene, body, aim * THROW_SPEED, spin);
             stage.scene.bodies[body].drag = DRAG_IN_THE_AIR;
-            made.set_layer(stage, FIRST_LAYER + by as u8);
+            made.set_layer(stage, layer);
             made.pick_up.throw(by, seconds);
             made.pick_up.cant_be_pickled_up_for = LOCKED_AFTER_A_THROW;
         }

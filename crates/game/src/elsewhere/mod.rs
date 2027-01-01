@@ -169,7 +169,7 @@ impl Elsewhere for Game {
     fn seat_player(&mut self, player: usize, seat: usize) {
         self.controller_handler.players.retain(|before| before.player_id != seat);
         self.controller_handler.seat(player, seat, Device::Elsewhere(seat), true);
-        self.brawl.fighters[player].set_collision(&mut self.stage.scene, true);
+        self.brawl.fighters[player].set_collision(&mut self.stage, true);
     }
 
     fn take_local_control(&mut self, player: usize) {

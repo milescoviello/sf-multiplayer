@@ -5,6 +5,7 @@ use crate::bounds::Bounds;
 use crate::math::Transform;
 use crate::population::ShapeId;
 use crate::scene::{BodyId, Shape};
+use crate::sse;
 
 type Bits = [u32; 7];
 
@@ -13,6 +14,7 @@ struct Known {
     center_to_world: Bits,
     center_in_body: Bits,
     pose: Transform,
+    pose_for_the_sweep: Transform,
     has_moved: bool,
 }
 
@@ -35,6 +37,7 @@ impl Known {
             center_to_world: bits(&body.center_to_world),
             center_in_body: bits(&body.center_in_body),
             pose: body.pose(),
+            pose_for_the_sweep: sse::child(&body.center_to_world, &sse::inverse(&body.center_in_body)),
             has_moved: true,
         }
     }
@@ -102,7 +105,8 @@ impl Reach {
     fn place(&mut self, id: ShapeId, shape: &Shape, contact_offset: f32) {
         self.places[id] = Some((shape.body, bits(&shape.place)));
         self.poses[id] = shape.body.map_or(shape.place, |body| self.bodies[body].pose.child(&shape.place));
-        self.bounds[id] = shape.form.bounds(&self.poses[id], contact_offset);
+        let seen = shape.body.map(|body| sse::child(&self.bodies[body].pose_for_the_sweep, &shape.place));
+        self.bounds[id] = shape.form.bounds(&seen.unwrap_or(shape.place), contact_offset);
     }
 
     pub(crate) fn poses(&self) -> &[Transform] {

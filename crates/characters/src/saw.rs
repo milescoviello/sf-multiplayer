@@ -74,6 +74,13 @@ impl SawState {
         self.added = Some(stage.switch_on(&self.shell, holder.pose()));
     }
 
+    pub(crate) fn set_layer(&mut self, stage: &mut Stage, layer: u8) {
+        let Some(added) = &self.added else { return };
+        for node in 0..self.shell.nodes.len() {
+            stage.set_layer(&mut self.shell, added, (node, layer));
+        }
+    }
+
     pub(crate) fn switch_off(&mut self, stage: &mut Stage, holder: &Object) {
         if let Some(mut added) = self.added.take() {
             stage.set_active(&mut self.shell, Some(holder.pose()), &mut added, (self.shell_root, false));

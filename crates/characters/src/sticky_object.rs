@@ -7,7 +7,7 @@ use sf_physics::{BodyId, BodyReference, Push, Scene};
 use sf_stage::{Level, Stage};
 
 use crate::body_part::{BodyPart, Wound};
-use crate::devices::{Birth, Source, parts};
+use crate::devices::{Birth, Source, instantiated_at, parts};
 use crate::fighter::Brawl;
 use crate::health_handler::DamageType;
 
@@ -67,7 +67,7 @@ impl SpawnStickyObject {
         place: &Transform,
         (rig, controller): (Option<BodyId>, Option<usize>),
     ) {
-        let sticky = StickyObject::stick(brawl, &stage.scene, place, (rig, controller));
+        let sticky = StickyObject::stick(brawl, &stage.scene, &instantiated_at(*place), (rig, controller));
         let birth = Birth { awakes: None, sticky: Some(sticky) };
         brawl.make_from(stage, Source::Effect(self.sticky_object), (place.position, *place), None, birth);
     }

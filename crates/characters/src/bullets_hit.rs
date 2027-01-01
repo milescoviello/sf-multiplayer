@@ -230,7 +230,6 @@ fn what_a_shot_leaves_behind_spares_who_fired_it() {
             flight.settings.forward.dont_change_mask = dice.one_in(3);
             flight
         });
-        leaves.turns = (0..leaves.flights.len()).collect();
         brawl.anatomy.bursts = Arc::new(vec![leaves]);
         let own = SpawnObject {
             obj: 0,

@@ -1,6 +1,6 @@
 use crate::capsule::Capsule;
 use crate::hull::Solid;
-use crate::math::{Mat33, Transform, Vec3, vec3};
+use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 
 const SNAP_BITS: u32 = 4;
 const ALWAYS_SET_IN_A_MAXIMUM: u32 = 1 << 2;
@@ -22,12 +22,19 @@ impl Bounds {
         Self::around(center, reach, contact_offset)
     }
 
+    /// The last bit decides ties in the sweep and with them the pair numbers, so the margin goes in first as in the
+    /// engine; boxes and hulls get it last.
     pub fn of_sphere(center: Vec3, radius: f32, contact_offset: f32) -> Self {
-        Self::around(center, vec3(radius, radius, radius), contact_offset)
+        let reach = radius + contact_offset;
+        Self::around(center, vec3(reach, reach, reach), 0.0)
     }
 
     pub fn of_capsule(place: &Transform, capsule: Capsule, contact_offset: f32) -> Self {
-        Self::around(place.position, reach_of_capsule(place, capsule), contact_offset)
+        let Quat { x, y, z, w } = place.rotation;
+        let (x2, w2) = (x * 2.0, w * 2.0);
+        let along = vec3((w2 * w - 1.0) + x2 * x, w2 * z + x2 * y, -(w2 * y) + x2 * z);
+        let reach = along.map(|part| (part.abs() * capsule.half_height + capsule.radius) + contact_offset);
+        Self::around(place.position, reach, 0.0)
     }
 
     pub fn meets(&self, other: &Self) -> bool {
@@ -81,4 +88,21 @@ pub fn around_hull(place: &Transform, solid: &Solid) -> (Vec3, Vec3) {
 fn ordered(value: f32) -> u32 {
     let bits = value.to_bits();
     if value.is_sign_negative() { !bits } else { bits | 1 << 31 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Bounds;
+    use crate::capsule::Capsule;
+    use crate::math::{Transform, vec3};
+
+    #[test]
+    fn a_round_shape_gets_its_margin_before_it_goes_from_the_middle_outward() {
+        const ADDED_AFTERWARD: u32 = 0xc005_c270;
+        let (center, radius, margin) = (vec3(2.95, 2.95, 2.95), 0.85, 0.01);
+        let ball = Bounds::of_sphere(center, radius, margin).low[1];
+        let place = Transform { position: center, ..Transform::IDENTITY };
+        let capsule = Bounds::of_capsule(&place, Capsule { radius, half_height: 1.0 }, margin).low[1];
+        assert_eq!([ball, capsule], [ADDED_AFTERWARD + 16; 2]);
+    }
 }

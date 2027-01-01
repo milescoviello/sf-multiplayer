@@ -2,15 +2,15 @@ use serde::{Deserialize, Serialize};
 use sf_maps::{CallAction, Explosion, Faces, Node, Part, Shake, Tree, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
-use sf_physics::unity::{Local, Object, euler_degrees, look_along, stored_rotation};
+use sf_physics::unity::{Local, Object, euler_degrees, look_along};
 use sf_physics::{BodyId, ShapeId};
 use sf_stage::{PlayRandomClip, ShrinkOverTime, Stage, draws_of_a_copy};
 
 use crate::add_shake::AddShake;
-use crate::devices::{Birth, Source, explosions, shakes, shakes_called};
+use crate::devices::{Birth, Source, explosions, instantiated_at, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
-use crate::levels::News;
+use crate::levels::{News, Thing};
 use crate::projectile_bounce::ProjectileBounce;
 use crate::projectile_collision::ProjectileCollision;
 use crate::ray_cast_forward::RayCastForward;
@@ -90,10 +90,10 @@ pub struct Shot {
     pub seconds: f32,
     pub(crate) shakes_at_start: Vec<(Transform, Shake)>,
     pub(crate) draws_when_awake: Vec<[f32; 2]>,
-    pub(crate) turns: Vec<usize>,
     pub(crate) shells_fly_for: f32,
     pub(crate) solid: Option<Tree>,
     pub(crate) goes_with_the_level: bool,
+    pub(crate) flight_with_the_speaker: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -137,6 +137,8 @@ pub struct Volley {
     pub size: Vec3,
     pub(crate) goes_with_the_level: bool,
     shrinks: Option<ShrinkOverTime>,
+    flight_with_the_speaker: Option<usize>,
+    turn: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,6 +163,11 @@ pub struct Burst {
 impl Volley {
     pub(crate) fn holder(&self, flight: &Flight) -> Holder {
         Holder::new(flight, &self.root, self.size)
+    }
+
+    /// All bullets of a shot play their hits through one of them, and that one can be gone before the others.
+    pub(crate) fn has_a_speaker(&self) -> bool {
+        self.flight_with_the_speaker.is_none_or(|flight| self.bullets[flight].state != BulletState::Gone)
     }
 
     pub(crate) fn start_to_shrink(&mut self) {
@@ -193,7 +200,6 @@ impl Shot {
         };
         let own_and_parents =
             |node: usize| std::iter::successors(Some(node), |node| nodes[*node].parent).map(local).collect();
-        let turns = (0..shot.flights.len()).rev().collect();
         let flights = shot.flights.iter().map(|flight| Flight {
             own_and_parents: own_and_parents(flight.node),
             settings: *flight,
@@ -212,10 +218,10 @@ impl Shot {
             seconds,
             shakes_at_start: vec![],
             draws_when_awake: vec![],
-            turns,
             shells_fly_for,
             solid: None,
             goes_with_the_level: false,
+            flight_with_the_speaker: shot.flight_with_the_speaker,
         }
     }
 
@@ -233,15 +239,6 @@ impl Shot {
                 }
             }
         }
-        let file_order = |flight: &usize| {
-            let own = &tree.nodes[self.flights[*flight].node];
-            let bullet = own.parts.iter().position(|part| matches!(part, Part::Impact(_)));
-            bullet.and_then(|bullet| own.file_orders.get(bullet)).copied().unwrap_or_default()
-        };
-        let mut turns: Vec<usize> = (0..self.flights.len()).collect();
-        turns.sort_by_key(file_order);
-        turns.reverse();
-        self.turns = turns;
         let at_start = |node: usize| {
             shakes(tree, node).filter(|shake| shake.at_start).map(move |shake| (place_in(tree, node), *shake))
         };
@@ -357,7 +354,7 @@ impl Brawl {
 
     pub(crate) fn fire_from(&mut self, stage: &mut Stage, shooter: usize, fired: Fired) -> Option<u64> {
         let Fired { weapon, from, toward, awakes, .. } = fired;
-        let root = Transform { position: vec3(0.0, from.y, from.z), rotation: stored_rotation(look_along(toward)) };
+        let root = Transform { position: vec3(0.0, from.y, from.z), rotation: look_along(toward) };
         self.throw_out_shells(Source::Shot(weapon));
         if self.anatomy.armory.get(weapon)?.shot.as_ref().is_some_and(|shot| !shot.flights.is_empty()) {
             self.fire_bullets(stage, Source::Shot(weapon), root, (Some(shooter), Some(shooter)), awakes);
@@ -388,6 +385,7 @@ impl Brawl {
         (shooter, spared): (Option<usize>, Option<usize>),
         awakes: Option<UnityRandom>,
     ) -> bool {
+        let root = instantiated_at(root);
         let spared = spared.map(|spared| self.fighters[spared].layer);
         let bullets = self.shot_of(source).filter(|shot| !shot.flights.is_empty()).map(|shot| {
             let mask = |flight: &Flight| {
@@ -399,13 +397,10 @@ impl Brawl {
                     stage.random.between(*low, *high);
                 }
             });
-            let started = shot.turns.iter().map(|index| {
-                let flight = &shot.flights[*index];
-                Bullet::new(*index, flight, &root, mask(flight), &mut stage.random)
-            });
-            let mut started: Vec<Bullet> = started.collect();
-            started.sort_by_key(|bullet| bullet.index);
-            started
+            let flights = shot.flights.iter().enumerate();
+            let started =
+                flights.map(|(index, flight)| Bullet::new(index, flight, &root, mask(flight), &mut stage.random));
+            started.collect::<Vec<_>>()
         });
         let charge = match source {
             Source::Shot(weapon) => self.anatomy.armory[weapon].settings.charge,
@@ -421,6 +416,7 @@ impl Brawl {
         let shot = self.shot_of(source);
         let seconds_left = shot.map_or(0.0, |shot| shot.seconds);
         let goes_with_the_level = shot.is_some_and(|shot| shot.goes_with_the_level);
+        let flight_with_the_speaker = shot.and_then(|shot| shot.flight_with_the_speaker);
         let shakes = shot.map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
         for (place, shake) in shakes {
             self.shake_at_start(&stage.scene, &shake, &Object::alone(&root.child(&place)));
@@ -447,6 +443,8 @@ impl Brawl {
             size: FULL_SIZE,
             goes_with_the_level,
             shrinks: None,
+            flight_with_the_speaker,
+            turn: stage.next_in_the_order_of_updates(),
         });
         true
     }
@@ -463,33 +461,53 @@ impl Brawl {
         }
     }
 
-    pub(crate) fn fly(&mut self, stage: &mut Stage) {
-        for mut volley in std::mem::take(&mut self.volleys) {
-            let shot = self.shot_of(volley.source).map(|shot| (shot.flights.clone(), shot.turns.clone()));
-            let (flights, turns) = shot.unwrap_or_default();
-            let mut solid = volley.solid.take();
-            if let Some(solid) = &mut solid {
-                solid.start(stage);
+    /// Unity calls every `FixedUpdate` in the order in which the scripts were switched on.
+    pub(crate) fn update_maps_shots_and_devices(&mut self, stage: &mut Stage) {
+        enum Made {
+            Level(u64),
+            Device(u64),
+            Shot(u64),
+        }
+        let levels = self.levels.iter().map(|(id, level)| (level.turn, Made::Level(*id)));
+        let devices = self.devices.iter().filter(|(id, _)| !self.yet_to_begin.contains(&Thing::Device(**id)));
+        let devices = devices.map(|(id, device)| (device.level.turn, Made::Device(*id)));
+        let shots = self.volleys.iter().map(|volley| (volley.turn, Made::Shot(volley.id)));
+        let mut turns: Vec<(u64, Made)> = levels.chain(devices).chain(shots).collect();
+        turns.sort_by_key(|(turn, _)| *turn);
+        for (_, made) in turns {
+            match made {
+                Made::Level(id) => self.levels.get_mut(&id).into_iter().for_each(|level| level.before_the_step(stage)),
+                Made::Device(id) => self.update_the_device(stage, id),
+                Made::Shot(id) => self.fly(stage, id),
             }
-            for index in turns {
-                let flight = &flights[index];
-                let mut bullet = volley.bullets[index];
-                if bullet.state != BulletState::Flies {
-                    continue;
-                }
-                RayCastForward::fixed_update(self, stage, (&volley, solid.as_mut()), &mut bullet, flight);
-                volley.bullets[index] = bullet;
-                if let Some(solid) = solid.as_mut().filter(|_| bullet.state != BulletState::Flies) {
-                    solid.follow(stage, &bullet, flight);
-                    if let Some(hidden) = flight.on_hit.hides {
-                        solid.remove(stage, hidden);
-                    }
-                }
-            }
-            volley.solid = solid;
-            self.volleys.push(volley);
         }
         self.take_away_the_shots_that_were_hit();
+    }
+
+    fn fly(&mut self, stage: &mut Stage, id: u64) {
+        let Some(index) = self.volleys.iter().position(|volley| volley.id == id) else { return };
+        let mut volley = self.volleys.remove(index);
+        let flights = self.shot_of(volley.source).map(|shot| shot.flights.clone()).unwrap_or_default();
+        let mut solid = volley.solid.take();
+        if let Some(solid) = &mut solid {
+            solid.start(stage);
+        }
+        for (index, flight) in flights.iter().enumerate() {
+            let mut bullet = volley.bullets[index];
+            if bullet.state != BulletState::Flies {
+                continue;
+            }
+            RayCastForward::fixed_update(self, stage, (&volley, solid.as_mut()), &mut bullet, flight);
+            volley.bullets[index] = bullet;
+            if let Some(solid) = solid.as_mut().filter(|_| bullet.state != BulletState::Flies) {
+                solid.follow(stage, &bullet, flight);
+                if let Some(hidden) = flight.on_hit.hides {
+                    solid.remove(stage, hidden);
+                }
+            }
+        }
+        volley.solid = solid;
+        self.volleys.insert(index, volley);
     }
 
     /// The game takes a shot away at the end of the frame in which another one hits its block, so several can still hit it.
@@ -534,7 +552,7 @@ impl Brawl {
     ) {
         let normal = bullet.burst_toward.unwrap_or(FORWARD);
         let turn = if on_hit.faces == Faces::AwayFromTheWall { look_along(normal) } else { bullet.turn };
-        let place = Transform { position: bullet.at, rotation: stored_rotation(turn) };
+        let place = Transform { position: bullet.at, rotation: turn };
         if let Some(effect) = on_hit.makes {
             let turn = if on_hit.faces == Faces::Nowhere { Quat::IDENTITY } else { place.rotation };
             let place = Transform { rotation: turn, ..place };
@@ -626,5 +644,79 @@ impl Brawl {
         for (spawn_object, mut bullet, shooter) in called {
             spawn_object.go(self, stage, &mut bullet, shooter);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sf_maps::PhysicsSettings;
+    use sf_physics::math::{Vec3, vec3};
+    use sf_physics::unity::{look_along, stored_rotation};
+    use sf_stage::Stage;
+
+    use super::BulletState;
+    use crate::levels::MAP;
+    use crate::puppet::{GUN, ground, puppet};
+    use crate::{Anatomy, Brawl};
+
+    const ALONG: Vec3 = vec3(0.0, 0.0, 1.0);
+
+    fn someone_with(anatomy: Anatomy) -> (Stage, Brawl) {
+        let (mut stage, mut brawl) = (Stage::new(&PhysicsSettings::default()), Brawl::new(anatomy));
+        brawl.join(&mut stage, vec3(0.0, 40.0, -20.0));
+        (stage, brawl)
+    }
+
+    #[test]
+    fn a_shot_falls_silent_with_the_bullet_that_holds_its_speaker() {
+        let heard = |is_speaker_gone: bool| {
+            let mut anatomy = puppet();
+            let shot = Arc::make_mut(&mut anatomy.armory)[GUN].shot.as_mut().expect("a shot");
+            shot.flights = vec![shot.flights[0].clone(); 2];
+            shot.flight_with_the_speaker = Some(0);
+            let (mut stage, mut brawl) = someone_with(anatomy);
+            stage.add(&ground([0.0, 0.0, 2.5], [1.0, 50.0, 1.0]), None);
+            brawl.fire(&mut stage, 0, GUN, Vec3::ZERO, ALONG);
+            if is_speaker_gone {
+                brawl.volleys[0].bullets[0].state = BulletState::Gone;
+            }
+            (0..2).for_each(|_| brawl.move_bodies(&mut stage));
+            brawl.bursts.iter().map(|burst| burst.heard[0].is_some()).collect::<Vec<_>>()
+        };
+        assert_eq!((heard(false), heard(true)), (vec![true, true], vec![false]));
+    }
+
+    #[test]
+    fn a_map_that_came_on_after_a_shot_moves_after_it() {
+        let hits = |is_map_first: bool| {
+            let (mut stage, mut brawl) = someone_with(puppet());
+            let wall = ground([0.0, 0.0, 1.5], [1.0, 50.0, 1.0]);
+            if is_map_first {
+                brawl.enter(&mut stage, &wall);
+            }
+            brawl.fire(&mut stage, 0, GUN, Vec3::ZERO, ALONG);
+            if !is_map_first {
+                brawl.enter(&mut stage, &wall);
+            }
+            brawl.levels.get_mut(&MAP).expect("the map").slides_to = Some(vec3(0.0, 0.0, 90.0));
+            brawl.move_bodies(&mut stage);
+            brawl.bursts.len()
+        };
+        assert_eq!((hits(true), hits(false)), (0, 1));
+    }
+
+    #[test]
+    fn what_is_made_has_its_turn_rounded_once() {
+        let (mut stage, mut brawl) = someone_with(puppet());
+        let rounded = (1..40).map(|up| vec3(0.3, up as f32 * 0.1, 1.0)).filter(|toward| {
+            brawl.volleys.clear();
+            brawl.fire(&mut stage, 0, GUN, Vec3::ZERO, *toward);
+            let (asked, made) = (look_along(*toward), brawl.volleys[0].root.rotation);
+            assert_eq!(made, stored_rotation(asked));
+            made != asked
+        });
+        assert!(rounded.count() > 0);
     }
 }

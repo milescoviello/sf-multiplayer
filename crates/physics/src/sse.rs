@@ -86,6 +86,15 @@ pub fn relative(to: &Transform, of: &Transform) -> Transform {
     Transform { position: rotate(inverse, of.position - to.position), rotation: multiply(inverse, of.rotation) }
 }
 
+pub fn inverse(of: &Transform) -> Transform {
+    let position = turned_half(of.rotation, -of.position, -of.rotation.w) * 2.0;
+    Transform { position, rotation: of.rotation.conjugate() }
+}
+
+pub fn child(of: &Transform, own: &Transform) -> Transform {
+    Transform { position: point(of, own.position), rotation: multiply(of.rotation, own.rotation) }
+}
+
 pub fn point(of: &Transform, v: Vec3) -> Vec3 {
     turned_half(of.rotation, v, of.rotation.w) * 2.0 + of.position
 }

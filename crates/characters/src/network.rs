@@ -119,7 +119,7 @@ impl Brawl {
         own.play_one_shot(&mut stage.random, Clips::Throws, own.fighting.throws, 1.0);
         let in_the_hand = own.held.as_ref().map(|held| held.weapon);
         let spins = in_the_hand.is_some_and(|held| self.spins_when_thrown(held));
-        self.lay(stage, weapon, at, look_along(toward), Toss::Flies { by: player, aim, spins })
+        self.lay(stage, weapon, at, look_along(toward), Toss::thrown_by(player, aim, spins))
     }
 
     pub fn network_throw_an_empty_weapon(

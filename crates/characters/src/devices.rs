@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sf_maps::animation::Animator;
 use sf_maps::{CallAction, Makes, Part, Shake, Tree, UnityRandom};
 use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::unity::Object;
+use sf_physics::unity::{Object, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Frame, Happening, Level, Luck, Side, Stage, count_the_draws_of_a_copy};
 
@@ -146,6 +146,11 @@ impl Device {
     }
 }
 
+/// `Instantiate` rounds the turn it is given to unit length once more, also one that comes from another object.
+pub(crate) fn instantiated_at(Transform { position, rotation }: Transform) -> Transform {
+    Transform { position, rotation: stored_rotation(rotation) }
+}
+
 impl Brawl {
     pub fn make(&mut self, stage: &mut Stage, source: Source, root: Transform, by: Option<usize>) -> Option<u64> {
         self.make_from(stage, source, (root.position, root), by, Birth::default())
@@ -163,6 +168,7 @@ impl Brawl {
         if matches!(source, Source::Effect(_)) && self.fire_bullets(stage, source, root, (None, None), awakes.clone()) {
             return None;
         }
+        let root = instantiated_at(root);
         let makes = self.anatomy.makes.clone();
         let tree = tree(&makes, source)?;
         self.devices_made += 1;
@@ -235,21 +241,14 @@ impl Brawl {
         self.devices.values_mut().for_each(|device| device.glue = device.glue.or_else(|| Glue::of(&device.level)));
     }
 
-    pub(crate) fn push_the_devices(&mut self, stage: &mut Stage) {
-        for id in self
-            .devices
-            .keys()
-            .copied()
-            .filter(|id| !self.yet_to_begin.contains(&Thing::Device(*id)))
-            .collect::<Vec<_>>()
-        {
-            let Some(mut device) = self.devices.remove(&id) else { continue };
-            self.tell_who_is_who(&mut device.level);
-            device.level.before_the_step(stage);
-            self.devices.insert(id, device);
-            self.push_what_it_sticks_to(stage, id);
-            self.at_the_explosions(stage, id, |_| true, Explosion::fixed_update);
-        }
+    pub(crate) fn update_the_device(&mut self, stage: &mut Stage, id: u64) {
+        let Some(mut device) = self.devices.remove(&id) else { return };
+        self.tell_who_is_who(&mut device.level);
+        device.level.before_the_step(stage);
+        self.devices.insert(id, device);
+        self.push_what_it_sticks_to(stage, id);
+        self.at_the_explosions(stage, id, |_| true, Explosion::fixed_update);
+        self.update_the_black_hole(stage, id);
     }
 
     pub(crate) fn let_the_devices_follow(&mut self, stage: &Stage) {
@@ -293,18 +292,22 @@ impl Brawl {
         }
     }
 
-    /// The engine updates what a script makes from the next frame on.
-    pub(crate) fn pass_the_devices(&mut self, stage: &mut Stage, frame: Frame, made_before: u64) {
-        for id in self.devices.keys().copied().filter(|id| *id <= made_before).collect::<Vec<_>>() {
-            self.update_the_sticky_object(stage, id, frame.seconds);
-            let Some(mut device) = self.devices.remove(&id) else { continue };
-            self.tell_who_is_who(&mut device.level);
-            device.level.start_the_frame(stage, frame);
+    pub(crate) fn pass_the_device(&mut self, stage: &mut Stage, frame: Frame, id: u64) {
+        self.update_the_sticky_object(stage, id, frame.seconds);
+        let Some(mut device) = self.devices.remove(&id) else { return };
+        self.tell_who_is_who(&mut device.level);
+        device.level.start_the_frame(stage, frame);
+        self.devices.insert(id, device);
+        self.hear_the_device(stage, id);
+        self.charge_the_beams(stage, id, frame.seconds);
+        self.guide_the_snake(stage, id, frame.seconds);
+    }
+
+    pub(crate) fn go_on_with_the_devices(&mut self, stage: &mut Stage, made_before: u64) {
+        for id in self.devices.range(..=made_before).map(|(id, _)| *id).collect::<Vec<_>>() {
+            let Some(device) = self.devices.get_mut(&id) else { continue };
             device.level.go_on_after_the_updates(stage);
-            self.devices.insert(id, device);
             self.hear_the_device(stage, id);
-            self.charge_the_beams(stage, id, frame.seconds);
-            self.guide_the_snake(stage, id, frame.seconds);
         }
         self.note_what_the_devices_have();
     }

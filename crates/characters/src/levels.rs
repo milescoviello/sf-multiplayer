@@ -1,11 +1,11 @@
 use sf_maps::{Part, Tree};
 use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
-use sf_physics::unity::{pose_rotation, stored_rotation};
+use sf_physics::unity::pose_rotation;
 use sf_stage::{Frame, Happening, Level, Luck, People, Side, Stage};
 
 use crate::bomb_spawn::BombSpawn;
-use crate::devices::Source;
+use crate::devices::{Source, instantiated_at};
 use crate::fighter::{Brawl, Piece};
 use crate::killing_floor;
 
@@ -65,12 +65,11 @@ impl Brawl {
             let body = self.drop_from_the_sky(stage, weapon, place.position, place.rotation)?;
             return Some(Thing::Loose(body));
         }
-        let place = Transform { rotation: stored_rotation(place.rotation), ..place };
         if parts().any(|part| matches!(part, Part::Snake(_) | Part::BlackHole)) {
             return self.make(stage, Source::Spawned(spawnable), place, None).map(Thing::Device);
         }
         self.levels_spawned += 1;
-        let mut level = Level::build_at(stage, tree, &place, self.luck());
+        let mut level = Level::build_at(stage, tree, &instantiated_at(place), self.luck());
         level.awake(stage);
         self.levels.insert(self.levels_spawned, level);
         let made = Thing::Level(self.levels_spawned);

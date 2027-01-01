@@ -294,10 +294,10 @@ mod tests {
         let health =
             |brawl: &crate::Brawl| brawl.fighters.iter().map(|own| own.health_handler.health).collect::<Vec<_>>();
         stage.scene.layers_met.iter_mut().for_each(|met| *met &= !(1 << 18));
-        brawl.fighters[1].set_collision(&mut stage.scene, false);
+        brawl.fighters[1].set_collision(&mut stage, false);
         brawl.step(&mut stage);
         assert_eq!(health(&brawl), [100.0, 100.0]);
-        brawl.fighters[1].set_collision(&mut stage.scene, true);
+        brawl.fighters[1].set_collision(&mut stage, true);
         brawl.step(&mut stage);
         let [outside, inside] = [0, 1].map(|index| health(&brawl)[index]);
         assert!(outside > 99.0 && inside < 99.0, "{outside} and {inside}");
