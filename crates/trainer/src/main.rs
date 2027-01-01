@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use sf_trainer::bot::Bot;
-use sf_trainer::compare::{Score, compare};
+use sf_trainer::compare::{OnAMap, Score, compare};
 use sf_trainer::foresight::Foresight;
 use sf_trainer::head::Fighter;
 use sf_trainer::settings::Settings;
@@ -18,6 +18,7 @@ const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare
                      ONE and OTHER are FILE.bot, sparring, instinct, rivals, gunner, decisive:SHARPNESS:FILE.bot or, thinking at once or from \
                      MILLISECONDS before the decision as in the window, think: or late:MILLISECONDS:[IDEAS,FORCED_IDEAS,PLANS,TRIES,DECISIONS_AHEAD,DECISIONS_HELD,FRAMES_A_SECOND:]FILE.bot";
 const FIGHTS: usize = 1000;
+const WORST_MAPS: usize = 8;
 const SPARRING: &str = "sparring";
 const INSTINCT: &str = "instinct";
 const RIVALS: &str = "rivals";
@@ -114,11 +115,15 @@ fn fighter(name: &str) -> Result<Fighter, String> {
 
 fn compare_bots(data: &str, names: [&str; 2], fights: usize, frames_a_second: Option<f32>) -> Result<(), String> {
     let [one, other] = names.map(fighter);
-    let Score { wins, undecided, habits } = compare(&read(data)?, [&one?, &other?], fights, frames_a_second)?;
+    let score = compare(&read(data)?, [&one?, &other?], fights, frames_a_second)?;
+    let Score { wins, undecided, habits, .. } = score;
     let share = |count: usize| 100.0 * count as f64 / fights as f64;
     for ((name, wins), habits) in names.iter().zip(wins).zip(habits) {
         println!("{name}: {wins} wins, {:.1} %\n{habits}", share(wins));
     }
     println!("undecided: {undecided}, {:.1} %", share(undecided));
+    for (map, OnAMap { fights, won, died_by_itself }) in score.worst_maps(WORST_MAPS) {
+        println!("{map}: {} won {won} of {fights} and died {died_by_itself} times without an enemy", names[0]);
+    }
     Ok(())
 }

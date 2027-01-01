@@ -299,6 +299,9 @@ fn two_bots_are_compared_over_as_many_fights_as_asked() {
     let [newest, first] = [newest, first].map(|bot| Fighter::Bot(Arc::new(bot)));
     let score = compare(&files, [&newest, &first], 7, None).expect("a score");
     assert_eq!(score.wins.iter().sum::<usize>() + score.undecided, 7);
+    assert_eq!(score.maps.values().map(|map| map.fights).sum::<usize>(), 7);
+    assert_eq!(score.maps.values().map(|map| map.won).sum::<usize>(), score.wins[0]);
+    assert!(score.worst_maps(3).is_empty(), "seven fights say nothing about a map");
     assert_eq!(compare(&files, [&newest, &first], 7, None), Ok(score), "the same fights again");
 }
 

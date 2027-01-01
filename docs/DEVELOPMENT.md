@@ -149,7 +149,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   - **Matches:** a fight begins as a copy of one that has just begun on one of the game's maps, and new ones are prepared
     all the time. `[matches]` says how many have three or four players, other rules (health, regeneration, weapon rate,
     pickup with full hands, a part of the weapons) or a delay, and how many begin in a situation to practise: both or one
-    with a weapon, little health, or a weapon that falls between them. The bot sees the rules it plays with. Most fights
+    with a weapon, little health, or a weapon that falls between them. Maps on which the bot loses come up to nine times as often
+    as those on which it always wins. The bot sees the rules it plays with. Most fights
     have a frame rate of their own between the two of `frame_rates`, in part of them uneven, since the game moves a little
     differently at each.
   - **What a bot sees:** both bodies with the real direction of the weapon, what they did up to 20 decisions ago, its own
@@ -184,7 +185,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     rules, as in a window. This and not the reward says whether a training helped. Below each
     bot stands how it fights: kills, falls, weapons, shots, punches, blocks, damage with and without a weapon, the share
     of the time it holds one, and how far the aim is off when it shoots. A bot that wins without ever holding a weapon has
-    not learned the game. `sparring` in place of a file is a fighter written by hand that never learns, so bots of
+    not learned the game. At the end come the maps on which the first one did worst, and how often it died there without an enemy.
+    `sparring` in place of a file is a fighter written by hand that never learns, so bots of
     different trainings can be measured against the same opponent; `instinct` is a
     bot that has learned nothing yet and follows its rules, `rivals` draws another one for each fight, and `gunner`
     is the one that shoots from afar. `think:FILE.bot` is a bot that plays a dozen choices on

@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: bots that stop before a laser
+
+- A bot no longer runs into a laser that stands between it and its enemy.
+- Bots train more on the maps on which they lose.
+
 ## 2027-01-01: maps look right while they are played
 
 - In the client without Unity the trees and the moon on the Halloween maps move their eyes and mouths, as in the game.

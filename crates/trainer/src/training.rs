@@ -149,6 +149,9 @@ impl Training {
         for (bot, score) in &tally.against_older_bots {
             self.league.note(*bot, *score);
         }
+        for (map, lost) in &tally.lost_on {
+            self.starts.note(map, *lost);
+        }
         let samples: Vec<&Samples> = self.tables.iter().map(|table| &table.samples).collect();
         let decisions = samples.iter().map(|own| own.len() as u64).sum::<u64>();
         let lesson = self.learner.learn(&samples, &self.settings.learning, threads, &mut self.random);

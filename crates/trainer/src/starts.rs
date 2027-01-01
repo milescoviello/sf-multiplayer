@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::panic::catch_unwind;
 use std::sync::{Arc, Mutex};
 
@@ -13,11 +14,18 @@ pub const DEVICES: [Device; MAX_PLAYERS] =
 const FRAMES_UNTIL_SOMEONE_CAN_DIE: usize = 60;
 const LONGEST_WAY_TO_A_FIGHT_IN_FRAMES: usize = 60 * 60;
 
+const MOST_OFTEN: f32 = 1.8;
+
+pub fn map_of(game: &Game) -> String {
+    game.brawl.levels.values().map(|level| level.tree.name.as_str()).collect::<Vec<_>>().join(" ")
+}
+
 // The way to the next map cost two fifths of all frames, so a fight begins as a copy of one that has just begun.
 pub struct Starts {
     files: Arc<GameFiles>,
     of_each_count: Vec<Vec<Mutex<Game>>>,
     next: usize,
+    lost_on: BTreeMap<String, f32>,
 }
 
 struct Order {
@@ -68,8 +76,12 @@ impl Starts {
         let mut orders: Vec<Order> =
             each.map(|players| Order { players, seed: random.i32(..), made: Ok(None) }).collect();
         make(files, &mut orders, threads);
-        let mut own =
-            Self { files: Arc::clone(files), of_each_count: (0..=MAX_PLAYERS).map(|_| vec![]).collect(), next: 0 };
+        let mut own = Self {
+            files: Arc::clone(files),
+            of_each_count: (0..=MAX_PLAYERS).map(|_| vec![]).collect(),
+            next: 0,
+            lost_on: BTreeMap::new(),
+        };
         for order in orders {
             own.of_each_count[order.players].extend(order.made.ok().flatten().map(Mutex::new));
         }
@@ -99,8 +111,52 @@ impl Starts {
     pub fn choose(&self, players: usize, random: &mut fastrand::Rng) -> Result<Game, String> {
         let starts = self.of_each_count.get(players).filter(|starts| !starts.is_empty());
         let starts = starts.ok_or_else(|| format!("no fight for {players} players was prepared"))?;
-        let mut game = starts[random.usize(..starts.len())].lock().map_err(|error| error.to_string())?.clone();
-        game.stage.random = sf_maps::UnityRandom::new(random.i32(..));
-        Ok(game)
+        loop {
+            let start = starts[random.usize(..starts.len())].lock().map_err(|error| error.to_string())?;
+            if random.f32() * MOST_OFTEN < self.how_often(&map_of(&start)) {
+                let mut game = start.clone();
+                game.stage.random = sf_maps::UnityRandom::new(random.i32(..));
+                return Ok(game);
+            }
+        }
+    }
+
+    // Played as often as the other 97, a map on which the best bot ran into a laser in 74 % of its fights got a hundredth of the
+    // training.
+    fn how_often(&self, map: &str) -> f32 {
+        const AT_LEAST: f32 = 0.2;
+        const USUALLY_LOST: f32 = 0.3;
+        let lost = self.lost_on.get(map).copied().unwrap_or(USUALLY_LOST);
+        AT_LEAST + (MOST_OFTEN - AT_LEAST) * lost.powf(1.5)
+    }
+
+    pub fn note(&mut self, map: &str, lost: f32) {
+        const OF_THE_LAST_FIGHT: f32 = 0.05;
+        const AT_FIRST: f32 = 0.3;
+        let known = self.lost_on.entry(map.to_string()).or_insert(AT_FIRST);
+        *known += OF_THE_LAST_FIGHT * (lost - *known);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sf_game::invented::files;
+
+    use super::{Starts, map_of};
+
+    #[test]
+    fn a_map_that_is_lost_comes_more_often_and_every_map_comes() {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let mut starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, random).expect("starts");
+        let map = map_of(&starts.choose(2, random).expect("a fight"));
+        let usual = starts.how_often(&map);
+        (0..60).for_each(|_| starts.note(&map, 1.0));
+        let when_lost = starts.how_often(&map);
+        (0..200).for_each(|_| starts.note(&map, 0.0));
+        let when_won = starts.how_often(&map);
+        assert!(when_lost > 2.5 * usual && usual > 1.5 * when_won && when_won > 0.1, "{when_lost} {usual} {when_won}");
+        assert!(starts.choose(2, random).is_ok());
     }
 }

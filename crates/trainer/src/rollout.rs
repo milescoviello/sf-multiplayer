@@ -7,11 +7,12 @@ use crate::arena::{Arena, Ending, no_aims};
 use crate::habits::Habits;
 use crate::league::{League, OlderBot};
 use crate::network::{Activations, Network, Sparse};
+use crate::outcome::died_by_itself;
 use crate::rivals::Rival;
 use crate::settings::{LeagueSettings, Settings};
 use crate::sight::FEATURES;
 use crate::sparring::sparring;
-use crate::starts::Starts;
+use crate::starts::{Starts, map_of};
 
 #[derive(Clone, Debug, Default)]
 pub struct Samples {
@@ -74,6 +75,7 @@ pub struct Tally {
     pub against_older_bots: Vec<(u64, f32)>,
     pub against_the_fixed_opponent: Vec<f32>,
     pub against_rivals: Vec<f32>,
+    pub lost_on: Vec<(String, f32)>,
     pub habits: Habits,
 }
 
@@ -86,6 +88,7 @@ impl Tally {
         self.against_older_bots.extend(other.against_older_bots);
         self.against_the_fixed_opponent.extend(other.against_the_fixed_opponent);
         self.against_rivals.extend(other.against_rivals);
+        self.lost_on.extend(other.lost_on);
         self.habits.add(&other.habits);
     }
 }
@@ -240,6 +243,13 @@ impl Table {
                 Opponent::Fixed => tally.against_the_fixed_opponent.push(score),
                 Opponent::Rivals(_) => tally.against_rivals.push(score),
             }
+            let lost = match &self.opponent {
+                Opponent::Itself => {
+                    f32::from(u8::from((0..players).any(|seat| died_by_itself(&self.arena.game, seat))))
+                }
+                _ => 1.0 - score,
+            };
+            tally.lost_on.push((map_of(&self.arena.game), lost));
             self.opponent = Opponent::choose(league, &settings.league, players, &mut self.random);
             self.seat_of_the_learner = self.random.usize(..players);
             self.arena.begin_again(starts)?;

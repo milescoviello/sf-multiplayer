@@ -36,6 +36,12 @@ pub fn winner(game: &Game) -> Option<Option<usize>> {
     })
 }
 
+pub fn died_by_itself(game: &Game, seat: usize) -> bool {
+    let fighter = fighter_in(game, seat);
+    let own = game.controller_handler.players[seat].fighter;
+    fighter.info.is_dead && fighter.controller.damager.is_none_or(|damager| damager == own)
+}
+
 impl Before {
     pub fn of(game: &Game) -> Self {
         let seats = (0..game.controller_handler.players.len()).map(|seat| {
