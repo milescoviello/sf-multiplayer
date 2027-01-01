@@ -26,6 +26,8 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
 - **Count enough fights.** 1,000 fights are off by up to 3 points, 100 by up to 10.
 - **Look at fights of three and four as well.** Rules that knew only the nearest enemy left a bot without a guard against the
   one who shot at it from behind another.
+- **Play with the numbers of a real player.** The rounds written down said 66 to 518 frames a second, 361 in the middle, while the
+  futures stopped at 120 and every test ran at 240.
 - **People decide.** Every fight a player joins is written to `FOLDER/fights`. How a person wins is worth more than any score
   against a scripted fighter.
 - **Test several frame rates,** from 20 to 1,000 and uneven ones. There is no usual one.
@@ -119,6 +121,7 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | From what happens now instead of a guess of the next decision, 33 ms ahead | 86 : 34 |
 | The same, but 12 ms ahead, as in the window | 44 : 55 |
 | Futures at the 240 frames a second of the game instead of 120, for 8 % more time | 77 : 42 |
+| In a game at 400, futures at 400 instead of 240, for 12 % more time | 67 : 47 |
 | Four ideas of its own for 8 decisions instead of eight for 12, in half the time | 80 : 66 |
 | Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
 

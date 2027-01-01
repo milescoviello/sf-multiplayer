@@ -96,7 +96,7 @@ impl Pilots {
     }
 
     fn arena_around(&mut self, game: &Game) -> Arena {
-        const FEWEST_SECONDS: f32 = 1.0 / 360.0;
+        const FEWEST_SECONDS: f32 = 1.0 / 1000.0;
         let frames_a_second = 1.0 / self.seconds_per_frame.max(FEWEST_SECONDS);
         Arena::around(game.clone(), &self.settings, self.eyes.clone(), frames_a_second, self.random.u64(..))
     }

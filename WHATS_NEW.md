@@ -8,6 +8,13 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The ring of the ring gun, grenades and explosions go on when a round ends, as in the game: only what the game marks goes with
   the map. Everything a gun had made shrank away.
 
+## 2027-01-01: bots that know the rules of the match
+
+- A bot in the window knows how much health everybody has, how often weapons fall and which ones are off. It thought that every
+  match has the usual rules.
+- It thinks ahead at the frame rate of the window also above 240 frames a second.
+- Bots train against somebody who lets the others fight and comes for the one that is left.
+
 ## 2027-01-01: trails as long as in the game
 
 - In the client without Unity the trail behind a bullet has the length and the thickness of the game's. It was too thin, and

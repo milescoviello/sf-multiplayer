@@ -53,7 +53,7 @@ impl Default for Foresight {
             decisions_ahead: 8,
             decisions_held: 1,
             threads: 1,
-            most_frames_a_second: 240.0,
+            most_frames_a_second: 1000.0,
         }
     }
 }

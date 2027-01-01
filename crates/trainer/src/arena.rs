@@ -82,8 +82,8 @@ impl Arena {
         let players = game.controller_handler.players.len();
         Self {
             settings: *settings,
+            rules: Rules::of(&game, Pace { frames_a_second, unevenness: 0.0 }),
             game,
-            rules: Rules { pace: Pace { frames_a_second, unevenness: 0.0 }, ..Rules::default() },
             players,
             random: fastrand::Rng::with_seed(seed),
             waiting: vec![VecDeque::new(); players],
