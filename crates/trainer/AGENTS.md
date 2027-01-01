@@ -118,18 +118,24 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 | Others that follow the instinct in every second try | 60 : 36 |
 | From what happens now instead of a guess of the next decision, 33 ms ahead | 86 : 34 |
 | The same, but 12 ms ahead, as in the window | 44 : 55 |
+| Futures at the 240 frames a second of the game instead of 120, for 8 % more time | 77 : 42 |
+| Four ideas of its own for 8 decisions instead of eight for 12, in half the time | 80 : 66 |
 | Plans that ride the recoil, with such a gun at the start, 240 fights each | 94.6 % won instead of 90.0, 1.2 falls instead of 4.2 |
 
 ## Tried, and it brought nothing
 
 - A second round of tries for the best ideas when thinking ahead: twice the time, the same wins.
-- Futures at 60 frames a second in a game that runs at 240: 67 % instead of 78 %.
+- Futures at 60 frames a second in a game that runs at 240: 67 % instead of 78 %. Frames are cheap, because the physics has steps of
+  its own, and for the same reason a training does not get faster without the fights at 1,000 frames a second.
+- Changing its mind in the middle of a decision: 44 to 54, and 50 to 50 or 44 to 55 when the other idea had to be clearly better. It
+  broke off half of its blocks. Some credit for the plan it follows already: 62 to 57.
+- A network of 512 x 512 instead of 256 x 256, widened so that it played the same at first: 50.0 to 49.5 % after 2.5 hours.
 - An extra taste for weapons when thinking ahead, and an aim that never leaves the enemy: no difference.
 - Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it.
 - Against a gun: a block toward the barrel instead of the aim, toward the bullet in flight, let go for one frame instead of a
   decision, or never let go too early. 66 to 68 % each, like without.
-- Thinking ahead for 0.6 or 0.27 s instead of 0.4, four tries instead of two, or drawing its own moves more decisively: 47 to 51
-  of 100 fights each.
+- Thinking ahead for 0.4 s instead of 0.27 with exact futures: 56 to 64. Before that, 0.6 or 0.27 s instead of 0.4, four
+  tries instead of two, or drawing its own moves more decisively: 47 to 51 of 100 fights each.
 - Throwing a gun at the own feet instead of firing its last bullet, to take it again with a full magazine: 48.5 instead of 48.9 %.
   Bots seldom empty one.
 - Plans in two parts, like away first and then at the enemy: 47 of 100. Three more plans, for a weapon at any price, up and away,
