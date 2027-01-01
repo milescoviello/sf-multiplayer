@@ -790,6 +790,8 @@ impl Viewer {
     }
 
     fn restart(&mut self) -> Result<(), Box<dyn Error>> {
+        self.online.iter_mut().try_for_each(Online::restart)?;
+        self.local_match.iter_mut().for_each(|own| own.game.restart_game());
         (self.online, self.level) = (None, 0);
         self.local_match = Some(LocalMatch::open(&mut self.art, &self.game_data)?);
         self.hang_the_menu()?;
