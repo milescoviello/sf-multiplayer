@@ -31,6 +31,10 @@ hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.m
   futures stopped at 120 and every test ran at 240.
 - **People decide.** Every fight a player joins is written to `FOLDER/fights`. How a person wins is worth more than any score
   against a scripted fighter.
+- **Ask the recorded fights what a person does,** before a bot assumes it. 22,705 moments of 76 fights: a person stands in 43 % of them,
+  goes where the instinct would in 31 %, and presses the button for a punch in 4.5 % of all decisions. After 0.27 s they are 0.9
+  away from where they would have gone on to, and 2.3 from where the instinct would have gone. So in every second future people go
+  on as they do (`Choice::of_somebody_who_goes_on`), and bots follow the instinct.
 - **Test several frame rates,** from 20 to 1,000 and uneven ones. There is no usual one.
 - **A decision has 33 ms.** One that comes later is lost, and the bot falls back on what the network does without thinking. It
   begins as late as it can, so that it plans from what really happens and not from a guess.
@@ -168,6 +172,8 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 - Changing its mind in the middle of a decision: 44 to 54, and 50 to 50 or 44 to 55 when the other idea had to be clearly better. It
   broke off half of its blocks. Some credit for the plan it follows already: 363 to 323 in all, in
   fights with three sizes of it, and none of them clearly ahead.
+- Own futures that go on by the instinct in every second try instead of by the network: 115 to 121.
+- More of the instinct in the first choices of a trained network (0.72 to 0.94 instead of 0.6): 83.9 to 84.5 %, like before.
 - A network of 512 x 512 instead of 256 x 256, widened so that it played the same at first: 50.0 to 49.5 % after 2.5 hours.
 - An extra taste for weapons when thinking ahead, and an aim that never leaves the enemy: no difference.
 - Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it.

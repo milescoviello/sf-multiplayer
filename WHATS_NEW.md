@@ -8,6 +8,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - In the client without Unity, the snow on the winter and christmas maps melts on the ground from the first moment on, as in
   the game. Up to a third too many flakes were in the air when a map came in. These maps are also drawn faster.
 
+## 2027-01-01: bots expect people to be people
+
+- When a bot thinks ahead, it expected a player to run and punch like a bot. Now half of what it thinks through has the player go
+  on with what they are doing. In recorded fights that was more than twice as close to where people really went.
+
 ## 2027-01-01: maps with many chains arrive smoothly
 
 - The maps with many hanging platforms no longer stop the picture for a moment when they slide in. The worst frame of Lava9 is
