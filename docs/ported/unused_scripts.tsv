@@ -272,11 +272,6 @@ AddForceByRay.Start	inline	crates/unused-scripts/src/touches.rs::AddForceByRay::
 AddForceByRay.Update	port	crates/unused-scripts/src/touches.rs::AddForceByRay::update		recorded in crates/game/tests/scripts/answers.tsv#AddForceByRay
 AddJoints..ctor	port	crates/unused-scripts/src/touches.rs::AddJoints::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#AddJoints
 AddJoints.Start	port	crates/unused-scripts/src/touches.rs::AddJoints::start		recorded in crates/game/tests/scripts/answers.tsv#AddJoints
-AttachObject.Start	inline	crates/unused-scripts/src/touches.rs::AttachObject::attach	the caller knows the body and the line	recorded in crates/game/tests/scripts/answers.tsv#AttachObject
-AttachObject.Attach	port	crates/unused-scripts/src/touches.rs::AttachObject::attach		recorded in crates/game/tests/scripts/answers.tsv#AttachObject
-AttachObject.Update	port	crates/unused-scripts/src/touches.rs::AttachObject::update		recorded in crates/game/tests/scripts/answers.tsv#AttachObject
-BluntCollision.Start	inline	crates/unused-scripts/src/touches.rs::BluntCollision::on_collision_enter	the team is handed in	recorded in crates/game/tests/scripts/answers.tsv#BluntCollision
-BluntCollision.OnCollisionEnter	port	crates/unused-scripts/src/touches.rs::BluntCollision::on_collision_enter		recorded in crates/game/tests/scripts/answers.tsv#BluntCollision
 CollisionParticle.Start	inline	crates/unused-scripts/src/touches.rs::CollisionParticle::on_collision_stay	the caller knows the particles	recorded in crates/game/tests/scripts/answers.tsv#CollisionParticle
 CollisionParticle.Update	port	crates/unused-scripts/src/touches.rs::CollisionParticle::update		recorded in crates/game/tests/scripts/answers.tsv#CollisionParticle
 CollisionParticle.OnCollisionStay	port	crates/unused-scripts/src/touches.rs::CollisionParticle::on_collision_stay		recorded in crates/game/tests/scripts/answers.tsv#CollisionParticle

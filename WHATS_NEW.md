@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: the ball and chain holds who it hits
+
+- The ball of the ball launcher chains the first player it hits to itself, as in the game. It only bumped into players.
+- The last shot of a gun exists before the empty gun falls, and somebody who carries a gun to the next map keeps the things
+  around in the game's order. Snakes, glue and balls then move bit for bit as in the game.
+- The needle gun plays its first sound, and what the glue lets go of flies on from where it was torn off.
+- When a round ends in slow motion, snakes and balls shrink from where they are seen. They jumped ahead a little.
+
 ## 2027-01-01: parts of a map lie as in the game
 
 - In the client without Unity, parts of a map that lie at the same depth cover each other as in the game also in a match of

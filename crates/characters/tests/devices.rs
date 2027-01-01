@@ -371,6 +371,46 @@ fn glue_holds_what_touches_it_until_it_is_pulled_too_hard() {
     assert!(torn > 0.3, "{torn}");
 }
 
+#[test]
+fn a_ball_chains_the_first_it_hits_but_never_who_shot_it() {
+    let chain =
+        [Part::BluntCollision { special_effect: "Attach".into() }, Part::AttachObject { limit: 0.3, spring: 0.0 }];
+    let ball = tree(vec![node(None, [0.0; 3], ball(1500.0).into_iter().chain(chain).collect())]);
+    let makes = Makes { effects: vec![ball], ..Makes::default() };
+    let rises_after_a_hit_by = |shooter: usize| {
+        let mut field = Field::new(makes.clone(), &[0.0, 20.0]);
+        let at = field.torso(0);
+        field.make(Source::Effect(0), at + vec3(0.0, 0.0, 0.4), Some(shooter));
+        field.pass(5);
+        let torso = field.brawl.fighters[0].bodies[Limb::Torso as usize];
+        field.stage.scene.bodies[torso].kick = vec3(0.0, 40.0, 0.0);
+        field.pass(12);
+        field.torso(0).y - at.y
+    };
+    let [free, chained] = [0, 1].map(rises_after_a_hit_by);
+    assert!(free > chained * 3.0, "{free} {chained}");
+}
+
+#[test]
+fn what_shrinks_in_slow_motion_goes_on_from_where_it_was_shown() {
+    let parts = ball(5.0).into_iter().chain([Part::RemovedOnLevelChange]).collect();
+    let makes = Makes { effects: vec![tree(vec![node(None, [0.0; 3], parts)])], ..Makes::default() };
+    let mut field = Field::new(makes, &[0.0]);
+    let id = field.make(Source::Effect(0), vec3(0.0, 9.0, 5.0), None);
+    field.stage.scene.smooth_every_object();
+    let body = field.brawl.devices[&id].level.bodies().next().expect("a ball");
+    let height = |field: &Field| field.stage.scene.bodies[body].pose().position.y;
+    field.brawl.step(&mut field.stage);
+    let before = height(&field);
+    field.brawl.step(&mut field.stage);
+    let after = height(&field);
+    field.brawl.show_objects_between_steps(&mut field.stage, 0.25);
+    field.brawl.shrink_what_goes_with_the_level(&mut field.stage);
+    field.brawl.every_frame(&mut field.stage, MOMENT);
+    let shown = before * 0.75 + after * 0.25;
+    assert!((height(&field) - shown).abs() < 1e-5, "{before} {after} {}", height(&field));
+}
+
 fn hole() -> Makes {
     let key = |time: f32, value: f32| Key { time, value, slope_in: 0.0, slope_out: 0.0 };
     let grows = CodeAnimation {

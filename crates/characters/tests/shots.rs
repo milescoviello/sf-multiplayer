@@ -305,6 +305,34 @@ fn online_a_shot_pushes_a_crate_only_where_its_shooter_plays() {
     assert_eq!(shot_by(true), (0.0, None));
 }
 
+fn range_with_a_shot_of(nodes: Vec<Node>) -> Range {
+    let mut shots = vec![None; GUN];
+    shots.push(Some(Tree { name: "pumpkin".into(), nodes }));
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    stage.add(&ground([0.0, 0.0, 3.0], [1.0, 50.0, 1.0]), None);
+    let mut brawl = Brawl::new(puppet().with_makes(Makes { shots, ..Makes::default() }));
+    brawl.join(&mut stage, vec3(0.0, 40.0, -20.0));
+    Range { stage, brawl }
+}
+
+#[test]
+fn a_shot_with_a_random_clip_draws_it_as_it_is_fired() {
+    let impact =
+        Impact { never_stops: false, removed_after: None, makes: None, calls: vec![], faces: Faces::default() };
+    let nodes_with = |clip: Option<Part>| {
+        vec![node(None, clip.into_iter().collect()), node(Some(0), vec![Part::Impact(impact.clone())])]
+    };
+    let [(none, mut dice), (clip, after_it)] =
+        [None, Some(Part::PlayRandomClip { clips: 1000, enabled: true })].map(|clip| {
+            let mut range = range_with_a_shot_of(nodes_with(clip));
+            range.brawl.fire(&mut range.stage, 0, GUN, Vec3::ZERO, ALONG);
+            (range.brawl.volleys[0].clip_at_the_start, range.stage.random)
+        });
+    assert!(none.is_none() && clip.is_some_and(|clip| clip < 1000), "{none:?} {clip:?}");
+    dice.next_state();
+    assert_eq!(after_it.state(), dice.state());
+}
+
 #[test]
 fn a_clip_that_a_hit_in_a_step_switches_on_is_drawn_once_in_the_frame_of_the_step() {
     let hit = Impact {
@@ -316,13 +344,7 @@ fn a_clip_that_a_hit_in_a_step_switches_on_is_drawn_once_in_the_frame_of_the_ste
     };
     let clip = Part::PlayRandomClip { clips: 3, enabled: false };
     let nodes = vec![node(None, vec![]), node(Some(0), vec![Part::Impact(hit), clip])];
-    let mut shots = vec![None; GUN];
-    shots.push(Some(Tree { name: "pumpkin".into(), nodes }));
-    let mut stage = Stage::new(&PhysicsSettings::default());
-    stage.add(&ground([0.0, 0.0, 3.0], [1.0, 50.0, 1.0]), None);
-    let mut brawl = Brawl::new(puppet().with_makes(Makes { shots, ..Makes::default() }));
-    brawl.join(&mut stage, vec3(0.0, 40.0, -20.0));
-    let mut range = Range { stage, brawl };
+    let mut range = range_with_a_shot_of(nodes);
     range.brawl.fire(&mut range.stage, 0, GUN, Vec3::ZERO, ALONG);
     for _ in 0..30 {
         let mut dice = range.stage.random.clone();

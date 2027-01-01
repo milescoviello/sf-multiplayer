@@ -143,6 +143,14 @@ impl Sight {
         });
     }
 
+    pub fn start_with(&self, seen: &mut Seen, clip: usize) {
+        if let Some((own, sound)) =
+            self.one_shots.iter().find(|own| own.at_the_start).and_then(|own| Some((own, own.clips.get(clip)?)))
+        {
+            seen.say(self, own.source, sound);
+        }
+    }
+
     pub fn play_a_late_clip(&self, seen: &mut Seen, thing: u64, clip: usize) {
         let late = self.one_shots.iter().find(|own| !own.at_the_start && own.clips.len() > clip);
         if let Some(own) = late {

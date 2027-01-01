@@ -159,8 +159,14 @@ impl Chains {
         self.pulled.retain(|branch| self.hinges[branch.joint].is_pulled);
     }
 
-    pub fn project(&self, joints: &[Joint], frames_in_centers: &[[Transform; 2]], places: &mut [Transform]) {
-        for Branch { body, joint } in &self.pulled {
+    pub fn project(
+        &self,
+        joints: &[Joint],
+        frames_in_centers: &[[Transform; 2]],
+        places: &mut [Transform],
+        holds: impl Fn(usize) -> bool,
+    ) {
+        for Branch { body, joint } in self.pulled.iter().filter(|branch| holds(branch.joint)) {
             let (own, frames) = (&joints[*joint], &frames_in_centers[*joint]);
             let Some(farthest) = own.projection_distance else { continue };
             let at = own.bodies.map(|body| body.map_or(Transform::IDENTITY, |body| places[body]));

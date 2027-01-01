@@ -77,6 +77,17 @@ impl Brawl {
         shots: Vec<NetworkShot>,
         weapon_after: Option<usize>,
     ) {
+        self.start_firing(stage, player, shots, weapon_after);
+        self.make_what_was_shot(stage, player);
+    }
+
+    pub(crate) fn start_firing(
+        &mut self,
+        stage: &mut Stage,
+        player: usize,
+        shots: Vec<NetworkShot>,
+        weapon_after: Option<usize>,
+    ) {
         if shots.is_empty() {
             Fighting::attack(&mut self.fighters[player], &self.anatomy, stage);
             self.lay_down_what_was_tossed(stage);

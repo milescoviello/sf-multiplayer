@@ -1,6 +1,6 @@
 //! One in a thousand of the engine's own sines is not the nearest float, so a better function gives other bits.
 
-use std::f64::consts::{FRAC_2_PI, FRAC_PI_4};
+use std::f64::consts::{FRAC_2_PI, FRAC_PI_2, FRAC_PI_4, PI};
 
 const SINE: [f64; 4] = [-1.0 / 6.0, 1.0 / 120.0, -1.0 / 5040.0, f64::from_bits(0x3ec7_1de3_a556_c734)];
 const COSINE: [f64; 4] =
@@ -145,4 +145,40 @@ pub fn arc_sine(share: f32) -> f32 {
         EIGHTH_OF_A_TURN - (part - (EIGHTH_OF_A_TURN - cut * 2.0))
     };
     found.copysign(share)
+}
+
+pub fn arc_cosine(share: f32) -> f32 {
+    const SMALLEST: f32 = 1.0 / 67_108_864.0;
+    const LOST: f64 = f64::from_bits(0x3c91_a626_3314_5c07);
+    let y = share.abs();
+    if y < SMALLEST {
+        return std::f32::consts::FRAC_PI_2;
+    }
+    if y >= 1.0 {
+        return if share > 0.0 { 0.0 } else { std::f32::consts::PI };
+    }
+    if y < 0.5 {
+        let part = f64::from(arc_fraction(y * y) * share);
+        return (FRAC_PI_2 - (f64::from(share) - (LOST - part))) as f32;
+    }
+    let squared = (1.0 - y) * 0.5;
+    let root = squared.sqrt();
+    let fraction = arc_fraction(squared);
+    if share < 0.0 {
+        return (PI - ((f64::from(fraction * root) - LOST) + f64::from(root)) * 2.0) as f32;
+    }
+    let cut = head(root);
+    ((squared - cut * cut) / (cut + root)) * 2.0 + root * 2.0 * fraction + cut * 2.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::arc_cosine;
+
+    #[test]
+    fn some_arc_cosines_are_one_bit_beside_the_nearest_float() {
+        for (share, found) in [(0x3f09_374c, 0x3f80_a744), (0x3f16_2d0e, 0x3f71_a42a), (0x3f2a_9fbe, 0x3f57_5eee)] {
+            assert_eq!(arc_cosine(f32::from_bits(share)).to_bits(), found);
+        }
+    }
 }

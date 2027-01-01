@@ -245,6 +245,7 @@ fn shot() -> Shot {
         seconds: 5.0,
         shakes_at_start: vec![],
         draws_when_awake: vec![],
+        clips_at_the_start: 0,
         shells_fly_for: 0.0,
         solid: None,
         goes_with_the_level: false,

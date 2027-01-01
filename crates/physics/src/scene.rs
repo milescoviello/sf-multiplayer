@@ -356,14 +356,17 @@ impl Scene {
             };
             body.sleep.count_down(&moving, &body.center_to_world, self.settings.sleep_threshold, step_seconds);
         }
+        for _ in 0..velocity_iterations {
+            constraints.solver.solve(&mut motions, true);
+        }
+        self.pulls.clear();
+        let pulls = constraints.solver.pulls();
+        self.pulls.extend(pulls.map(|(joint, pull)| (self.joint_ids[joint], pull.magnitude() / step_seconds)));
         self.project_joints(&constraints.frames_in_centers);
         self.reach_the_targets();
         self.index_after_a_step();
         self.note_touches();
         self.find_pairs_after_the_step();
-        for _ in 0..velocity_iterations {
-            constraints.solver.solve(&mut motions, true);
-        }
         for (id, body) in self.bodies.iter_mut().enumerate() {
             if !body.sleep.asleep && !body.is_kinematic {
                 let motion = motions.of(id);
@@ -384,9 +387,6 @@ impl Scene {
         self.show_who_was_woken();
         self.forget_who_sleeps();
         self.wake_who_was_left();
-        self.pulls.clear();
-        let pulls = constraints.solver.pulls();
-        self.pulls.extend(pulls.map(|(joint, pull)| (self.joint_ids[joint], pull.magnitude() / step_seconds)));
         for Touch { keys, patches } in constraints.solver.take_touches() {
             for key in keys {
                 if let Some(pair) = self.pairs.get_mut(&key) {
@@ -423,7 +423,10 @@ impl Scene {
         };
         chains.follow(self.joints.iter().map(hinge), self.bodies.len());
         let mut places: Vec<Transform> = self.bodies.iter().map(|body| body.center_to_world).collect();
-        chains.project(&self.joints, frames_in_centers, &mut places);
+        let holds = |joint: usize| {
+            self.joints[joint].break_force.is_none_or(|most| self.pull_on(self.joint_ids[joint]) <= most)
+        };
+        chains.project(&self.joints, frames_in_centers, &mut places, holds);
         self.chains = chains;
         for (body, place) in self.bodies.iter_mut().zip(places) {
             body.center_to_world = place;
@@ -865,6 +868,7 @@ impl Scene {
         let mut changed = self.groups.drop_links(&lost);
         changed.extend(passing.iter().flat_map(|link| link.bodies).flatten().chain(met_and_gone.iter().copied()));
         self.groups.remove_bodies(&self.leaving_bodies);
+        self.groups.make_ids();
         self.groups.connect(&links);
         if is_first_this_step {
             let is_led = |body: usize| self.targets.contains_key(&body) || self.settling.contains_key(&body);
