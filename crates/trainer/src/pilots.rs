@@ -81,7 +81,9 @@ impl Pilots {
         let acts =
             self.choices.iter().zip(&self.aims).take(self.heads.len().min(game.controller_handler.players.len()));
         acts.enumerate()
-            .map(|(seat, (choice, aims))| choice.input(aims, is_first_frame, Hands::of(game, seat)))
+            .map(|(seat, (choice, aims))| {
+                choice.input(aims, is_first_frame, Hands::of(game, seat, self.seconds_per_frame))
+            })
             .collect()
     }
 
@@ -91,7 +93,7 @@ impl Pilots {
             self.decide(game, std::iter::once((0, seat)));
         }
         self.look_ahead(game, (0, seat), is_first_frame);
-        self.choices[seat].input(&self.aims[seat], is_first_frame, Hands::of(game, seat))
+        self.choices[seat].input(&self.aims[seat], is_first_frame, Hands::of(game, seat, self.seconds_per_frame))
     }
 
     fn look_ahead(&mut self, game: &Game, (head, seat): (usize, usize), is_new: bool) {

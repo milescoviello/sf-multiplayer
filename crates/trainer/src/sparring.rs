@@ -2,7 +2,7 @@ use sf_characters::BulletState;
 use sf_game::Game;
 use sf_physics::math::Vec3;
 
-use crate::actions::Choice;
+use crate::actions::{Choice, THROWS_LIKE_A_BEGINNER};
 use crate::aim::{Aims, BULLET, NEAREST_ENEMY, TO_THE_LEFT, TO_THE_RIGHT, aims, guard_like_a_beginner, living_enemies};
 use crate::eyes::Eyes;
 use crate::instinct::{LEFT, RIGHT, ahead, length};
@@ -71,7 +71,7 @@ fn choose(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         0,
         u8::from(is_wall || is_gap || way[0] > 0.5),
         u8::from(attacks && !blocks),
-        u8::from(throws),
+        THROWS_LIKE_A_BEGINNER * u8::from(throws),
         u8::from(blocks),
         target as u8,
         0,

@@ -78,7 +78,7 @@ pub fn dodge(game: &Game, view: &View, seat: usize, Choice(mut acts): Choice) ->
     let lands_safely = !below.is_deadly && below.distance < DEEPEST_FALL;
     let counts = |danger: &&Solid| danger.is_on && (lands_safely || danger.moves());
     let is_near = |danger: &&Solid| (danger.nearest_to(runner.at) - runner.at).magnitude() < NEAR;
-    let dangers: Vec<&Solid> = view.dangers.iter().filter(counts).filter(is_near).collect();
+    let dangers: Vec<&Solid> = view.dangers.iter().filter(counts).chain(&view.thrown).filter(is_near).collect();
     let wish = [acts[ACROSS], acts[JUMPS]];
     let harm = |way: [u8; 2]| runner.seconds_until_harm(&dangers, way);
     if dangers.is_empty() || harm(wish) > LOOKS_AHEAD_SECONDS {

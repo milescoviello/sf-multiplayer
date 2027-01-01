@@ -57,6 +57,7 @@ pub struct View {
     pub is_clear: Vec<[bool; MAX_PLAYERS]>,
     pub things: Vec<Thing>,
     pub dangers: Vec<Solid>,
+    pub thrown: Vec<Solid>,
 }
 
 enum Asks {
@@ -200,6 +201,7 @@ impl View {
             is_clear: vec![[true; MAX_PLAYERS]; players],
             things,
             dangers,
+            thrown: thrown(game),
             lines_of_fire: vec![[LineOfFire::Blocked; MAX_PLAYERS]; players],
         };
         own.cast(game, &hips, &is_a_player);
@@ -358,6 +360,17 @@ fn things(game: &Game, is_a_player: &[bool]) -> Vec<Thing> {
         });
     }
     things
+}
+
+fn thrown(game: &Game) -> Vec<Solid> {
+    const HALF_A_WEAPON: f32 = 0.5;
+    let flying = game.brawl.loose.iter().filter(|(_, loose)| loose.pick_up.is_flying()).map(|(body, _)| {
+        let body = &game.stage.scene.bodies[*body];
+        let place = Transform { position: body.center_to_world.position, rotation: Quat::IDENTITY };
+        let form = Form::Sphere { radius: HALF_A_WEAPON };
+        Solid { form, place, velocity: body.velocity, is_on: true, was_at: None }
+    });
+    flying.collect()
 }
 
 fn dangers(game: &Game) -> Vec<Solid> {
