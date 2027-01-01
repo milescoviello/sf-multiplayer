@@ -13,7 +13,7 @@ pub use crate::rotations::{
 use crate::scene::Form;
 use crate::sse::{reciprocal_estimate, reciprocal_root_estimate};
 
-const LEAST_HEIGHT: f32 = 1e-5;
+const LEAST_LENGTH: f32 = 1e-5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Local {
@@ -191,12 +191,16 @@ pub fn form(object: &Object, outline: Outline) -> Form {
     let scale = object.scale();
     let [x, y, z] = [scale.x, scale.y, scale.z].map(f32::abs);
     match outline {
-        Outline::Box { size } => Form::Box { half: size.map(f32::abs).multiply(vec3(x, y, z)) * 0.5 },
-        Outline::Sphere { radius } => Form::Sphere { radius: radius * x.max(y).max(z) },
+        Outline::Box { size } => {
+            let half = size.map(f32::abs).multiply(vec3(x, y, z)) * 0.5;
+            Form::Box { half: half.map(|half| half.max(f32::EPSILON)) }
+        }
+        Outline::Sphere { radius } => Form::Sphere { radius: (radius * x.max(y).max(z)).max(LEAST_LENGTH) },
         // A quirk of Unity: whatever the direction, the height follows the y scale and the radius the other two.
         Outline::Capsule { radius, height, .. } => {
             let radius = radius * x.max(z);
-            Form::Capsule(Capsule { radius, half_height: (height * y - radius * 2.0).max(LEAST_HEIGHT) * 0.5 })
+            let between = ((height * y).max(LEAST_LENGTH) - radius * 2.0).max(LEAST_LENGTH);
+            Form::Capsule(Capsule { radius: radius.max(LEAST_LENGTH), half_height: between * 0.5 })
         }
     }
 }
@@ -432,8 +436,21 @@ fn capsule_along(axis: usize, object: Quat) -> Quat {
 
 #[cfg(test)]
 mod tests {
-    use super::{from_animated_degrees, stored_rotation};
-    use crate::math::vec3;
+    use super::{Object, Outline, form, from_animated_degrees, stored_rotation};
+    use crate::math::{Transform, vec3};
+    use crate::scene::Form;
+
+    #[test]
+    fn nothing_shrinks_below_the_least_size_of_the_engine() {
+        let tiny = Object::world().holding_at(&Transform::IDENTITY, vec3(1e-9, 1e-9, 1e-9));
+        let size = vec3(1.0, 2.0, 3.0);
+        assert!(
+            matches!(form(&tiny, Outline::Box { size }), Form::Box { half } if half == vec3(1.0, 1.0, 1.0) * f32::EPSILON)
+        );
+        assert!(
+            matches!(form(&tiny, Outline::Sphere { radius: 1.0 }), Form::Sphere { radius } if radius.to_bits() == 1e-5_f32.to_bits())
+        );
+    }
 
     #[test]
     fn animated_turns_have_the_bits_of_the_engine() {

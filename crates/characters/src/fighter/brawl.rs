@@ -16,7 +16,7 @@ use crate::devices::{Bump, Device, Scorch};
 use crate::explosion::Blast;
 use crate::foot_dust::FootDust;
 use crate::health_handler::HealthOptions;
-use crate::levels::News;
+use crate::levels::{News, Thing};
 use crate::loose::{Empty, Loose};
 use crate::network::SnakeShot;
 use crate::punch_force::{self, PunchForce};
@@ -90,10 +90,11 @@ pub struct Brawl {
     pub(crate) killing_floors: Vec<usize>,
     pub lucks: VecDeque<Luck>,
     pub(crate) is_in_a_step: bool,
+    pub(crate) is_updating: bool,
     pub(crate) frame_seconds: Option<f32>,
     pub(crate) delta_time: f32,
     unfinished: Option<Unfinished>,
-    pub(crate) yet_to_begin: Vec<u64>,
+    pub(crate) yet_to_begin: Vec<Thing>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
 
@@ -163,6 +164,7 @@ impl Brawl {
             levels_spawned: 0,
             killing_floors: vec![],
             is_in_a_step: false,
+            is_updating: false,
             frame_seconds: None,
             delta_time: 0.0,
             unfinished: None,
@@ -290,9 +292,7 @@ impl Brawl {
         self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
         self.hear_the_levels(stage);
         self.is_in_a_step = false;
-        for made in std::mem::take(&mut self.yet_to_begin) {
-            self.begin(stage, made);
-        }
+        self.begin_what_was_made(stage);
     }
 
     pub fn show_objects_between_steps(&mut self, stage: &mut Stage, share_of_a_step: f32) {
@@ -425,8 +425,11 @@ impl Brawl {
         self.clock += f64::from(moment.seconds);
         self.shells_fly_for -= moment.seconds;
         let updated_levels: Vec<u64> = self.levels.keys().copied().collect();
+        let of_devices = self.devices.values_mut().map(|device| &mut device.level);
+        self.levels.values_mut().chain(of_devices).for_each(|level| level.move_the_clock_on(moment.seconds));
         self.prepare_the_levels();
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
+        self.is_updating = true;
         let underway = Underway { moment, pause_time: self.pause_time, acts, made_before, updated_levels };
         self.pass_the_levels(stage, underway.frame(), |id| id == START);
         underway
@@ -462,6 +465,8 @@ impl Brawl {
             self.fire_what_was_shot(stage, index, fired);
             self.start_the_newest_shot(stage);
         }
+        self.is_updating = false;
+        self.begin_what_was_made(stage);
         self.note_the_weapons();
         self.follow_the_ball(&stage.scene);
         let realtime_seconds = self.realtime_seconds.take().unwrap_or(moment.real_seconds);

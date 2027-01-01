@@ -70,10 +70,12 @@ impl Brawl {
             return self.make(stage, Source::Spawned(spawnable), place, None).map(Thing::Device);
         }
         self.levels_spawned += 1;
-        let frame = Frame::of(self.frame_seconds.unwrap_or_default());
-        let level = Level::new_at(stage, tree, &place, self.luck(), frame);
+        let mut level = Level::build_at(stage, tree, &place, self.luck());
+        level.awake(stage);
         self.levels.insert(self.levels_spawned, level);
-        Some(Thing::Level(self.levels_spawned))
+        let made = Thing::Level(self.levels_spawned);
+        self.let_it_begin(stage, made);
+        Some(made)
     }
 
     pub(crate) fn tell_who_is_who(&self, level: &mut Level) {
@@ -99,8 +101,12 @@ impl Brawl {
     }
 
     pub(crate) fn pass_the_levels(&mut self, stage: &mut Stage, frame: Frame, are_next: impl Fn(u64) -> bool) {
-        let next = self.levels.iter_mut().filter(|(id, _)| are_next(**id));
-        next.for_each(|(_, level)| level.start_the_frame(stage, frame));
+        for id in self.levels.keys().copied().filter(|id| are_next(*id)).collect::<Vec<_>>() {
+            self.levels.get_mut(&id).into_iter().for_each(|level| level.begin_the_updates(stage, frame));
+            while self.levels.get_mut(&id).is_some_and(|level| level.go_on_with_the_updates(stage)) {
+                self.hear_the_levels(stage);
+            }
+        }
         self.hear_the_levels(stage);
     }
 

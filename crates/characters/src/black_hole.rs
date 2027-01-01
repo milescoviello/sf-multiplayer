@@ -10,7 +10,7 @@ use crate::devices::parts;
 use crate::fighter::Brawl;
 use crate::health_handler::{Damage, HealthHandler};
 use crate::inside_unit_sphere::inside_unit_sphere;
-use crate::levels::MAP;
+use crate::levels::{MAP, Thing};
 use crate::scenes::START;
 use crate::snake_ai::SnakeAI;
 use crate::steam_stats_and_achievements::EAchievement;
@@ -106,7 +106,7 @@ fn pull(scene: &mut Scene, body: BodyId, (at, x): (Vec3, f32), harder: f32) {
 
 impl Brawl {
     pub(crate) fn update_the_black_holes(&mut self, stage: &mut Stage) {
-        let is_old = |id: &&u64| !self.yet_to_begin.contains(id);
+        let is_old = |id: &&u64| !self.yet_to_begin.contains(&Thing::Device(**id));
         for id in self.devices.keys().filter(is_old).copied().collect::<Vec<_>>() {
             let Some(device) = self.devices.get_mut(&id) else { continue };
             let Some(mut hole) = device.black_hole.take() else { continue };
@@ -127,7 +127,7 @@ impl Brawl {
             if device.black_hole.take().is_some_and(|hole| hole.has_started) {
                 BlackHole::on_match_ended(self, players_alive);
             }
-            if !self.yet_to_begin.contains(&id) {
+            if !self.yet_to_begin.contains(&Thing::Device(id)) {
                 SnakeAI::on_match_ended(self, id);
             }
         }

@@ -76,6 +76,7 @@ fn a_map_that_goes_gives_up_the_numbers_of_its_fixed_colliders_before_those_of_i
         Tree { name: "Map".into(), nodes: std::iter::once(map).chain(blocks).collect() }
     };
     let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
+    let _stays_in_use = stage.scene.take_a_number();
     let mut first_of_a_pair_after = |blocks: [(f32, bool); 2]| {
         Level::new(&mut stage, &of_blocks(blocks), Luck::of(|_, [least, _]| least)).leave(&mut stage);
         stage.step();
@@ -229,7 +230,8 @@ fn a_varied_part_grows_first_then_turns_and_moves_last() {
     };
     let mut stage = Stage::new(&PhysicsSettings::default());
     let luck = Luck::of(|_, [low, high]| low + (high - low) * 0.8);
-    let level = Level::new_at(&mut stage, &own(vec![block([0.2, 0.1, 0.4]), varied]), &place, luck, Frame::of(0.0));
+    let mut level = Level::build_at(&mut stage, &own(vec![block([0.2, 0.1, 0.4]), varied]), &place, luck);
+    level.begin(&mut stage, Frame::of(0.0));
     let mut by_hand = own(vec![block([0.2, 0.1, 0.4])]);
     let Transform { position, rotation: Quat { x, y, z, w } } = place;
     (by_hand.nodes[0].position, by_hand.nodes[0].rotation) = (position.to_array(), [x, y, z, w]);

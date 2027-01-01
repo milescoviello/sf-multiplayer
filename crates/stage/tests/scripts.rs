@@ -687,3 +687,16 @@ fn an_event_stops_a_wave_and_its_rings_and_starts_a_clip_in_the_next_frame() {
     assert_eq!(places(&level), at);
     assert!(level.happened.is_empty(), "{:?}", level.happened);
 }
+
+#[test]
+fn what_another_level_starts_after_the_steps_counts_with_the_time_of_the_frame() {
+    let height_after = |seconds: f32| {
+        let (mut stage, mut level) = level(vec![still([0.0; 3], vec![Part::CodeAnimation(rise(false, 0.0, vec![]))])]);
+        level.before_the_step(&mut stage);
+        level.move_the_clock_on(seconds);
+        level.play_animation(&mut stage, 0);
+        level.tree.nodes[0].position[1]
+    };
+    let [quarter, half] = [0.25, 0.5].map(height_after);
+    assert!(quarter > 0.0 && half > quarter * 1.5, "{quarter} {half}");
+}
