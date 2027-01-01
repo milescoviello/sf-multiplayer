@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: the ice pulses
+
+- In the client without Unity the background of the ice and Christmas maps pulses a little, twice a second, as in the game. It
+  stood still before.
+
 ## 2027-01-01: sparks that were missing
 
 - In the client without Unity the streaks that fly from a hit are seen for every weapon. They were missing for the lasers, the

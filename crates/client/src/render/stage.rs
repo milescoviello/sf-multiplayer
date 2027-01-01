@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Drawable, Look as Shape, Scene, SpriteLook};
+use sf_physics::unity::Local;
 use sf_stage::{Look, Materials};
 
 use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers};
@@ -11,7 +12,7 @@ use super::surfaces::{Instance, Surfaces, in_a_byte};
 use super::uploads::Uploaded;
 use super::{Drawing, Gpu, Recording, Target};
 use crate::back_ground::{BackGround, Color};
-use crate::place::{BACKGROUND_AT, Placed};
+use crate::place::Placed;
 
 pub struct Frame<'a> {
     pub clip_from_world: Mat4,
@@ -60,7 +61,6 @@ pub struct Stage {
     placed: Placed,
     lives_at: HashMap<usize, Affine3A>,
     slid: Vec3,
-    scale_of_the_background: Vec3,
     backgrounds: BTreeMap<(usize, usize), Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
@@ -118,7 +118,6 @@ impl Stage {
             kept: vec![],
             lives_at: HashMap::new(),
             slid: Vec3::ZERO,
-            scale_of_the_background: Vec3::ONE,
             backgrounds,
             placed,
             batches: vec![],
@@ -200,8 +199,8 @@ impl Stage {
         &self.placed.shown
     }
 
-    pub fn place_nodes(&mut self, places: HashMap<usize, Affine3A>) -> Vec<Affine3A> {
-        self.lives_at = places;
+    pub fn place_nodes(&mut self, places: HashMap<usize, Affine3A>, animated: HashMap<usize, Local>) -> Vec<Affine3A> {
+        (self.lives_at, self.placed.background.moved) = (places, animated);
         let world = self.placed.with(&self.lives_at);
         self.place(&world);
         world
@@ -214,10 +213,11 @@ impl Stage {
     }
 
     pub fn slide(&mut self, by: Vec3, backgrounds: &[BackGround]) {
-        let scale = backgrounds.first().map_or(Vec3::ONE, |own| Vec3::from_array(own.local_scale.to_array()));
+        let scale = backgrounds.first().map_or(1.0, |own| own.local_scale.x);
         let sprites = || backgrounds.iter().flat_map(|own| &own.sprites);
-        if self.slid != by || self.scale_of_the_background != scale || !self.backgrounds.values().eq(sprites()) {
-            (self.slid, self.scale_of_the_background) = (by, scale);
+        let has_grown = self.placed.background.scale.to_bits() != scale.to_bits();
+        if self.slid != by || has_grown || !self.backgrounds.values().eq(sprites()) {
+            (self.slid, self.placed.background.scale) = (by, scale);
             self.backgrounds.values_mut().zip(sprites()).for_each(|(own, color)| *own = *color);
             let world = self.placed.with(&self.lives_at);
             self.place(&world);
@@ -227,11 +227,8 @@ impl Stage {
     fn place(&mut self, world: &[Affine3A]) {
         let sprites: Vec<Color> = self.backgrounds.values().copied().collect();
         let slid = Affine3A::from_translation(self.slid);
-        let grown = Affine3A::from_translation(BACKGROUND_AT)
-            * Affine3A::from_scale(self.scale_of_the_background)
-            * Affine3A::from_translation(-BACKGROUND_AT);
         for kept in &mut self.kept {
-            let moved = if kept.is_background { grown } else { slid };
+            let moved = if kept.is_background { Affine3A::IDENTITY } else { slid };
             let place = moved * world[kept.node] * Affine3A::from_scale(kept.flip);
             kept.instance.rows = rows(place);
             if let Some(offset) = self.texture_offsets.get(&kept.node) {
