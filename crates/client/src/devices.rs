@@ -100,7 +100,7 @@ struct Kind {
     moved_parts: Vec<usize>,
     switched_parts: Vec<usize>,
     beam_ends: Vec<(usize, usize)>,
-    hole: Option<usize>,
+    hole: Option<(usize, usize)>,
     flash: Option<usize>,
     glows: EnableParticleIfActive,
     is_fire: bool,
@@ -181,7 +181,7 @@ impl Kind {
             moved_parts: nodes().filter(|node| runs(node, "Translate") || scene.animated.contains(node)).collect(),
             switched_parts: scene.switched.iter().copied().collect(),
             beam_ends: scene.beam_ends.clone(),
-            hole: nodes().find(|node| runs(node, "BlackHole")),
+            hole: scene.holes.first().copied(),
             flash,
             glows: EnableParticleIfActive { parts: scene.glows.clone() },
             is_fire: nodes().any(|node| runs(&node, "AddFire")),
@@ -200,19 +200,23 @@ impl Kind {
             if let Some(is_on) = switched.and_then(|index| shown.switched_parts.get(index)) {
                 return *is_on;
             }
-            let is_on = self.active[*node] || shown.switched_on.contains(node) || is_late();
+            let is_the_saw = || {
+                let saw = shown.saw.as_ref().map(|saw| saw.voice);
+                saw.is_some() && saw.as_ref() == self.sources.get(*node)
+            };
+            let is_on = self.active[*node] || shown.switched_on.contains(node) || is_late() || is_the_saw();
             is_on && !shown.switched_off.contains(node)
         };
         std::iter::successors(Some(node), |node| self.sight.parents[*node]).all(|node| is_on(&node))
     }
 
     fn holds_the_hole(&self, node: usize) -> bool {
-        self.hole.is_some_and(|hole| self.sight.is_under(hole, node))
+        self.hole.is_some_and(|(hole, _)| self.sight.is_under(hole, node))
     }
 
     fn stretched(&self, node: usize, made: &Made) -> Vec3 {
         let beam = self.beams.iter().position(|beam| *beam == node).and_then(|beam| made.beams.get(beam));
-        match (beam, made.hole.filter(|_| self.hole == Some(node))) {
+        match (beam, made.hole.filter(|_| self.hole.is_some_and(|(hole, _)| hole == node))) {
             (Some(length), _) => Vec3::new(1.0, 1.0, *length),
             (None, Some(size)) => Vec3::splat(size),
             (None, None) if node == 0 => Vec3::splat(made.size),
@@ -320,6 +324,11 @@ impl Devices {
                 shown.seen.play(&kind.sight, is_flash);
             }
             (shown.flashes, shown.hole) = (made.flashes, made.hole);
+            if let Some((size, (_, sucks))) = made.hole.zip(kind.hole)
+                && let Some(emitter) = shown.seen.emitter(&kind.sight, sucks)
+            {
+                emitter.set_emission_rate(size * 200.0);
+            }
             kind.glows.update(made.glows, |node, emits| {
                 if let Some(emitter) = shown.seen.emitter(&kind.sight, node) {
                     emitter.let_emit(emits);
@@ -415,9 +424,10 @@ impl Devices {
 mod tests {
     use glam::{Affine3A, Vec3};
     use sf_characters::Source;
-    use sf_maps::draw::{Node, Scene};
+    use sf_maps::draw::{Amount, Node, ParticleLook, ParticleShape, ParticleSystem, Particles, Scene};
 
-    use super::{Devices, LevelNow, Made, Thing};
+    use super::{Devices, LevelNow, Made, Saw, Thing};
+    use crate::particles::tests::rain;
 
     fn node(parent: Option<usize>, active: bool) -> Node {
         Node {
@@ -452,6 +462,59 @@ mod tests {
         assert_eq!(seen_after(-25.0, false), ([-25.0; 2], false));
         assert_eq!(seen_after(-3.0, true), ([-3.0; 2], true));
         assert_eq!(seen_after(0.0, false), ([0.0; 2], false));
+    }
+
+    #[test]
+    fn a_saw_brings_its_ring_into_the_hand_and_takes_it_along() {
+        const RING: usize = 70;
+        let nodes = vec![node(None, true), node(Some(0), false), node(Some(1), true)];
+        let scene = Scene { nodes, sources: vec![40, RING, RING + 1], ..Scene::default() };
+        let thing = Thing::InHand(43);
+        let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
+        let saw = Saw {
+            locals: [(RING, Affine3A::from_translation(Vec3::Y)), (RING + 1, Affine3A::from_translation(Vec3::Z))]
+                .into(),
+            particle: RING + 1,
+            voice: RING,
+            volume: 0.0,
+            cutoff: 0.0,
+            hits: vec![],
+        };
+        for (saw, is_drawn) in [(Some(saw), true), (None, false)] {
+            devices.follow(&[Made { saw, ..Made::new(1, thing, Affine3A::IDENTITY) }], &[], 0.1);
+            let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
+            assert_eq!([0, 1, 2].map(|part| kind.is_shown(part, shown)), [true, is_drawn, is_drawn]);
+        }
+    }
+
+    #[test]
+    fn a_black_hole_sucks_in_more_the_larger_it_is() {
+        let look = ParticleLook {
+            enabled: true,
+            shape: ParticleShape::Billboard,
+            material: None,
+            material_of_strips: None,
+            mesh: None,
+            largest_share_of_screen: 1.0,
+            stretch_by_speed: 0.0,
+            stretch: 0.0,
+            pivot: [0.0; 3],
+            layer: 0,
+            order: 0,
+        };
+        let system = ParticleSystem { per_second: Amount::Constant(500.0), ..rain() };
+        let nodes = vec![node(None, true), node(Some(0), true), node(Some(1), true)];
+        let particles = vec![Particles { node: 2, system, look }];
+        let scene = Scene { nodes, particles, holes: vec![(1, 2)], ..Scene::default() };
+        let thing = Thing::Made(Source::Effect(14));
+        let born_in_a_second = |size: f32| {
+            let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
+            let hole = Made { hole: Some(size), ..Made::new(1, thing, Affine3A::IDENTITY) };
+            (0..=60).for_each(|_| devices.follow(std::slice::from_ref(&hole), &[], 1.0 / 60.0));
+            let particles = devices.shown.get_mut(&1).and_then(|own| own.seen.emitter(&devices.kinds[&thing].sight, 2));
+            particles.expect("the splinters").particles.len()
+        };
+        assert_eq!([0.1, 0.5].map(born_in_a_second), [20, 101]);
     }
 
     #[test]

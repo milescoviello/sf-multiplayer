@@ -1,5 +1,5 @@
 use crate::math::{Quat, Vec3};
-use crate::sse::reciprocal_root_estimate;
+use crate::unity::reciprocal_root;
 
 pub type Parts<T> = [Option<(T, f32)>; 2];
 
@@ -37,12 +37,7 @@ fn dot_in_lanes(a: Quat, b: Quat) -> [f32; 2] {
 }
 
 fn normalized(q: Quat) -> Quat {
-    const BELOW_ONE: f32 = f32::from_bits(0x3f7f_fffd);
-    const ABOVE_THREE: f32 = f32::from_bits(0x4040_0001);
-    let [even, odd] = dot_in_lanes(q, q).map(|square| {
-        let estimate = (BELOW_ONE * reciprocal_root_estimate(square)).min(f32::MAX);
-        (ABOVE_THREE - estimate * square * estimate) * (0.5 * estimate)
-    });
+    let [even, odd] = dot_in_lanes(q, q).map(reciprocal_root);
     Quat { x: even * q.x, y: odd * q.y, z: even * q.z, w: odd * q.w }
 }
 

@@ -119,7 +119,6 @@ pub struct Strips {
     pub lifetime: Amount,
     pub least_step: f32,
     pub in_world: bool,
-    pub die_with_particles: bool,
     pub wide_as_particles: bool,
     pub long_as_particles: bool,
     pub in_their_color: bool,
@@ -155,7 +154,7 @@ pub struct ParticleSystem {
     pub rotation_over_life: Option<PerAxis>,
     pub color_over_life: Option<Tint>,
     pub velocity: Option<(PerAxis, bool)>,
-    pub inherited_velocity: Option<(i32, Amount)>,
+    pub inherited_velocity: Option<Amount>,
     pub force: Option<(PerAxis, bool)>,
     pub external_forces: Option<f32>,
     pub limit: Option<Limit>,
@@ -166,17 +165,8 @@ pub struct ParticleSystem {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Moment {
-    Birth,
-    Collision,
-    Death,
-    Trigger,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Offspring {
     pub node: usize,
-    pub at: Moment,
     pub inherits_color: bool,
     pub inherits_size: bool,
     pub inherits_rotation: bool,
@@ -331,17 +321,15 @@ fn offspring(data: &mut Reader, owner: impl Fn(LocalPointer) -> Result<Option<us
     data.bytes(5 * 4)?;
     let on = data.script_bool()?;
     let others = data.list(|data| {
+        const AT_BIRTH: i32 = 0;
         let node = owner(data.pointer()?)?;
-        let at = match data.i32()? {
-            0 => Moment::Birth,
-            1 => Moment::Collision,
-            2 => Moment::Death,
-            3 => Moment::Trigger,
-            other => return fail(format!("particles made at moment {other}")),
-        };
+        let moment = data.i32()?;
+        if on && moment != AT_BIRTH {
+            return fail(format!("particles made at moment {moment}"));
+        }
         let inherits = data.i32()?;
         let [inherits_color, inherits_size, inherits_rotation] = [1, 2, 4].map(|bit| inherits & bit != 0);
-        Ok(node.map(|node| Offspring { node, at, inherits_color, inherits_size, inherits_rotation }))
+        Ok(node.map(|node| Offspring { node, inherits_color, inherits_size, inherits_rotation }))
     })?;
     Ok(if on { others.into_iter().flatten().collect() } else { vec![] })
 }
@@ -373,12 +361,14 @@ fn strips(data: &mut Reader) -> Result<Option<Strips>> {
     if on && texture_mode != 0 {
         return fail(format!("the trails of particles with texture mode {texture_mode}"));
     }
+    if on && !die_with_particles {
+        return fail("trails that outlive their particles");
+    }
     Ok(on.then_some(Strips {
         share,
         lifetime,
         least_step,
         in_world,
-        die_with_particles,
         wide_as_particles,
         long_as_particles,
         in_their_color,
@@ -425,7 +415,11 @@ pub fn particle_system(
     let velocity = PerAxis { axes: axes(data)?, separate: true };
     let velocity = on.then_some((velocity, data.script_bool()?));
     let on = data.script_bool()?;
-    let inherited_velocity = on.then_some((data.i32()?, amount(data)?));
+    let (mode, inherited) = (data.i32()?, amount(data)?);
+    if on && mode != 0 {
+        return fail(format!("particles inherit velocity in mode {mode}"));
+    }
+    let inherited_velocity = on.then_some(inherited);
     let on = data.script_bool()?;
     let force = PerAxis { axes: axes(data)?, separate: true };
     let force = on.then_some((force, data.flag()?));

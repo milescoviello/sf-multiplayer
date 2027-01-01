@@ -1,13 +1,14 @@
 use std::collections::HashMap;
 
 use glam::{Affine3A, Quat, Vec3};
-use sf_maps::draw::{Moment, Offspring, Particles, Scene, WindZone};
+use sf_maps::draw::{Offspring, Particles, Scene, WindZone};
 
-use crate::particles::{Emitter, Obstacles};
+use crate::particles::{Air, Emitter, Obstacles};
 
 struct Link {
     from: usize,
     to: usize,
+    brood: usize,
     how: Offspring,
 }
 
@@ -46,31 +47,37 @@ fn turned(place: Affine3A, turn: Quat) -> Affine3A {
     Affine3A::from_scale_rotation_translation(scale, turn, at)
 }
 
+fn blown(winds: &[(Vec3, WindZone)], time: f32) -> Vec3 {
+    winds.iter().map(|(toward, wind)| *toward * wind.strength(time)).sum()
+}
+
 impl Swarm {
     pub fn new(
         scene: &Scene,
         particles: &[&Particles],
         world: &[Affine3A],
-        gravity: f32,
-        mut seed: impl FnMut() -> u64,
+        [gravity, time]: [f32; 2],
+        mut seed: impl FnMut() -> u32,
     ) -> Self {
+        let blows = |node: usize| world[node].transform_vector3(Vec3::Z);
+        let winds: Vec<_> = scene.wind_zones.iter().map(|(node, wind)| (blows(*node), *wind)).collect();
+        let air = Air { gravity, wind: blown(&winds, time) };
         let emitter = |own: &&Particles| {
             let scale = scene.nodes[own.node].scale.into();
-            Emitter::new(own.system.clone(), world[own.node], scale, gravity, seed())
+            Emitter::new(own.system.clone(), world[own.node], scale, air, seed())
         };
         let mut emitters: Vec<Emitter> = particles.iter().map(emitter).collect();
         let place = |node: usize| particles.iter().position(|own| own.node == node);
         let mut links = Vec::new();
         for (from, own) in particles.iter().enumerate() {
-            for how in &own.system.others {
-                links.extend(place(how.node).map(|to| Link { from, to, how: *how }));
+            for (brood, how) in own.system.others.iter().enumerate() {
+                let Some(to) = place(how.node) else { continue };
+                if let Ok([parent, child]) = emitters.get_disjoint_mut([from, to]) {
+                    parent.raise(brood, child);
+                    links.push(Link { from, to, brood, how: *how });
+                }
             }
         }
-        for link in &links {
-            emitters[link.to].leave_births_to_another();
-        }
-        let blows = |node: usize| world[node].transform_vector3(Vec3::Z);
-        let winds = scene.wind_zones.iter().map(|(node, wind)| (blows(*node), *wind)).collect();
         Self {
             emitters,
             turned: HashMap::new(),
@@ -116,14 +123,19 @@ impl Swarm {
     }
 
     pub fn step(&mut self, seconds: f32, time: f32) {
-        let wind = self.winds.iter().map(|(toward, wind)| *toward * wind.strength(time)).sum();
-        for emitter in &mut self.emitters {
-            emitter.step(seconds, wind);
+        let wind = blown(&self.winds, time);
+        let (children, parents): (Vec<_>, Vec<_>) =
+            (0..self.emitters.len()).partition(|own| self.links.iter().any(|link| link.to == *own));
+        for own in parents {
+            self.emitters[own].step(seconds, wind);
         }
-        for Link { from, to, how } in self.links.iter().filter(|link| link.how.at == Moment::Birth) {
-            if let Ok([parent, child]) = self.emitters.get_disjoint_mut([*from, *to]) {
-                parent.give_birth(child, how);
+        for Link { from, to, brood, how } in &self.links {
+            for conceived in self.emitters[*from].conceived(*brood) {
+                self.emitters[*to].give_birth(&conceived, how);
             }
+        }
+        for own in children {
+            self.emitters[own].step(seconds, wind);
         }
     }
 }

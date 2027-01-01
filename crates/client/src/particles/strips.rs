@@ -1,6 +1,7 @@
 use glam::{Vec2, Vec3};
 use sf_maps::draw::ParticleShape;
 
+use super::random::{Module, drawn};
 use super::{Emitter, Particle, amount, tint};
 use crate::figure::Outline;
 use crate::line::Line;
@@ -22,12 +23,12 @@ impl Emitter {
         self.strips_time += step;
         for index in 0..self.particles.len() {
             let particle = &self.particles[index];
-            let life = particle.age / particle.lifetime;
+            let (life, seed) = (particle.life(), particle.seed);
             let size = if strips.long_as_particles { self.size(particle).max_element() } else { 1.0 };
-            let lasts = amount(&strips.lifetime, life, particle.shares.strip) * size * particle.lifetime;
+            let lasts = amount(&strips.lifetime, life, drawn(seed, Module::StripLifetime)) * size * particle.lifetime();
             let at =
                 if strips.in_world { self.placed().transform_point3(particle.position) } else { particle.position };
-            let has_one = strips.share != 0.0 && particle.shares.strip <= strips.share;
+            let has_one = strips.share != 0.0 && drawn(seed, Module::HasStrip) <= strips.share;
             let strip = &mut self.particles[index].strip;
             while strip.front().is_some_and(|oldest| self.strips_time > lasts + oldest.since) {
                 strip.pop_front();
@@ -43,15 +44,14 @@ impl Emitter {
         let own = self.system.strips.iter();
         own.flat_map(move |strips| {
             self.particles.iter().filter(|particle| !particle.strip.is_empty()).map(move |particle| {
-                let drawn = particle.shares.strip;
-                let life = particle.age / particle.lifetime;
+                let [thick, dyed] = [Module::StripWidth, Module::StripColor].map(|module| drawn(particle.seed, module));
                 let width = if strips.wide_as_particles { self.width_of(particle, shape) } else { 1.0 };
                 let outline =
                     Line { points: &self.points(particle, strips.in_world), corner_vertices: 0, cap_vertices: 0 }
-                        .outline(|way| width * amount(&strips.width_along, way, drawn) / 2.0);
+                        .outline(|way| width * amount(&strips.width_along, way, thick) / 2.0);
                 let own = if strips.in_their_color { self.color(particle) } else { [1.0; 4] };
-                let over_life = tint(&strips.color_over_life, life, drawn);
-                let along = tint(&strips.color_along, 0.0, drawn);
+                let over_life = tint(&strips.color_over_life, particle.life(), dyed);
+                let along = tint(&strips.color_along, 0.0, dyed);
                 Strip { outline, color: std::array::from_fn(|part| own[part] * over_life[part] * along[part]) }
             })
         })
@@ -82,7 +82,7 @@ mod tests {
     use sf_maps::draw::{Amount, ParticleShape, ParticleSystem, Strips, Tint};
 
     use super::super::Emitter;
-    use super::super::tests::rain;
+    use super::super::tests::{AIR, rain};
 
     fn falling(lifetime: f32) -> Emitter {
         let strips = Strips {
@@ -90,7 +90,6 @@ mod tests {
             lifetime: Amount::Constant(lifetime),
             least_step: 0.0,
             in_world: false,
-            die_with_particles: true,
             wide_as_particles: true,
             long_as_particles: false,
             in_their_color: false,
@@ -99,7 +98,7 @@ mod tests {
             color_along: Tint::Color([1.0; 4]),
         };
         let system = ParticleSystem { strips: Some(strips), per_second: Amount::Constant(1.0), ..rain() };
-        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, -20.0, 1);
+        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
         for _ in 0..90 {
             emitter.step(1.0 / 60.0, Vec3::ZERO);
         }

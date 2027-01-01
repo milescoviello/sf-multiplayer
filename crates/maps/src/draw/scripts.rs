@@ -24,6 +24,12 @@ impl Art {
         Ok(nodes?.into_iter().flatten().collect())
     }
 
+    pub(super) fn what_a_hole_sucks_in(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<usize>> {
+        let script = raw.components.iter().find(|part| part.script.as_deref() == Some("BlackHole"));
+        let Some(script) = script else { return Ok(None) };
+        self.node(hierarchy, &script.at, self.settings.read(&self.files, &script.at)?.values.get("suck")?)
+    }
+
     pub(super) fn ghost(&mut self, node: usize, raw: &RawNode) -> Result<Option<Ghost>> {
         let running = |name: &str| raw.components.iter().find(|part| part.script.as_deref() == Some(name));
         let (gun, platform) = (running("GhostGun"), running("GhostPlatform"));
