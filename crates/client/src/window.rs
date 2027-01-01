@@ -527,7 +527,7 @@ impl Viewer {
             self.end_of_frame();
             return Ok(());
         };
-        open.painter.move_maps(&view.maps(game));
+        open.painter.move_maps(view.maps(game));
         for noise in view.take_noises() {
             self.speaker.iter().for_each(|speaker| speaker.make(noise));
         }

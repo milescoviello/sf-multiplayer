@@ -198,8 +198,15 @@ impl Level {
         copy
     }
 
-    pub fn is_shown_by_a_stand_in(&self, node: usize) -> bool {
-        !std::ptr::eq(self.nodes_that_show(node), self.tree.nodes.as_slice())
+    pub fn nodes_that_show_each(&self) -> Vec<&[Node]> {
+        let own = self.tree.nodes.as_slice();
+        let mut shown: Vec<&[Node]> = Vec::with_capacity(own.len());
+        for (node, Node { parent, .. }) in own.iter().enumerate() {
+            let above = parent.map(|parent| shown[parent as usize]).filter(|above| !std::ptr::eq(*above, own));
+            let copy = || self.copies.get(&node).map(|copy| copy.tree.nodes.as_slice());
+            shown.push(above.or_else(copy).unwrap_or(own));
+        }
+        shown
     }
 
     pub fn nodes_that_show(&self, node: usize) -> &[Node] {

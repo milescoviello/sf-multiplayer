@@ -7,6 +7,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - The maps with many hanging platforms no longer stop the picture for a moment when they slide in. The worst frame of Lava9 is
   three times as fast.
+- The client without Unity also draws these maps faster while they are played: Lava7 with 1.6 times as many pictures a
+  second.
 
 ## 2027-01-01: bots get out of the way
 
