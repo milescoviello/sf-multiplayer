@@ -89,6 +89,11 @@ impl Online {
         self.link.tell(&mut self.game)
     }
 
+    pub fn restart(&mut self) -> io::Result<()> {
+        self.game.restart_game();
+        self.link.tell(&mut self.game)
+    }
+
     pub fn let_a_bot_play(&mut self, bot: Guest) {
         self.bot = Some(bot);
     }

@@ -108,7 +108,7 @@ GameManager.get_SavedDevicesForNetwork	inline	crates/game/src/game_manager.rs::G
 GameManager.DisableAllPlayers	port	crates/game/src/game_manager.rs::Game::disable_all_players		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.get_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
 GameManager.set_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
-GameManager.RestartGame	own	crates/client/src/window.rs::Viewer::restart	missing: what was shown once stays away
+GameManager.RestartGame	port	crates/game/src/game_manager.rs::Game::restart_game	the client loads the start scene again	recorded in crates/game/tests/scripts/answers.tsv#GameManager.RestartGame
 GameManager.OnMapSizeChanged	port	crates/game/src/travel.rs::Game::on_map_size_changed	canvas, bars and backgrounds grow in the client, with the row MapSizeOnTheScreen	recorded in crates/game/tests/scripts/answers.tsv#GameManager.OnMapSizeChanged
 GameManager.get_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	alike in matches/three-maps-manager
 GameManager.get_SpawnedWeapons	inline	crates/game/src/game_manager.rs::Game::drop_a_weapon	the list in the fight, which a black hole reads	alike in matches/three-maps-manager

@@ -42,6 +42,7 @@ static class Rounds
         Objects.IsHeld = Held.Contains;
         answers.Row("GameManager.KillPlayer", 400, _ => Round());
         answers.Row("GameManager.NetworkAllPlayersDiedButOne", 100, _ => RoundOfTheHost());
+        RecordTheRestart(answers);
         Objects.IsHeld = isHeld;
         Sounds.Told = tellTheSound;
         foreach (Action one in undo) one();
@@ -51,6 +52,42 @@ static class Rounds
         Answers.Set(typeof(ControllerHandler), "_instance", null);
         GameManager.stillInMenu = true;
         GameManager.inFight = false;
+    }
+
+    static int get_loadedLevel() => 0;
+    static void LoadLevel(int index) => told.Say("loads level", index);
+    static void Disconnect(MatchmakingHandler handler, bool showScreen) => told.Say("disconnects", showScreen);
+
+    static void RecordTheRestart(Answers answers)
+    {
+        Action[] undo =
+        {
+            Engine.Instead(typeof(Application), new Func<int>(get_loadedLevel).Method), Engine.Instead(typeof(Application), new Action<int>(LoadLevel).Method),
+            Engine.Instead(typeof(MatchmakingHandler), new Action<MatchmakingHandler, bool>(Disconnect).Method),
+        };
+        answers.Row("GameManager.RestartGame", 60, _ => Restart());
+        foreach (Action one in undo) one();
+        Answers.Set(typeof(MatchmakingHandler), "mIsNetworkMatch", false);
+        PauseManager.isPaused = false;
+        DisableIfPlayed.hasPlayed = false;
+        GameManager.playersBeingMoved = 0;
+    }
+
+    static void Restart()
+    {
+        Levels.Start();
+        Options.Network(Dice.Chance(), hosts: true, isPublic: false);
+        own = Objects.New<GameManager>("game");
+        GameManager.stillInMenu = Dice.Chance();
+        PauseManager.isPaused = Dice.Chance();
+        GameManager.inFight = Dice.Chance();
+        GameManager.playersBeingMoved = Dice.Roll(3);
+        Time.timeScale = Dice.Of(0f, 0.5f, 1f);
+        TimeHandler.managerTime = Dice.Of(0.25f, 1f);
+        TimeHandler.pauseTime = Dice.Of(0f, 1f);
+        DisableIfPlayed.hasPlayed = Dice.Chance();
+        told.Ask(own, "RestartGame");
+        told.Say(GameManager.stillInMenu, PauseManager.isPaused, GameManager.inFight, GameManager.playersBeingMoved, Time.timeScale, TimeHandler.managerTime, TimeHandler.pauseTime, DisableIfPlayed.hasPlayed);
     }
 
     static MapWrapper GetNextLevel(LevelSelection levels)

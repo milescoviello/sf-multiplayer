@@ -156,7 +156,7 @@ impl Elsewhere for Game {
     }
 
     fn restart_game(&mut self) {
-        self.show(OnScreen::Restarts);
+        Self::restart_game(self);
     }
 
     fn start_match_without_a_flight(&mut self, map: MapWrapper) {
