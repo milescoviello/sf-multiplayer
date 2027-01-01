@@ -9,6 +9,7 @@ use crate::eyes::Eyes;
 use crate::head::{Fighter, Head};
 use crate::outcome::fighter_in;
 use crate::settings::{FRAMES_A_SECOND, Settings};
+use crate::thinker::Moment;
 
 pub struct Pilots {
     heads: Vec<Head>,
@@ -62,10 +63,11 @@ impl Pilots {
             diary.note_the_buttons(game);
         }
         let is_first_frame = self.is_time_to_decide(seconds);
+        let seats = 0..self.heads.len().min(game.controller_handler.players.len());
         if is_first_frame {
-            let seats = 0..self.heads.len().min(game.controller_handler.players.len());
-            self.decide(game, seats.map(|seat| (seat, seat)));
+            self.decide(game, seats.clone().map(|seat| (seat, seat)));
         }
+        seats.for_each(|seat| self.look_ahead(game, (seat, seat), is_first_frame));
         let acts =
             self.choices.iter().zip(&self.aims).take(self.heads.len().min(game.controller_handler.players.len()));
         acts.enumerate()
@@ -78,11 +80,28 @@ impl Pilots {
         if is_first_frame || self.choices.len() <= seat {
             self.decide(game, std::iter::once((0, seat)));
         }
+        self.look_ahead(game, (0, seat), is_first_frame);
         self.choices[seat].input(&self.aims[seat], is_first_frame, Hands::of(game, seat))
     }
 
-    fn decide(&mut self, game: &mut Game, seats: impl Iterator<Item = (usize, usize)>) {
+    fn look_ahead(&mut self, game: &Game, (head, seat): (usize, usize), is_new: bool) {
+        let frame = self.seconds_per_frame.max(f32::MIN_POSITIVE);
+        let seconds = (self.seconds_until_the_next / frame).round().max(1.0) * frame;
+        if fighter_in(game, seat).info.is_dead || !self.heads[head].is_time_to_begin(seconds - frame) {
+            return;
+        }
+        let arena = self.arena_around(game);
+        let moment = Moment { is_new, ..arena.moment(&self.choices, seat, seconds) };
+        self.heads[head].begin(moment, seat);
+    }
+
+    fn arena_around(&mut self, game: &Game) -> Arena {
         const FEWEST_SECONDS: f32 = 1.0 / 360.0;
+        let frames_a_second = 1.0 / self.seconds_per_frame.max(FEWEST_SECONDS);
+        Arena::around(game.clone(), &self.settings, self.eyes.clone(), frames_a_second, self.random.u64(..))
+    }
+
+    fn decide(&mut self, game: &mut Game, seats: impl Iterator<Item = (usize, usize)>) {
         let seats: Vec<_> = seats.collect();
         let players = game.controller_handler.players.len().max(self.choices.len());
         self.choices.resize(players, Choice::default());
@@ -94,9 +113,7 @@ impl Pilots {
         }
         self.eyes.note(game, &self.choices);
         self.choices.fill(Choice::default());
-        let frames_a_second = 1.0 / self.seconds_per_frame.max(FEWEST_SECONDS);
-        let arena =
-            Arena::around(game.clone(), &self.settings, self.eyes.clone(), frames_a_second, self.random.u64(..));
+        let arena = self.arena_around(game);
         if let Some(diary) = &mut self.diary {
             diary.turn_the_page(&arena);
         }

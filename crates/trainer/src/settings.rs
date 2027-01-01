@@ -83,6 +83,7 @@ pub struct LeagueSettings {
     pub share_against_older_bots: f32,
     pub share_against_the_fixed_opponent: f32,
     pub share_against_rivals: f32,
+    pub share_of_rivals_with_a_gun: f32,
     pub keep_a_bot_every: u64,
     pub most_bots: usize,
 }
@@ -176,6 +177,7 @@ impl Default for LeagueSettings {
             share_against_older_bots: 0.2,
             share_against_the_fixed_opponent: 0.05,
             share_against_rivals: 0.35,
+            share_of_rivals_with_a_gun: 0.5,
             keep_a_bot_every: 100,
             most_bots: 40,
         }

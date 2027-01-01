@@ -5,7 +5,7 @@ use sf_game::{Controls, Game};
 use sf_physics::math::{Quat, vec3};
 
 use crate::actions::{Choice, Hands, Urge};
-use crate::aim::{Aims, DIRECTIONS};
+use crate::aim::{Aims, DIRECTIONS, aims};
 use crate::eyes::Eyes;
 use crate::habits::Habits;
 use crate::instinct::{Drive, driven, guards_against, instinct, may_throw, trigger};
@@ -14,6 +14,7 @@ use crate::rules::{Pace, Rules};
 use crate::settings::{RewardSettings, Settings};
 use crate::sight;
 use crate::starts::Starts;
+use crate::thinker::Moment;
 
 #[derive(Clone)]
 pub struct Arena {
@@ -172,6 +173,22 @@ impl Arena {
         }
     }
 
+    pub fn hand_a_gun_to(&mut self, seat: usize) {
+        const FEWEST_BULLETS: i64 = 5;
+        const MOST_BULLETS: i64 = 200;
+        let armory = self.game.brawl.anatomy.armory.iter().enumerate();
+        let guns = armory.filter(|(_, own)| own.settings.is_gun && own.shot.is_some());
+        let guns: Vec<usize> = guns
+            .filter(|(_, own)| (FEWEST_BULLETS..=MOST_BULLETS).contains(&own.settings.start_bullets))
+            .map(|(weapon, _)| weapon)
+            .collect();
+        if fighter_in(&self.game, seat).held.is_none() && !guns.is_empty() {
+            let gun = guns[self.random.usize(..guns.len())];
+            self.game.hand_over(self.game.controller_handler.players[seat].fighter, gun);
+            self.eyes.forget(&mut self.game);
+        }
+    }
+
     pub fn urge(&self, seat: usize) -> Urge {
         Urge {
             before: self.eyes.last_choice(seat),
@@ -214,6 +231,37 @@ impl Arena {
         self.game.frame(seconds, &controls);
         self.frames += 1;
         before.outcomes(&self.game)
+    }
+
+    pub fn pass(&mut self, choices: &[Choice], aims: &[Aims], seconds: f32, is_new: bool) -> bool {
+        const ALMOST: f32 = 1e-4;
+        let (until, mut is_first_frame) = (self.seconds_in_this_fight + seconds, is_new);
+        while self.seconds_in_this_fight < until - ALMOST {
+            self.frame(choices, aims, is_first_frame);
+            is_first_frame = false;
+            if winner(&self.game).is_some() {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn moment(self, known: &[Choice], seat: usize, seconds: f32) -> Moment {
+        let seconds_per_decision = self.settings.seconds_per_decision();
+        let now = |other: usize| {
+            if other == seat { known[seat] } else { Choice::seen(&self.game, other, seconds_per_decision) }
+        };
+        let choices = (0..self.players).map(now).collect();
+        let aims = (0..self.players).map(|other| aims(&self.game, other)).collect();
+        Moment { choices, aims, seconds, is_new: false, arena: self }
+    }
+
+    pub fn note(&mut self, choices: &[Choice]) {
+        self.eyes.note(&mut self.game, choices);
+    }
+
+    pub fn seconds_per_decision(&self) -> f32 {
+        self.settings.seconds_per_decision()
     }
 
     pub fn step(&mut self, choices: &[Choice], aims: &[Aims]) -> Turn {

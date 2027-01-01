@@ -3,6 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::Scope;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -326,6 +327,39 @@ fn load(folder: &Path, settings: &Settings) -> Result<(Totals, Learner, League),
     };
     let bots = header.older_bots.iter().map(older).collect::<Result<_, String>>()?;
     Ok((header.totals, learner, League { bots, rating: header.rating }))
+}
+
+// A game can be handed to another thread but not looked at by two. Each copy makes the next ones, so 24 threads have theirs after
+// five rounds: 36 copies one after the other took half of the time of a decision.
+pub fn in_parallel_from<S: Clone + Send, T: Send>(
+    first: S,
+    things: &mut [T],
+    threads: usize,
+    work: impl Fn(&S, &mut T) + Sync,
+) {
+    let count = threads.min(things.len());
+    let queue = Mutex::new(things.iter_mut());
+    let run = |own: S| {
+        loop {
+            let Some(next) = queue.lock().expect("nothing fails while it is held").next() else { break };
+            work(&own, next);
+        }
+    };
+    std::thread::scope(|scope| hand_out(scope, first, count, &run));
+}
+
+fn hand_out<'scope, S: Clone + Send + 'scope>(
+    scope: &'scope Scope<'scope, '_>,
+    own: S,
+    mut count: usize,
+    run: &'scope (impl Fn(S) + Sync),
+) {
+    while count > 1 {
+        let (half, copy) = (count / 2, own.clone());
+        scope.spawn(move || hand_out(scope, copy, half, run));
+        count -= half;
+    }
+    run(own);
 }
 
 pub fn in_parallel<T: Send>(things: &mut [T], threads: usize, work: impl Fn(&mut T) + Sync) {

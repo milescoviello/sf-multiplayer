@@ -124,7 +124,7 @@ mod tests {
     fn a_plan_is_taught_when_it_beats_what_the_network_drew_and_only_then() {
         let of = |jumps: u8, times_drawn: u32, worth: f32| Idea {
             choice: Choice([0, 0, jumps, 0, 0, 0, 0, 0]),
-            drive: None,
+            plan: None,
             times_drawn,
             worth,
         };

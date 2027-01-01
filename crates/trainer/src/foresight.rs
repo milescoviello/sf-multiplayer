@@ -7,7 +7,8 @@ use crate::arena::{Arena, no_aims};
 use crate::instinct::Drive;
 use crate::network::Network;
 use crate::rollout::Mind;
-use crate::training::in_parallel;
+use crate::training::in_parallel_from;
+use crate::weapons::kicks;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -61,6 +62,7 @@ const THROWS: usize = 4;
 const BLOCKS: usize = 5;
 const PUNCHES: usize = 3;
 const JUMPS: usize = 2;
+const PLANS_ON_THE_RECOIL: [Drive; 3] = [Drive::UpOnTheRecoil, Drive::ToTheEnemyOnTheRecoil, Drive::AwayOnTheRecoil];
 const PLANS: [Drive; 6] = [
     Drive::WhatHelpsMost,
     Drive::AwayFromTheEnemy,
@@ -73,7 +75,7 @@ const PLANS: [Drive; 6] = [
 #[derive(Clone, Copy, Debug)]
 pub struct Idea {
     pub choice: Choice,
-    pub drive: Option<Drive>,
+    pub plan: Option<Drive>,
     pub times_drawn: u32,
     pub worth: f32,
 }
@@ -98,10 +100,9 @@ struct Situation<'a> {
 
 struct Future {
     choice: Choice,
-    drive: Option<Drive>,
+    plan: Option<Drive>,
     seed: u64,
     others: Option<Drive>,
-    arena: Arena,
     worth: f32,
 }
 
@@ -132,27 +133,21 @@ impl Foresight {
         now.eyes.routes.keep_the_ways();
         now.pass_at_most(self.most_frames_a_second);
         let situation = Situation { now, seat, network };
-        self.try_out(&mut ideas, &situation, random);
+        self.try_out(&mut ideas, situation, random);
         Decision { ideas, aims }
     }
 
-    fn try_out(&self, ideas: &mut [Idea], Situation { now, seat, network }: &Situation, random: &mut fastrand::Rng) {
+    fn try_out(&self, ideas: &mut [Idea], Situation { now, seat, network }: Situation, random: &mut fastrand::Rng) {
         let tries = self.tries_of_each.max(1);
         // Every idea meets the same luck, so what is left between them is their own doing.
         // The others are not copies of this bot: with one try in two against the instinct, 60 of 100 fights were won, 36 lost.
         let others = |place: usize| (place % 2 == 1).then_some(Drive::WhatHelpsMost);
         let lucks: Vec<(u64, Option<Drive>)> = (0..tries).map(|place| (random.u64(..), others(place))).collect();
         let with_every_luck = ideas.iter().flat_map(|idea| lucks.iter().map(|luck| (*idea, *luck)));
-        let future = |(Idea { choice, drive, .. }, (seed, others))| Future {
-            choice,
-            drive,
-            seed,
-            others,
-            arena: now.clone(),
-            worth: 0.0,
-        };
+        let future = |(Idea { choice, plan, .. }, (seed, others))| Future { choice, plan, seed, others, worth: 0.0 };
         let mut futures: Vec<Future> = with_every_luck.map(future).collect();
-        in_parallel(&mut futures, self.threads.max(1), |future| self.play_on(future, *seat, network));
+        let threads = self.threads.max(1);
+        in_parallel_from(now, &mut futures, threads, |now, future| self.play_on(future, now.clone(), seat, network));
         for (idea, futures) in ideas.iter_mut().zip(futures.chunks(tries)) {
             idea.worth = futures.iter().map(|future| future.worth).sum::<f32>() / tries as f32;
         }
@@ -184,18 +179,19 @@ impl Foresight {
             let choice = urge.within_the_rules(choice);
             match ideas.iter_mut().find(|idea| idea.choice == choice) {
                 Some(known) => known.times_drawn += u32::from(is_drawn),
-                None => ideas.push(Idea { choice, drive: None, times_drawn: u32::from(is_drawn), worth: 0.0 }),
+                None => ideas.push(Idea { choice, plan: None, times_drawn: u32::from(is_drawn), worth: 0.0 }),
             }
         }
-        ideas.extend(PLANS.into_iter().take(self.plans).map(|drive| {
-            let choice = urge.within_the_rules(arena.driven(drive, seat));
-            Idea { choice, drive: Some(drive), times_drawn: 0, worth: 0.0 }
+        let rides = kicks(&arena.game, seat) && self.plans > 0;
+        let more = PLANS_ON_THE_RECOIL.into_iter().filter(|_| rides);
+        ideas.extend(PLANS.into_iter().take(self.plans).chain(more).map(|plan| {
+            let choice = urge.as_planned(plan, arena.driven(plan, seat));
+            Idea { choice, plan: Some(plan), times_drawn: 0, worth: 0.0 }
         }));
         ideas
     }
 
-    fn play_on(&self, future: &mut Future, seat: usize, network: &Network) {
-        let ahead = &mut future.arena;
+    fn play_on(&self, future: &mut Future, mut ahead: Arena, seat: usize, network: &Network) {
         let mut random = fastrand::Rng::with_seed(future.seed);
         let mut mind = Mind::of(network);
         // What the game draws by chance next is nothing a player could know.
@@ -208,9 +204,9 @@ impl Foresight {
                 if ahead.is_alive(player) {
                     aims[player] = ahead.look(player, &mut mind.features);
                     let urge = ahead.urge(player);
-                    let drive = if player == seat { future.drive } else { future.others };
-                    choices[player] = match drive {
-                        Some(drive) => urge.within_the_rules(ahead.driven(drive, player)),
+                    let plan = if player == seat { future.plan } else { future.others };
+                    choices[player] = match plan {
+                        Some(plan) => urge.as_planned(plan, ahead.driven(plan, player)),
                         None => draw(mind.think(network, urge).0, &mut random).0,
                     };
                 }

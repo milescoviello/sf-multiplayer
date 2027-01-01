@@ -8,6 +8,7 @@ use crate::aim::living_enemies;
 use crate::outcome::fighter_in;
 use crate::paths::{Field, Ground, Way};
 use crate::view::{View, hip, weapons_to_take};
+use crate::weapons::{how_good, is_worth_a_swap};
 
 const DECISIONS_BETWEEN_GROUNDS: usize = 30;
 const DECISIONS_BETWEEN_FIELDS: usize = 4;
@@ -21,17 +22,18 @@ pub struct Routes {
     ground: Option<Arc<Ground>>,
     keeps_its_ways: bool,
     to_players: Vec<Arc<Field>>,
-    to_weapons: Vec<Arc<Field>>,
+    to_weapons: Vec<(usize, Arc<Field>)>,
     to_the_next_drop: Option<Arc<Field>>,
     next_drop_is_on_the_left: bool,
     weapons_given: Option<usize>,
-    weapons: Vec<BodyId>,
+    weapons: Vec<(BodyId, usize)>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Ways {
     pub to_the_enemy: Option<Way>,
     pub to_a_weapon: Option<Way>,
+    pub to_a_better_weapon: Option<Way>,
     pub to_the_next_drop: Option<Way>,
     pub is_unsafe: bool,
 }
@@ -58,12 +60,11 @@ impl Routes {
             let at = place_of(game, *body);
             if at.y > STILL_IN_THE_SKY * game.manager.last_applied_scale {
                 self.next_drop_is_on_the_left = at.z > 0.0;
-                if !self.weapons.contains(body) {
+                if !self.weapons.iter().any(|(known, _)| known == body) {
                     self.weapons_given = self.weapons_given.map(|given| given + 1);
                 }
             }
         }
-        let weapons: Vec<BodyId> = weapons.into_iter().map(|(body, _)| body).collect();
         let is_due = self.decisions.is_multiple_of(DECISIONS_BETWEEN_FIELDS) && !self.keeps_its_ways;
         if is_due || self.weapons != weapons {
             self.weapons.clone_from(&weapons);
@@ -72,7 +73,7 @@ impl Routes {
         self.decisions += 1;
     }
 
-    fn measure(&mut self, game: &Game, mut weapons: Vec<BodyId>) {
+    fn measure(&mut self, game: &Game, mut weapons: Vec<(BodyId, usize)>) {
         let Some(ground) = &self.ground else { return };
         let players = game.controller_handler.players.len();
         self.to_players = (0..players).map(|seat| Arc::new(ground.field_to(hip(game, seat).0))).collect();
@@ -80,25 +81,33 @@ impl Routes {
             let away = (0..players).map(|seat| (place_of(game, *body) - hip(game, seat).0).magnitude_squared());
             away.fold(f32::INFINITY, f32::min)
         };
-        weapons.sort_by(|one, other| nearest(one).total_cmp(&nearest(other)));
+        weapons.sort_by(|(one, _), (other, _)| nearest(one).total_cmp(&nearest(other)));
         let drops = game.options.weapons_spawn != WeaponsSpawn::NEVER;
         // The game drops its weapons by turns to the right and to the left of the middle, up to 8 away from it.
         let side = if self.next_drop_is_on_the_left { -1.0 } else { 1.0 };
         let sky = SKY * game.manager.last_applied_scale;
         let places = || ground.field_to_high_places(sky, (0..=FARTHEST).map(|along| side * along as f32));
         self.to_the_next_drop = if drops { places().map(Arc::new) } else { None };
-        let falls = weapons.into_iter().filter_map(|body| ground.field_to_the_fall(place_of(game, body)));
-        self.to_weapons = falls.map(Arc::new).take(MOST_WEAPONS).collect();
+        let falls = weapons
+            .into_iter()
+            .filter_map(|(body, weapon)| Some((weapon, Arc::new(ground.field_to_the_fall(place_of(game, body))?))));
+        self.to_weapons = falls.take(MOST_WEAPONS).collect();
     }
 
     pub fn ways(&self, game: &Game, seat: usize) -> Ways {
         let Some(ground) = &self.ground else { return Ways::default() };
         let from = hip(game, seat).0;
         let enemy = living_enemies(game, seat).first().copied();
-        let weapons = self.to_weapons.iter().filter_map(|field| ground.way(field, from));
+        let held = fighter_in(game, seat).held.as_ref().map(|held| held.weapon);
+        let nearest = |is_wanted: &dyn Fn(usize) -> bool| {
+            let wanted = self.to_weapons.iter().filter(|(weapon, _)| is_wanted(*weapon));
+            let ways = wanted.filter_map(|(_, field)| ground.way(field, from));
+            ways.min_by(|one, other| one.length.total_cmp(&other.length))
+        };
         Ways {
             to_the_enemy: enemy.and_then(|enemy| ground.way(self.to_players.get(enemy)?, from)),
-            to_a_weapon: weapons.min_by(|one, other| one.length.total_cmp(&other.length)),
+            to_a_weapon: nearest(&|_| true),
+            to_a_better_weapon: held.and_then(|held| nearest(&|lies| is_worth_a_swap(held, lies))),
             to_the_next_drop: self.to_the_next_drop.as_ref().and_then(|field| ground.way(field, from)),
             is_unsafe: ground.is_unsafe(from),
         }
@@ -106,8 +115,11 @@ impl Routes {
 
     pub fn nearest_weapon(&self, game: &Game, seat: usize) -> Option<Vec3> {
         let from = hip(game, seat).0;
-        let places =
-            self.weapons.iter().filter(|body| game.stage.scene.is_here(**body)).map(|body| place_of(game, *body));
+        let places = self
+            .weapons
+            .iter()
+            .filter(|(body, _)| game.stage.scene.is_here(*body))
+            .map(|(body, _)| place_of(game, *body));
         places.min_by(|one, other| (*one - from).magnitude_squared().total_cmp(&(*other - from).magnitude_squared()))
     }
 
@@ -136,7 +148,8 @@ impl Routes {
             || ways.to_a_weapon.map_or(of_the_next, |way| OF_A_WEAPON_NEARBY * near(way)),
             |held| {
                 let most = game.brawl.anatomy.armory[held.weapon].settings.start_bullets.max(1) as f32;
-                OF_A_WEAPON * (0.7 + 0.3 * (held.bullets_left() as f32 / most).clamp(0.0, 1.0))
+                let full = 0.7 + 0.3 * (held.bullets_left() as f32 / most).clamp(0.0, 1.0);
+                OF_A_WEAPON * full * how_good(held.weapon)
             },
         );
         hands + if ways.is_unsafe { OF_AN_UNSAFE_PLACE } else { 0.0 }
