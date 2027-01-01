@@ -81,7 +81,7 @@ impl Sight {
             Some((sound?, low + (high - low) * random.f32()))
         });
         let says = says.collect();
-        Seen { trails, says, swarm: Swarm::new(&self.scene, &particles, world, gravity, || random.u64(..)) }
+        Seen { trails, says, swarm: Swarm::new(&self.scene, &particles, world, [gravity, 0.0], || random.u32(..)) }
     }
 
     pub fn hums<'a>(
