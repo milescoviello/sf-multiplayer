@@ -1,4 +1,4 @@
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 use sf_maps::draw::ParticleShape;
 
 use super::random::{Module, drawn};
@@ -67,12 +67,11 @@ impl Emitter {
         own * self.scale.element_product().abs().cbrt()
     }
 
-    fn points(&self, particle: &Particle, left_in_world: bool) -> Vec<Vec2> {
+    fn points(&self, particle: &Particle, left_in_world: bool) -> Vec<Vec3> {
         let there = self.placed();
-        let flat = |at: Vec3| Vec2::new(at.z, at.y);
         let place = |left: &Left| if left_in_world { left.at } else { there.transform_point3(left.at) };
         let head = there.transform_point3(particle.position);
-        std::iter::once(head).chain(particle.strip.iter().rev().map(place)).map(flat).collect()
+        std::iter::once(head).chain(particle.strip.iter().rev().map(place)).collect()
     }
 }
 

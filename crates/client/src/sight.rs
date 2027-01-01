@@ -74,7 +74,7 @@ impl Sight {
 
     pub fn begin(&self, world: &[Affine3A], gravity: f32, random: &mut Rng) -> Seen {
         let particles: Vec<&Particles> = self.scene.particles.iter().collect();
-        let trails = self.trails.iter().map(|(node, look)| Trail::new(look.clone(), world[*node].translation.into()));
+        let trails = self.trails.iter().map(|(_, look)| Trail::new(look.clone()));
         let trails = trails.collect();
         let says = self.voices.iter().filter_map(|voice| {
             let [low, high] = voice.pitch_varies;
@@ -241,8 +241,11 @@ impl Seen {
             }
         }
         self.swarm.step(seconds, 0.0);
+    }
+
+    pub fn lengthen_the_trails(&mut self, sight: &Sight, world: &[Affine3A], now: f32) {
         for ((node, _), trail) in sight.trails.iter().zip(&mut self.trails) {
-            trail.step(seconds, world[*node].translation.into());
+            trail.add_point(world[*node].translation.into(), now);
         }
     }
 }

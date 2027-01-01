@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: trails as long as in the game
+
+- In the client without Unity the trail behind a bullet has the length and the thickness of the game's. It was too thin, and
+  after a hit it was gone too late, most of all in slow motion.
+
 ## 2027-01-01: waits that end in the right frame
 
 - In the client without Unity the error text of the loading screen comes in the same frame as in the game, also after the

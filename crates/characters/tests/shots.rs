@@ -169,6 +169,15 @@ fn every_pellet_goes_after_its_own_time() {
     assert!(range.brawl.volleys.is_empty());
 }
 
+#[test]
+fn a_shot_is_made_at_the_muzzle_and_its_bullet_flies_in_the_plane_of_the_fight() {
+    let mut range = Range::new(|_| (), &[]);
+    let (at, _) = range.fire(vec3(0.5, 2.0, 0.0), 0);
+    assert_eq!(at, vec3(0.0, 2.0, 0.0));
+    let volley = &range.brawl.volleys[0];
+    assert_eq!([volley.made_at, volley.root.position], [vec3(0.5, 2.0, 0.0), vec3(0.0, 2.0, 0.0)]);
+}
+
 const HEIGHTS_OF_THE_BLOCKS: [f32; 2] = [0.0, 3.0];
 
 fn range_with_blocks(speed: f32, walls: &[([f32; 3], [f32; 3])]) -> Range {

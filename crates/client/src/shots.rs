@@ -243,6 +243,11 @@ impl Kind {
         with_what_is_above.map(|node| locals[node].to_scale_rotation_translation().0).product()
     }
 
+    fn born(&self, (root, size): (Affine3A, Vec3)) -> Vec<Affine3A> {
+        let at_the_muzzle = root * Affine3A::from_scale(size);
+        self.sight.placed.changed(|node, placed| if node == 0 { at_the_muzzle * placed } else { placed })
+    }
+
     fn world(&self, (root, size): (Affine3A, Vec3), bullets: &[Bullet], locals: &[Affine3A]) -> Vec<Affine3A> {
         self.sight.placed.changed_with_locals(locals, |node, mut placed| {
             if node == 0 {
@@ -283,16 +288,18 @@ impl Shots {
         self.flying.clear();
     }
 
-    fn begin(&mut self, volley: &Volley) {
+    fn begin(&mut self, volley: &Volley, now: f32) {
         let Some(kind) = self.kinds.get(&volley.source) else { return };
-        let (position, q) = (volley.root.position, volley.root.rotation);
+        let q = volley.root.rotation;
         let turn = Quat::from_xyzw(q.x, q.y, q.z, q.w);
-        let root = Affine3A::from_rotation_translation(turn, Vec3::from_array(position.to_array()));
+        let [root, muzzle] = [volley.root.position, volley.made_at]
+            .map(|at| Affine3A::from_rotation_translation(turn, Vec3::from_array(at.to_array())));
         let active = kind.active.clone();
         let locals = kind.locals.clone();
         let size = Vec3::from_array(volley.size.to_array());
         let world = kind.world((root, size), &volley.bullets, &locals);
-        let seen = kind.sight.begin(&world, self.gravity, &mut self.random);
+        let mut seen = kind.sight.begin(&world, self.gravity, &mut self.random);
+        seen.lengthen_the_trails(&kind.sight, &kind.born((muzzle, size)), now);
         let (id, source, bullets) = (volley.id, volley.source, volley.bullets.clone());
         let (drawable_enabled, particles_enabled) = (kind.drawable_enabled.clone(), kind.particles_enabled.clone());
         let mut flying = Flying {
@@ -333,7 +340,7 @@ impl Shots {
         self.flying.push(flying);
     }
 
-    pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], seconds: f32) {
+    pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], seconds: f32, now: f32) {
         self.flying.retain_mut(|flying| {
             flying.age += seconds;
             if let Some(own) = volleys.iter().find(|volley| volley.id == flying.volley) {
@@ -347,7 +354,7 @@ impl Shots {
         });
         let last = self.last_seen;
         for volley in volleys.iter().filter(|volley| volley.id > last) {
-            self.begin(volley);
+            self.begin(volley, now);
             self.last_seen = volley.id;
         }
         let frame = Frame::of(seconds);
@@ -364,6 +371,7 @@ impl Shots {
         for flying in &mut self.flying {
             let Some(kind) = self.kinds.get(&flying.source) else { continue };
             flying.step(kind, frame);
+            flying.seen.lengthen_the_trails(&kind.sight, &flying.world, now);
         }
     }
 
@@ -746,16 +754,16 @@ mod tests {
             |on| ShotEvent { node: 2, component: ShotComponent::Other, action: ShotEventAction::SetActive(on) };
         let animations = vec![None, Some(rises(true, vec![switches(false)])), None];
         let (mut shots, brawl, hit) = in_flight(scene, animations, switches(true));
-        shots.follow(&brawl.volleys, &[], 0.5);
+        shots.follow(&brawl.volleys, &[], 0.5, 0.0);
         assert!(is_near(&heights(&shots), &[4.0 + 2.0 * (1.0 + 3.0 * 0.5), 4.0]), "{:?}", heights(&shots));
         for _ in 0..2 {
-            shots.follow(&brawl.volleys, &[], 0.5);
-            shots.follow(&brawl.volleys, &[], 0.5);
+            shots.follow(&brawl.volleys, &[], 0.5, 0.0);
+            shots.follow(&brawl.volleys, &[], 0.5, 0.0);
             assert_eq!(heights(&shots).len(), 1, "the end of the animation hides the other part");
-            shots.follow(&brawl.volleys, &[hit], 0.0);
+            shots.follow(&brawl.volleys, &[hit], 0.0, 0.0);
             assert_eq!(heights(&shots).len(), 2, "the hit shows it again");
         }
-        shots.follow(&brawl.volleys, &[Burst { kind: BurstKind::Neither, ..hit }], 0.0);
+        shots.follow(&brawl.volleys, &[Burst { kind: BurstKind::Neither, ..hit }], 0.0, 0.0);
         assert_eq!(heights(&shots).len(), 2);
     }
 
@@ -769,7 +777,7 @@ mod tests {
         flight.node = 1;
         (flight.collision.seconds_to_reach_full_damage, flight.collision.hard_damage_scale) = (0.5, true);
         let (mut shots, brawl, _) = in_flight_as(grows, scene, vec![], vec![hides]);
-        shots.follow(&brawl.volleys, &[], 0.0);
+        shots.follow(&brawl.volleys, &[], 0.0, 0.0);
         assert!(is_near(&sizes(&shots), &[2.0]), "{:?}", sizes(&shots));
     }
 
@@ -784,7 +792,7 @@ mod tests {
             let hit = if is_in_parts { vec![shakes] } else { vec![] };
             let (mut shots, mut brawl, _) = in_flight_as(needle, scene, vec![], hit);
             brawl.volleys[0].size = vec3(0.5, 0.5, 0.5);
-            shots.follow(&brawl.volleys, &[], 0.0);
+            shots.follow(&brawl.volleys, &[], 0.0, 0.0);
             let wanted = if is_in_parts { 2.0 * 0.5 } else { 0.5 };
             assert!(is_near(&sizes(&shots), &[wanted]), "{:?}", sizes(&shots));
         }
@@ -798,10 +806,10 @@ mod tests {
         let plays = ShotEvent { node: 2, component: ShotComponent::PlayMoves, action: ShotEventAction::Go };
         let animations = vec![None, Some(rises(false, vec![])), None, Some(rises(false, vec![]))];
         let (mut shots, brawl, hit) = in_flight(scene, animations, plays);
-        shots.follow(&brawl.volleys, &[], 0.25);
+        shots.follow(&brawl.volleys, &[], 0.25, 0.0);
         assert!(is_near(&heights(&shots), &[4.0, 4.0]), "{:?}", heights(&shots));
-        shots.follow(&brawl.volleys, &[hit], 0.0);
-        shots.follow(&brawl.volleys, &[], 0.25);
+        shots.follow(&brawl.volleys, &[hit], 0.0, 0.0);
+        shots.follow(&brawl.volleys, &[], 0.25, 0.0);
         let [above, below] = heights(&shots)[..] else { panic!("two parts are drawn") };
         assert!(is_near(&[above], &[4.0]) && below > 4.5, "{above} {below}");
     }
@@ -813,10 +821,10 @@ mod tests {
         let frees = ShotEvent { node: 0, component: ShotComponent::SetParticlesFree, action: ShotEventAction::Go };
         let (mut shots, brawl, hit) = in_flight(Scene { nodes, particles, ..Scene::default() }, vec![], frees);
         let sparks = |shots: &Shots| shots.emitters().map(|(spark, _)| spark).collect::<Vec<_>>();
-        shots.follow(&brawl.volleys, &[], 0.1);
+        shots.follow(&brawl.volleys, &[], 0.1, 0.0);
         assert_eq!(sparks(&shots), [0, 1]);
-        shots.follow(&brawl.volleys, &[hit], 0.1);
-        shots.follow(&[], &[], 0.1);
+        shots.follow(&brawl.volleys, &[hit], 0.1, 0.0);
+        shots.follow(&[], &[], 0.1, 0.0);
         assert_eq!(sparks(&shots), [0]);
     }
 }

@@ -101,8 +101,7 @@ impl Figure {
             let own = SetLinePositions { transforms: &limb.through, dmg_mat };
             let LineRenderer { positions, shared_material } =
                 own.update(Some(material), shows_damage, |node| pose[node].translation.into());
-            let points: Vec<Vec2> = positions.iter().map(|at| Vec2::new(at.z, at.y)).collect();
-            let line = Line { points: &points, corner_vertices, cap_vertices };
+            let line = Line { points: &positions, corner_vertices, cap_vertices };
             (shared_material, limb.layer, line.outline(|way| limb.width * evaluate(&limb.width_along, way) / 2.0))
         })
     }

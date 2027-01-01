@@ -138,7 +138,7 @@ impl MatchView {
         let frame = Frame { seconds, unscaled_seconds, pause_time };
         self.tell_the_events(game);
         let fight = Fight::of(game);
-        self.show.follow(&fight, &game.brawl.bursts, &fight.lit(), seconds);
+        self.show.follow(&fight, &game.brawl.bursts, &fight.lit(), [seconds, game.clock.time as f32]);
         let slot_of_the_king = game.crown.king_to_follow().and_then(|king| fight.slot_of(king));
         let head = slot_of_the_king.and_then(|king| self.show.head_before_the_late_update(king));
         game.crown.update(|_| head.map(|Vec3 { x, y, z }| vec3(x, y, z)));
