@@ -92,6 +92,25 @@ impl Placed {
         std::iter::successors(Some(node), |node| self.steps[*node].parent)
     }
 
+    /// An object that is switched on puts what its children draw into the engine's list before its own.
+    pub fn ranks_children_first(&self) -> Vec<i32> {
+        let mut children = vec![vec![]; self.steps.len()];
+        let mut left = vec![];
+        for (node, step) in self.steps.iter().enumerate() {
+            step.parent.map_or(&mut left, |parent| &mut children[parent]).push(node);
+        }
+        let mut order = Vec::with_capacity(self.steps.len());
+        while let Some(node) = left.pop() {
+            order.push(node);
+            left.append(&mut children[node]);
+        }
+        let mut ranks = vec![0; self.steps.len()];
+        for (rank, node) in (0..).zip(order.into_iter().rev()) {
+            ranks[node] = rank;
+        }
+        ranks
+    }
+
     pub fn shown_with(&self, switched: &HashMap<usize, bool>) -> Vec<bool> {
         let mut shown: Vec<bool> = Vec::with_capacity(self.steps.len());
         for (node, step) in self.steps.iter().enumerate() {
@@ -218,6 +237,12 @@ mod tests {
         assert_eq!(at(resting), [Vec3::X, vec3(1.0, 5.0, 0.0), vec3(1.0, 5.0, 1.0)]);
         let flying = whole.changed_with_locals(&locals, moved);
         assert_eq!(at(flying), [vec3(9.0, 0.0, 0.0), vec3(9.0, 5.0, 0.0), vec3(9.0, 5.0, 1.0)]);
+    }
+
+    #[test]
+    fn children_come_before_their_parent_and_after_the_children_before_them() {
+        let steps = Vec::from([None, Some(0), Some(1), Some(0), None, Some(4)].map(|parent| step(parent, Vec3::ZERO)));
+        assert_eq!(Placed { steps, ..Placed::default() }.ranks_children_first(), [3, 1, 0, 2, 5, 4]);
     }
 
     #[test]

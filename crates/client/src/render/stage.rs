@@ -72,6 +72,8 @@ pub struct Stage {
     slid: Vec3,
     eye: f32,
     places_by_picture: HashMap<usize, HashMap<usize, i32>>,
+    ranks: Vec<i32>,
+    end_of_the_list: i32,
     backgrounds: BTreeMap<(usize, usize), Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
@@ -134,6 +136,8 @@ impl Stage {
             slid: Vec3::ZERO,
             eye: EYE_AT_REST.x,
             places_by_picture: numbers.places_by_picture.clone(),
+            ranks: placed.ranks_children_first(),
+            end_of_the_list: numbers.places_in_the_list.values().max().map_or(0, |last| last + 1),
             backgrounds,
             placed,
             batches: vec![],
@@ -190,8 +194,22 @@ impl Stage {
     pub fn switch_nodes(&mut self, switched: &HashMap<usize, bool>) {
         let shown = self.placed.shown_with(switched);
         if shown != self.placed.shown {
-            self.placed.shown = shown;
+            let before = std::mem::replace(&mut self.placed.shown, shown.clone());
+            self.put_at_the_end_of_the_list(|node| shown[node] && !before[node]);
             self.choose_items();
+        }
+    }
+
+    pub fn come_on(&mut self) {
+        self.put_at_the_end_of_the_list(|_| true);
+        self.choose_items();
+    }
+
+    fn put_at_the_end_of_the_list(&mut self, comes_on: impl Fn(usize) -> bool) {
+        let end = self.end_of_the_list;
+        for item in self.items.iter_mut().filter(|item| comes_on(item.node)) {
+            item.data.place_in_the_list = end + self.ranks[item.node];
+            self.end_of_the_list = end + self.ranks.len() as i32;
         }
     }
 
