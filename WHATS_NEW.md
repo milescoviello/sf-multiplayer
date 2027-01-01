@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: heads against swinging platforms
+
+- Somebody who flies against a platform or a crate without quite touching it bounces off as in the game. In some of these
+  moments the game moves only the one who flies and not what is hit, and now the server does too.
+
 ## 2027-01-01: guns that wait for the next round
 
 - A gun that lies still on two platforms when a round ends moves on exactly as in the game. It lagged behind by one step.

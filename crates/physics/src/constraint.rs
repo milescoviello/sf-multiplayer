@@ -37,6 +37,14 @@ pub struct Constraint {
     pub bodies: [Option<usize>; 2],
     inverse_masses: [f32; 2],
     pub sides: Vec<Side>,
+    pushes_only_the_first: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    OnTheGround,
+    BetweenBodies,
+    WithoutFriction,
 }
 
 #[derive(Clone, Debug)]
@@ -134,12 +142,33 @@ impl Constraint {
                 points.resize(*most, points[points.len() - 1]);
             }
         }
-        Self { bodies, inverse_masses: movers.map(|mover| mover.inverse_mass), sides }
+        let inverse_masses = movers.map(|mover| mover.inverse_mass);
+        Self { bodies, inverse_masses, sides, pushes_only_the_first: bodies[1].is_none() }
+    }
+
+    fn kind(&self) -> Kind {
+        match self.bodies[1] {
+            _ if self.sides[0].friction.is_empty() => Kind::WithoutFriction,
+            Some(_) => Kind::BetweenBodies,
+            None => Kind::OnTheGround,
+        }
+    }
+
+    /// A quirk of the engine: one function solves all contacts of a group, chosen by the first of them. That of a contact
+    /// with the ground pushes one body only. It looks for two bodies that rub in the group and then takes another one, but
+    /// not for two that touch without friction, so the second of those two counts as the ground.
+    pub fn solve_alike(group: &mut [Self]) {
+        let has = |kind: Kind| group.iter().any(|own| own.kind() == kind);
+        if group.first().is_some_and(|first| first.kind() == Kind::OnTheGround) && !has(Kind::BetweenBodies) {
+            for own in group {
+                own.pushes_only_the_first = true;
+            }
+        }
     }
 
     pub fn solve(&mut self, a: &mut Motion, b: &mut Motion, with_friction: bool) {
-        let is_static = self.bodies[1].is_none();
-        let mut pushed = Pushed { motions: [a, b], inverse_masses: self.inverse_masses, is_static };
+        let (inverse_masses, is_static) = (self.inverse_masses, self.pushes_only_the_first);
+        let mut pushed = Pushed { motions: [a, b], inverse_masses, is_static };
         for side in &mut self.sides {
             let total = side.push(&mut pushed);
             if with_friction {
@@ -413,4 +442,54 @@ fn friction_rows(normal: Vec3, [a, b]: [&Mover; 2], patch: &Patch, rates: &Rates
         }
     }
     rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Arithmetic, Constraint, Motion, Mover, Rates};
+    use crate::friction::{Combine, Surface, held};
+    use crate::manifold::Contact;
+    use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
+    use crate::merge::Point;
+
+    const SURFACE: Surface = Surface {
+        static_friction: 0.4,
+        dynamic_friction: 0.4,
+        bounce: 0.0,
+        friction_combine: Combine::Average,
+        bounce_combine: Combine::Average,
+    };
+    const RUBS: f32 = 0.0;
+    const TOO_FAR_TO_RUB: f32 = 0.0407;
+
+    fn mover(inverse_mass: f32) -> Mover {
+        let inverse_inertia = Mat33::from_quat(Quat::IDENTITY);
+        Mover { velocity: Vec3::ZERO, spin: Vec3::ZERO, inverse_mass, inverse_inertia, center: Transform::IDENTITY }
+    }
+
+    fn contact(other: Option<usize>, separation: f32) -> Constraint {
+        let [a, b] = [mover(1.0), mover(if other.is_some() { 1.0 } else { 0.0 })];
+        let contact = Contact { point: Vec3::ZERO, normal: vec3(0.0, 1.0, 0.0), separation };
+        let held = held(&[], &[Point { contact, surfaces: [SURFACE; 2] }], [&a.center, &b.center], false);
+        let rates = Rates { per_second: 60.0, bounce_threshold: -2.0 };
+        Constraint::new([Some(0), other], [&a, &b], &held, &rates, Arithmetic::Alone)
+    }
+
+    fn speed_of_the_second_when_hit_in(mut group: Vec<Constraint>, hit: usize) -> f32 {
+        Constraint::solve_alike(&mut group);
+        let mut a = Motion { velocity: vec3(0.0, -10.0, 0.0), spin: Vec3::ZERO };
+        let mut b = Motion::default();
+        group[hit].solve(&mut a, &mut b, true);
+        assert!(a.velocity.y > -10.0);
+        b.velocity.y
+    }
+
+    #[test]
+    fn two_that_touch_without_friction_beside_a_contact_with_the_ground_push_only_the_first() {
+        let (ground, apart, close) = (contact(None, RUBS), contact(Some(1), TOO_FAR_TO_RUB), contact(Some(1), RUBS));
+        let speed = speed_of_the_second_when_hit_in;
+        assert_eq!(speed(vec![ground.clone(), apart.clone()], 1), 0.0);
+        assert!(speed(vec![apart.clone(), ground.clone()], 0) < 0.0, "the first decides");
+        assert!(speed(vec![ground, apart, close], 1) < 0.0, "two that rub are seen");
+    }
 }
