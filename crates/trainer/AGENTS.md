@@ -135,8 +135,10 @@ Read in the game's code and measured. Lengths are in units of the game.
   before, at 35. Fights that begin with a gun: 84 instead of 76 % won. All fights at 360: the instinct 81.2 instead of 79.1 %, a
   trained bot 87.0 instead of 84.5 %. Whoever sees one come gets out of its way: 40.4 instead of 36.3 % with bare hands against a gun.
 - Shots to the head count double, to the neck one and a half times. Bullets leave along the barrel, which follows the aim late.
-- **A bullet begins at the tip of the barrel and never hits a wall from inside.** With the tip in a wall it flies through. Ice
-  breaks. `View::lines_of_fire` knows both.
+- **A bullet begins at the tip of the barrel and never hits a wall from inside.** With the tip in a wall it flies through.
+- **Ice and crates stop the bullet that breaks them.** Every sixth bullet went at somebody behind one, and 1 to 3 % of those hit.
+  Without such shots fights that begin with a gun, on the maps that have such pieces, 7,200 each: 4.0 instead of 7.2 % lost
+  against a marksman, 6.2 instead of 8.2 % against `sparring`, for the instinct 8.8 instead of 13.8 and 10.1 instead of 12.1 %.
 
 - **A gun that kicks moves its owner** (`kicks` in `weapons.rs`). In 1.5 s, with one shot of a shotgun or the sawed-off:
 
@@ -254,6 +256,9 @@ ahead shows only in a duel: coming for the helpless 116 : 120, running while hel
 
 - Finishing an enemy who has one hit left before anything else: 71.4 to 74.0 %. Never fetching a weapon: 72.6. Keeping away with one
   hit left: 73.8. Punching from 2.2, 3.1 or 3.7 away instead of 2.6: 74.1, 73.8 and 72.2.
+- Less lead for shots, 0.3 to 0.8 of it, because bullets pass in front of a moving enemy: 21 to 22 % of the shots hit either way.
+- Blocking whatever comes, also when the bot chose something else: 48.8 to 50.9 %. Waiting with a punch until a closing enemy is
+  within 1.7: 48.2 to 51.5 %. Punching one frame before the enemy can press again, instead of 0.25 s after its punch: 45.8 to 53.7 %.
 - Running at a gun between two of its shots: 76.6 to 76.9 %.
 - A barrel that has to point closer at the enemy before it fires (4 or 6 degrees instead of 9), or may point further off (13): 74.4 to
   74.9 % over 22 guns, against 75.2 %.

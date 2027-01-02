@@ -42,17 +42,9 @@ pub struct Solid {
     pub was_at: Option<(Transform, f32)>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LineOfFire {
-    #[default]
-    Blocked,
-    ThroughIce,
-    Free,
-}
-
 #[derive(Clone, Debug)]
 pub struct View {
-    pub lines_of_fire: Vec<[LineOfFire; MAX_PLAYERS]>,
+    pub has_a_line_of_fire: Vec<[bool; MAX_PLAYERS]>,
     pub rays: Vec<[Ray; RAYS]>,
     pub is_clear: Vec<[bool; MAX_PLAYERS]>,
     pub things: Vec<Thing>,
@@ -116,18 +108,6 @@ fn belongs_to_players(scene: &Scene, brawl: &Brawl) -> Vec<bool> {
     }
     for body in brawl.fighters.iter().flat_map(|fighter| &fighter.bodies) {
         found[*body] = true;
-    }
-    found
-}
-
-fn pieces_that_break(game: &Game) -> Vec<bool> {
-    let mut found = vec![false; game.stage.scene.bodies.len()];
-    for level in game.brawl.levels.values() {
-        for (own, body) in level.tree.nodes.iter().zip(&level.added.bodies) {
-            if let Some(body) = body.filter(|_| own.parts.iter().any(|part| matches!(part, Part::Destructible(_)))) {
-                found[body] = true;
-            }
-        }
     }
     found
 }
@@ -202,7 +182,7 @@ impl View {
             things,
             dangers,
             thrown: thrown(game),
-            lines_of_fire: vec![[LineOfFire::Blocked; MAX_PLAYERS]; players],
+            has_a_line_of_fire: vec![[false; MAX_PLAYERS]; players],
         };
         own.cast(game, &hips, &is_a_player);
         own.aim_along_the_barrels(game, &hips, &is_a_player);
@@ -266,20 +246,11 @@ impl View {
         if casts.is_empty() {
             return;
         }
-        let breaks = pieces_that_break(game);
-        let Game { stage, .. } = game;
-        for (line, passes_ice) in [(LineOfFire::ThroughIce, true), (LineOfFire::Free, false)] {
-            let stops = |body: BodyId| !(is_a_player[body] || passes_ice && breaks[body]);
-            stage.scene.nearest_many(
-                &casts,
-                |shape| shape.body.is_none_or(stops),
-                |index, hit| {
-                    if hit.is_none() {
-                        self.lines_of_fire[asked[index].0][asked[index].1] = line;
-                    }
-                },
-            );
-        }
+        game.stage.scene.nearest_many(
+            &casts,
+            |shape| shape.body.is_none_or(|body| !is_a_player[body]),
+            |index, hit| self.has_a_line_of_fire[asked[index].0][asked[index].1] = hit.is_none(),
+        );
     }
 
     pub fn solids(game: &Game) -> Vec<Solid> {
