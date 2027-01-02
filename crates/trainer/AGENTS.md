@@ -136,6 +136,10 @@ Read in the game's code and measured. Lengths are in units of the game.
   trained bot 87.0 instead of 84.5 %. Whoever sees one come gets out of its way: 40.4 instead of 36.3 % with bare hands against a gun.
 - Shots to the head count double, to the neck one and a half times. Bullets leave along the barrel, which follows the aim late.
 - **A bullet begins at the tip of the barrel and never hits a wall from inside.** With the tip in a wall it flies through.
+- **A free line to the enemy says nothing about the barrel.** 9 degrees off, or ahead of somebody who falls, it points at the floor,
+  and 40 % of the shots ended there. The trigger looks along the barrel as well (`barrel_reaches`): 27 instead of 20 % of the shots
+  hit, with a fifth fewer bullets and as many hits. 14,400 fights each that begin with a gun: 4.3 instead of 4.7 % and 2.8 instead
+  of 3.3 % lost.
 - **Ice and crates stop the bullet that breaks them.** Every sixth bullet went at somebody behind one, and 1 to 3 % of those hit.
   Without such shots fights that begin with a gun, on the maps that have such pieces, 7,200 each: 4.0 instead of 7.2 % lost
   against a marksman, 6.2 instead of 8.2 % against `sparring`, for the instinct 8.8 instead of 13.8 and 10.1 instead of 12.1 %.

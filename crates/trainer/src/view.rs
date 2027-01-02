@@ -5,6 +5,7 @@ use sf_game::{Game, MAX_PLAYERS};
 use sf_maps::Shape::Box;
 use sf_maps::{Collider, Part};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::script::direction;
 use sf_physics::unity::{self, Local, Outline};
 use sf_physics::{BodyId, Cast, Form, Scene};
 use sf_stage::Level;
@@ -45,6 +46,7 @@ pub struct Solid {
 #[derive(Clone, Debug)]
 pub struct View {
     pub has_a_line_of_fire: Vec<[bool; MAX_PLAYERS]>,
+    pub barrel_reaches: Vec<f32>,
     pub rays: Vec<[Ray; RAYS]>,
     pub is_clear: Vec<[bool; MAX_PLAYERS]>,
     pub things: Vec<Thing>,
@@ -122,6 +124,13 @@ pub fn tip_of_the_gun(game: &Game, seat: usize) -> Option<Vec3> {
     Some(vec3(0.0, tip.y, tip.z))
 }
 
+pub fn barrel_of_the_gun(game: &Game, seat: usize) -> Option<Vec3> {
+    const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
+    let held = fighter_in(game, seat).held.as_ref()?;
+    let barrel = game.stage.scene.bodies[held.body()].pose().rotation.rotate(FORWARD);
+    Some(direction(vec3(0.0, barrel.y, barrel.z)))
+}
+
 fn reach_of(form: &Form) -> f32 {
     match form {
         Form::Sphere { radius } => *radius,
@@ -183,6 +192,7 @@ impl View {
             dangers,
             thrown: thrown(game),
             has_a_line_of_fire: vec![[false; MAX_PLAYERS]; players],
+            barrel_reaches: vec![0.0; players],
         };
         own.cast(game, &hips, &is_a_player);
         own.aim_along_the_barrels(game, &hips, &is_a_player);
@@ -228,18 +238,19 @@ impl View {
         });
     }
 
-    // A bullet begins at the tip of the barrel and never hits a wall from inside, so a tip that is in a wall shoots through
-    // it. Ice breaks.
+    // A bullet begins at the tip of the barrel and never hits a wall from inside, so a tip that is in a wall shoots through it.
     fn aim_along_the_barrels(&mut self, game: &mut Game, hips: &[Vec3], is_a_player: &[bool]) {
         let (mut casts, mut asked) = (Vec::new(), Vec::new());
         for seat in 0..hips.len() {
-            let Some(from) = tip_of_the_gun(game, seat) else { continue };
+            let Some((from, barrel)) = tip_of_the_gun(game, seat).zip(barrel_of_the_gun(game, seat)) else { continue };
+            casts.push(Cast { from, along: barrel, reach: LONGEST_RAY, radius: 0.0 });
+            asked.push((seat, None));
             for (other, to) in hips.iter().enumerate().filter(|(other, _)| *other != seat) {
                 let way = *to - from;
                 let reach = way.magnitude();
                 if reach > f32::EPSILON {
                     casts.push(Cast { from, along: way * (1.0 / reach), reach, radius: 0.0 });
-                    asked.push((seat, other));
+                    asked.push((seat, Some(other)));
                 }
             }
         }
@@ -249,7 +260,10 @@ impl View {
         game.stage.scene.nearest_many(
             &casts,
             |shape| shape.body.is_none_or(|body| !is_a_player[body]),
-            |index, hit| self.has_a_line_of_fire[asked[index].0][asked[index].1] = hit.is_none(),
+            |index, hit| match asked[index] {
+                (seat, Some(other)) => self.has_a_line_of_fire[seat][other] = hit.is_none(),
+                (seat, None) => self.barrel_reaches[seat] = hit.map_or(LONGEST_RAY, |(_, hit)| hit.distance),
+            },
         );
     }
 
