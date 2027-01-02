@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: bots no longer shoot at ice and crates
+
+- A bullet that breaks a piece of ice or a crate stops there. Bots fired every sixth one at somebody behind such a piece.
+  Without that they lose about a quarter to a half fewer fights with a gun on those maps.
+
 ## 2027-01-02: bots no longer punch into a punch
 
 - Whoever punched in the last 0.3 seconds cannot be hurt by a later punch. Bots threw every eighth punch into that. Now they wait the

@@ -11,7 +11,7 @@ use crate::dodge::dodge;
 use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
 use crate::routes::Ways;
-use crate::view::{LineOfFire, RAYS_AROUND, Ray, View, hip};
+use crate::view::{RAYS_AROUND, Ray, View, hip};
 use crate::weapons::{is_thrown_within, kicks, swings_carry};
 
 const PUNCH_REACH: f32 = 2.6;
@@ -106,7 +106,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let across = if backs_off && better.is_none() { back } else { across };
     let stops = is_before_a_beam(game, view, seat, across);
     let (is_gap, is_wall) = ahead(&view.rays[seat], across);
-    let is_clear = if holds_a_gun { is_in_the_line(view, seat, enemy) } else { view.is_clear[seat][enemy] };
+    let is_clear = if holds_a_gun { view.has_a_line_of_fire[seat][enemy] } else { view.is_clear[seat][enemy] };
     let is_ready = me.fighting.counter + A_DECISION > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
     let throws = may_throw(game, eyes, seat);
     let sees_a_gun = gunner_in_sight(game, view, seat)
@@ -209,17 +209,13 @@ fn grab(game: &Game, eyes: &Eyes, seat: usize) -> Option<(usize, usize)> {
     Some((target, nearest_offset(rest)))
 }
 
-fn is_in_the_line(view: &View, seat: usize, enemy: usize) -> bool {
-    view.lines_of_fire[seat][enemy] != LineOfFire::Blocked
-}
-
 fn nearest_in_the_line_of_fire(game: &Game, view: &View, seat: usize) -> Option<(usize, usize)> {
     let mut enemies = enemies_to_aim_at(game, seat);
-    enemies.find(|(_, enemy)| is_in_the_line(view, seat, *enemy)).or_else(|| enemies_to_aim_at(game, seat).next())
+    enemies.find(|(_, enemy)| view.has_a_line_of_fire[seat][*enemy]).or_else(|| enemies_to_aim_at(game, seat).next())
 }
 
 fn gunner_in_sight(game: &Game, view: &View, seat: usize) -> Option<(usize, usize)> {
-    enemies_to_aim_at(game, seat).find(|(_, enemy)| view.lines_of_fire[*enemy][seat] == LineOfFire::Free)
+    enemies_to_aim_at(game, seat).find(|(_, enemy)| view.has_a_line_of_fire[*enemy][seat])
 }
 
 // Bare hands against a loaded gun: 58 % of 2,400 fights won with one block after the other until it is close, 54 % with
@@ -285,13 +281,8 @@ pub fn trigger(game: &Game, eyes: &Eyes, seat: usize) -> Trigger {
     let comes_back_hard = damage_of_a_shot(game, held.weapon) > HARD;
     let will_hit = |(target, enemy): (usize, usize)| {
         let limit = HALF_A_LEAP.atan2(away(game, seat, enemy)).max(CLOSE_ENOUGH_DEGREES.to_radians());
-        let is_open = match view.lines_of_fire[seat][enemy] {
-            LineOfFire::Blocked => false,
-            LineOfFire::ThroughIce => true,
-            LineOfFire::Free if comes_back_hard => !can_block(game, enemy, seat),
-            LineOfFire::Free => !turns_shots_back(game, enemy),
-        };
-        is_open && points_within(game, seat, target, limit)
+        let comes_back = if comes_back_hard { can_block(game, enemy, seat) } else { turns_shots_back(game, enemy) };
+        view.has_a_line_of_fire[seat][enemy] && !comes_back && points_within(game, seat, target, limit)
     };
     if !enemies_to_aim_at(game, seat).any(will_hit) {
         Trigger::Rests

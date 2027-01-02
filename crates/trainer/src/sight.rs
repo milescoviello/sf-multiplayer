@@ -11,7 +11,7 @@ use crate::outcome::fighter_in;
 use crate::paths::Way;
 use crate::routes::Ways;
 use crate::rules::Rules;
-use crate::view::{LONGEST_RAY, LineOfFire, RAYS, View, hip, weapons_to_take};
+use crate::view::{LONGEST_RAY, RAYS, View, hip, weapons_to_take};
 
 pub const WEAPONS: usize = 80;
 const LIMBS: usize = 14;
@@ -361,7 +361,7 @@ pub fn write(game: &Game, (view, ways): (&View, &Ways), memory: &Memory, rules: 
         writer.say(true);
         writer.put_place(away, MAP);
         writer.put(1.0 - (away.y.hypot(away.z) / NEAR).min(1.0));
-        writer.say(view.is_clear[seat][*enemy] || view.lines_of_fire[seat][*enemy] != LineOfFire::Blocked);
+        writer.say(view.is_clear[seat][*enemy] || view.has_a_line_of_fire[seat][*enemy]);
         writer.put_body(game, fighter_in(game, *enemy));
     }
     writer.at = begin + (MAX_PLAYERS - 1) * OF_AN_ENEMY;

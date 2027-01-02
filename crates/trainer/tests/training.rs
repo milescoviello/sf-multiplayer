@@ -5,6 +5,7 @@ use std::sync::atomic::AtomicBool;
 use sf_characters::Input;
 use sf_game::Device;
 use sf_game::invented::files;
+use sf_maps::{Body, Destructible, Part};
 use sf_trainer::actions::{Choice, Trigger, Urge};
 use sf_trainer::aim::{
     Aims, BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, guard, living_enemies,
@@ -24,6 +25,7 @@ use sf_trainer::starts::Starts;
 use sf_trainer::training::Training;
 use sf_trainer::view::{hip, tip_of_the_gun};
 use sf_trainer::weapons::{kicks, swings_carry};
+use sf_world::GameFiles;
 
 fn ways_in_a_second(devices: Option<[Device; 2]>, frames_a_second: f32) -> [f32; 2] {
     let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
@@ -559,6 +561,49 @@ fn a_block_waits_rested_for_the_shot_and_turns_it_back() {
     assert!(force > 0.99, "a block that waits is a whole one: {force}");
     assert!(pass(&mut arena, 1, 120).contains(&true), "a shot comes");
     assert_eq!(health(&arena).to_bits(), before.to_bits());
+}
+
+fn files_with_a_crate_between_the_two() -> GameFiles {
+    let mut files = files();
+    for map in files.pack.maps.iter_mut().filter(|map| map.tree.nodes.len() > 1) {
+        let mut crate_that_breaks = map.tree.nodes[1].clone();
+        (crate_that_breaks.position, crate_that_breaks.scale) = ([0.0, 3.0, 0.0], [4.0, 6.0, 1.0]);
+        crate_that_breaks.parts.extend([
+            Part::Body(Body {
+                file_order: 0,
+                mass: 20.0,
+                drag: 0.0,
+                angular_drag: 0.0,
+                gravity: false,
+                kinematic: true,
+                is_smoothed: false,
+                collides_continuously: false,
+                constraints: 0,
+            }),
+            Part::Destructible(Destructible { threshold: 1e6, ..Destructible::default() }),
+        ]);
+        map.places_in_file.push(map.places_in_file.len() as u32);
+        map.tree.nodes.push(crate_that_breaks);
+    }
+    files
+}
+
+#[test]
+fn no_shot_goes_at_somebody_behind_a_piece_that_breaks() {
+    for (files, fires) in [(files(), true), (files_with_a_crate_between_the_two(), false)] {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let starts = Starts::new(&Arc::new(files), &[(2, 1)], 1, random).expect("starts");
+        let mut game = starts.choose(2, random).expect("a fight");
+        let gun = game.brawl.anatomy.armory.iter().position(|own| own.settings.is_gun).expect("a gun");
+        game.hand_over(game.controller_handler.players[0].fighter, gun);
+        let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
+        let mut has_fired = false;
+        for _ in 0..40 {
+            has_fired |= arena.urge(0).trigger == Trigger::IsPulled;
+            arena.step(&[Choice::default(); 2], &[0, 1].map(|seat| aims(&arena.game, seat)));
+        }
+        assert_eq!(has_fired, fires);
+    }
 }
 
 #[test]
