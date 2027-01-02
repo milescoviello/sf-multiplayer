@@ -1,4 +1,4 @@
-use sf_characters::{Report, Stance};
+use sf_characters::{FightingState, Report};
 use sf_protocol::wire::Reader;
 
 const HUNDREDTHS: f32 = 100.0;
@@ -28,9 +28,9 @@ impl PlayerUpdate {
         let aim = [data.i8()?, data.i8()?].map(|part| f32::from(part) / HUNDREDTHS);
         let (stick_up, movement) = (f32::from(data.i8()?) / HUNDREDTHS, data.u8()?);
         let stance = match data.u8()? {
-            ATTACKS => Stance::Attacks,
-            BLOCKS => Stance::Blocks,
-            _ => Stance::Idle,
+            ATTACKS => FightingState::Attacking,
+            BLOCKS => FightingState::Blocking,
+            _ => FightingState::Idle,
         };
         let mut shots = Vec::new();
         for _ in 0..data.u16()? {
@@ -38,7 +38,7 @@ impl PlayerUpdate {
             let toward = [data.i8()?, data.i8()?].map(|part| f32::from(part) / HUNDREDTHS);
             shots.push(Shot { from, toward, object: data.u16()? });
         }
-        if stance != Stance::Attacks {
+        if stance != FightingState::Attacking {
             shots.clear();
         }
         let report = Report { aim, stick_up, movement, stance, weapon: data.u8()?.checked_sub(1) };

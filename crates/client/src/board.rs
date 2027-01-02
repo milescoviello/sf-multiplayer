@@ -696,14 +696,45 @@ mod tests {
     use std::f32::consts::FRAC_1_SQRT_2;
 
     use glam::{Mat4, Vec2, Vec3};
-    use sf_maps::draw::{Above, Element, Frame as Place, Mask, Screen};
+    use sf_maps::draw::{Above, Element, Frame as Place, Label, Mask, Picture, Screen};
     use sf_maps::{AnimationType, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
     use super::{Board, Branch, Local, math, tinted};
+    use crate::answers::compare;
+    use crate::dice::Dice;
     use crate::invented_screen::{self, button, picture};
     use crate::letters::lay;
     use crate::letters::tests::{font, label};
+
+    fn hue(dice: &mut Dice) -> [f32; 4] {
+        [(); 4].map(|()| dice.roll(17) as f32 / 16.0)
+    }
+
+    fn told(color: Option<[f32; 4]>) -> String {
+        color.map_or("none".into(), |color| color.map(|part| format!("{:08x}", part.to_bits())).join(","))
+    }
+
+    #[test]
+    fn a_bar_takes_the_color_of_its_player() {
+        compare("SetImageColorByID", |dice, answers| {
+            dice.roll(1_000_000);
+            let id = (!dice.one_in(6)).then(|| dice.roll(6) as i32 - 1);
+            let has_a_picture = !dice.one_in(4);
+            let has_a_text = !dice.chance();
+            let mut bar = invented_screen::element(None, "bar");
+            bar.picture = has_a_picture.then(|| Picture { color: hue(dice), ..picture() });
+            bar.label = has_a_text.then(|| Label { color: hue(dice), ..invented_screen::label() });
+            bar.colors_by_id = Some([(); 4].map(|()| hue(dice)));
+            let mut board = Board::with(Screen { elements: vec![bar], ..Screen::default() }, &[], HashMap::new());
+            if let Some(id) = id.and_then(|id| usize::try_from(id).ok()) {
+                board.color_by_id(id);
+            }
+            let bar = &board.screen.elements[0];
+            let colors = [bar.picture.as_ref().map(|own| own.color), bar.label.as_ref().map(|own| own.color)];
+            answers.say(colors.map(told).join(" "));
+        });
+    }
 
     const HALF: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.5, pause_time: 1.0 };
     const STEP: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.01, pause_time: 1.0 };

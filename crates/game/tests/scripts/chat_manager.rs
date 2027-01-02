@@ -1,9 +1,9 @@
 use sf_game::chat_manager::{self, Chat, ChatClip, ChatManager, Chatting, KeysDown};
-use sf_maps::draw::DontBeRude;
+use sf_maps::draw::{Art, DontBeRude};
 use sf_physics::math::{Vec3, vec3};
 
 use crate::answers::Answers;
-use crate::dice::Dice;
+use crate::dice::{Dice, fingerprint};
 use crate::level_selection::start;
 use crate::{compare, yes};
 
@@ -139,6 +139,19 @@ fn players_type_and_talk_as_in_the_game() {
             }
             (0..NAMES.len()).for_each(|player| chat_manager::update(&mut game, player, seconds));
             game.say_how_it_stands();
+        }
+    });
+}
+
+#[test]
+#[ignore = "needs an installed copy of the game: SF_GAME_DATA=.../StickFight_Data"]
+fn the_chat_knows_the_words_of_the_game() {
+    let game = std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA is set");
+    let art = Art::open(game.as_ref()).expect("the game's files are read");
+    let DontBeRude { bad_words, good_words } = art.dont_be_rude().expect("the code of the game is read");
+    compare("DontBeRude.Words", |_, answers| {
+        for list in bad_words.iter().chain([&good_words]) {
+            answers.say(format_args!("{} {:016x}", list.len(), fingerprint(&list.join("\n"))));
         }
     });
 }

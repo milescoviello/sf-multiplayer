@@ -17,7 +17,7 @@ pub use aim::Aim;
 pub use arms::Held;
 pub(crate) use brawl::FIRST_LAYER;
 pub use brawl::{Brawl, Underway};
-pub use remote::{PushKind, Report, Stance};
+pub use remote::{FightingState, PushKind, Report};
 
 use crate::anatomy::{Anatomy, Limb};
 use crate::block_animation::BlockAnimation;
@@ -131,7 +131,7 @@ pub struct Fighter {
     pub rotation: Rotation,
     pub step_controller: StepController,
     pub rigidbody_settings: RigidbodySettings,
-    told: Option<Stance>,
+    told: Option<FightingState>,
     pub(crate) is_disarmed: bool,
     pub(crate) takes: Option<usize>,
     pub(crate) tossed: Option<Loose>,
@@ -351,7 +351,7 @@ impl Fighter {
             part.start(&self.health_handler);
             part.late_update(&self.health_handler);
         }
-        StayInDimension::late_update(self, anatomy, stage);
+        StayInDimension::OF_THE_HIP.late_update(self, anatomy, stage);
         self.carry_the_aim(&stage.scene);
         if let Some(held) = &mut self.held
             && let Some((saw, state)) = anatomy.armory[held.weapon].saw.as_ref().zip(held.saw.as_mut())

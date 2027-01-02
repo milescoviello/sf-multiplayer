@@ -16,7 +16,7 @@ use crate::ray_cast_forward::RayCastForward;
 use crate::shots::{Bullet, Holder};
 use crate::{
     AddCircularForce, AddForceWhenLookingDown, BowHandler, Clips, ForceRotation, Hip, KeepUpUsingDot, StepController,
-    TorqueDirection,
+    torgueForceDir,
 };
 
 const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
@@ -84,7 +84,7 @@ fn a_weapon_keeps_itself_upright() {
         begin(dice);
         let degrees = [dice.roll(360) as f32, dice.roll(3) as f32 * 90.0, dice.roll(3) as f32 * 60.0];
         let rotation = from_euler_degrees(degrees);
-        let mut way = || dice.of(&[TorqueDirection::Up, TorqueDirection::Right, TorqueDirection::Forward]);
+        let mut way = || dice.of(&[torgueForceDir::Up, torgueForceDir::Right, torgueForceDir::Forward]);
         let (local_direction, world_direction, local_torque_direction) = (way(), way(), way());
         let force = (1 + dice.roll(9)) as f32 / 0.7;
         let near = share(dice, 9.0) - 0.5;

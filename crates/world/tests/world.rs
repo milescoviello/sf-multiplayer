@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, puppet};
-use sf_characters::{Report, Stance};
+use sf_characters::{FightingState, Report};
 use sf_maps::{
     AcceptedCollisions, AnimationType, Body, Call, CallAction, Collider, Curve, DelayedSpawn, Destructible, EffectId,
     EffectNumbers, Explosion, GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene,
@@ -200,7 +200,7 @@ fn crate_z(world: &mut World) -> f32 {
 }
 
 fn stands(place: [f32; 2]) -> PlayerUpdate {
-    let report = Report { aim: [0.0, 1.0], stick_up: 0.0, movement: 0, stance: Stance::Idle, weapon: None };
+    let report = Report { aim: [0.0, 1.0], stick_up: 0.0, movement: 0, stance: FightingState::Idle, weapon: None };
     PlayerUpdate { place, report, shots: vec![], sent: None }
 }
 

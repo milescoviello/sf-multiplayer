@@ -216,7 +216,7 @@ impl Brawl {
         self.move_over(&mut stage.scene, &bodies, &holder);
         let mut fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
         fighter.controller.start(stage.side.is_online());
-        StayInDimension::late_update(&fighter, &self.anatomy, stage);
+        StayInDimension::OF_THE_HIP.late_update(&fighter, &self.anatomy, stage);
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,
             None => self.fighters.push(fighter),

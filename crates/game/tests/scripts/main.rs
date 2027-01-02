@@ -17,6 +17,7 @@ mod options_holder;
 mod physics_animation;
 mod play_move_animations;
 mod projectile_packages;
+mod starts;
 mod stat_level;
 mod steam_manager;
 mod strongly_typed_binder;

@@ -1,5 +1,6 @@
 use std::fmt;
 
+/// The numbers up to 38 are `P2PPackageHandler.MsgType` of the game.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MsgType(pub u8);
 

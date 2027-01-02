@@ -1,3 +1,4 @@
+use sf_game::{OptionsHolder, Preferences, Resolution};
 use sf_maps::sound::{Song, SoundId};
 use sf_maps::{Curve, GameMap, Key, UnityRandom};
 use sf_physics::math::vec3;
@@ -136,6 +137,29 @@ fn the_mixer_follows_the_options_as_in_the_game() {
             let levels = [levels.master, levels.music, levels.effects, levels.black_hole];
             answers.say(levels.map(|level| format!("{:08x}", level.to_bits())).join(" "));
         }
+    });
+}
+
+#[test]
+fn the_options_set_the_mixer_when_the_game_starts() {
+    compare("OptionsHolder.Start", |dice, answers| {
+        start(dice);
+        let key = |(time, value)| Key { time, value, slope_in: 0.0, slope_out: 0.0 };
+        let curve = Curve { keys: [(0.0, -80.0), (25.0, -20.0), (50.0, -10.0), (75.0, 0.0)].map(key).to_vec() };
+        let [master, music, effects, _] = [(); 4].map(|()| -(dice.roll(81) as f32));
+        let mut own = AudioManager::new();
+        own.initialize([master, music, effects]);
+        let chosen = ["Master", "Music", "SFX"].map(|name| (name.to_owned(), dice.roll(11) as i32));
+        let mut holder = OptionsHolder::default();
+        let resolution = Resolution { width: 800, height: 600, refresh_rate: 60 };
+        holder.check_options(&mut Preferences::from(chosen), &[resolution], &mut None);
+        let OptionsHolder { master_volume, music_volume, sfx_volume, .. } = holder;
+        let volumes = Volumes { master: master_volume as f32, music: music_volume as f32, effects: sfx_volume as f32 };
+        own.set_mixers(|option| step(&curve, option), volumes);
+        let levels = own.update(0.125);
+        answers.say(format_args!("{master_volume} {music_volume} {sfx_volume}"));
+        let levels = [levels.master, levels.music, levels.effects, levels.black_hole];
+        answers.say(levels.map(|level| format!("{:08x}", level.to_bits())).join(" "));
     });
 }
 

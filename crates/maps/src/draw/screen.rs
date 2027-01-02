@@ -606,7 +606,7 @@ impl Art {
         let Some(good_words) = lists.pop().filter(|instead| instead.len() == lists.len()) else {
             return fail("the rules for the chat are not as expected");
         };
-        Ok(DontBeRude { bad_words: lists, good_words })
+        Ok(DontBeRude::new(lists, good_words))
     }
 
     pub fn colors_of_the_names(&self) -> Result<Vec<[f32; 4]>> {

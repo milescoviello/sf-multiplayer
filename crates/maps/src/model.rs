@@ -719,6 +719,7 @@ pub enum AcceptedCollisions {
     NonPlayer,
 }
 
+/// `CodeAnimation` and `CodeStateAnimation` each have one of their own in the game, with the two in the other order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AnimationType {
@@ -846,6 +847,18 @@ pub struct ShakeOnImpact {
     pub threshold: f32,
     pub scale_with_impact: bool,
     pub impact_clips: i32,
+}
+
+impl Default for ShakeOnImpact {
+    fn default() -> Self {
+        Self { ignore_rigidbodies: true, amount: 0.0, threshold: 0.0, scale_with_impact: false, impact_clips: 0 }
+    }
+}
+
+impl ShakeOnImpact {
+    pub fn start<Speaker>(linked: Option<Speaker>, on_its_own_object: Option<Speaker>) -> Option<Speaker> {
+        linked.or(on_its_own_object)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

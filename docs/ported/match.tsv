@@ -35,6 +35,7 @@ TimeHandler.Update	port	crates/game/src/time_handler.rs::TimeHandler::update		al
 Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 Maps.Update	inline	crates/game/src/travel.rs::Game::update_the_maps		alike in matches/three-maps-manager
 MapInfo.FixedUpdate	inline	crates/game/src/travel.rs::Game::move_the_maps		alike in matches/three-maps-manager
+MapInfo..ctor	inline	crates/game/src/travel.rs::Game::follows_the_swoosher	and the default of GameMap	recorded in crates/game/tests/scripts/answers.tsv#MapInfo
 OnlineRoom.Start	port	crates/game/src/online_room.rs::OnlineRoom::new		alike in matches/online-room-players
 OnlineRoom.Update	port	crates/game/src/online_room.rs::Game::update_the_online_room	the camera follows OnlineRoom::shows_the_local_side	alike in matches/online-room-players
 OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room		alike in matches/online-room-players

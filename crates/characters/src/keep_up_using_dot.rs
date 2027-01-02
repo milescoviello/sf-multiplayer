@@ -10,13 +10,14 @@ use super::FromScript;
 const AXES: [Vec3; 3] = [vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TorqueDirection {
+#[expect(non_camel_case_types, reason = "spelled as in the game")]
+pub enum torgueForceDir {
     Up,
     Right,
     Forward,
 }
 
-impl TorqueDirection {
+impl torgueForceDir {
     fn from_integer(value: i64) -> Result<Self> {
         Ok(match value {
             0 => Self::Up,
@@ -37,9 +38,9 @@ impl TorqueDirection {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct KeepUpUsingDot {
-    pub local_direction: TorqueDirection,
-    pub world_direction: TorqueDirection,
-    pub local_torque_direction: TorqueDirection,
+    pub local_direction: torgueForceDir,
+    pub world_direction: torgueForceDir,
+    pub local_torque_direction: torgueForceDir,
     pub force: f32,
     pub dot_threshold: f32,
     pub cap: f32,
@@ -66,7 +67,7 @@ impl FromScript for KeepUpUsingDot {
     const SCRIPT: &'static str = "KeepUpUsingDot";
 
     fn from_values(values: &Record) -> Result<Self> {
-        let direction = |name: &str| values.integer(name).and_then(TorqueDirection::from_integer);
+        let direction = |name: &str| values.integer(name).and_then(torgueForceDir::from_integer);
         Ok(Self {
             local_direction: direction("localDirection")?,
             world_direction: direction("worldDirection")?,

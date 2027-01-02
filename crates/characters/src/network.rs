@@ -5,7 +5,7 @@ use sf_stage::Stage;
 
 use crate::punch_force::PunchForce;
 use crate::weapon::{NetworkShot, ShotBy};
-use crate::{BlockHandler, Brawl, Clips, Controller, Fighting, HealthHandler, Stance, Toss, Weapon};
+use crate::{BlockHandler, Brawl, Clips, Controller, Fighting, FightingState, HealthHandler, Toss, Weapon};
 
 #[derive(Clone, Debug)]
 pub(crate) struct PackageFire {
@@ -37,12 +37,12 @@ impl Brawl {
         self.fighters[player].standing.set_new_left_stick_y_value(y_value);
     }
 
-    pub fn take_fight_state(&mut self, player: usize) -> Stance {
+    pub fn take_fight_state(&mut self, player: usize) -> FightingState {
         let own = &mut self.fighters[player];
         own.fighting.fight_state(&own.block_handler)
     }
 
-    pub fn set_fight_state(&mut self, stage: &mut Stage, player: usize, stance: Stance) {
+    pub fn set_fight_state(&mut self, stage: &mut Stage, player: usize, stance: FightingState) {
         Fighting::set_fight_state(&mut self.fighters[player], &self.anatomy, &mut stage.random, stance);
     }
 

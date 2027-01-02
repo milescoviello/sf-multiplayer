@@ -2,7 +2,8 @@ use super::engine::Engine;
 use super::label::{Label, Layout};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ObjectType {
+#[expect(non_camel_case_types, reason = "spelled as in TMP_ExampleScript_01")]
+pub enum objectType {
     #[default]
     TextMeshPro,
     TextMeshProUgui,

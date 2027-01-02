@@ -5,11 +5,24 @@ use sf_stage::Stage;
 use crate::anatomy::{Anatomy, Limb};
 use crate::fighter::Fighter;
 
-pub(crate) struct StayInDimension;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Type {
+    Position,
+    Rotation,
+    PositionAndRotation,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct StayInDimension(pub Type);
 
 impl StayInDimension {
+    pub(crate) const OF_THE_HIP: Self = Self(Type::Position);
+
     /// The game writes the hip's place anew each frame, and the engine takes no notice unless that changes it.
-    pub(crate) fn late_update(fighter: &Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+    pub(crate) fn late_update(self, fighter: &Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+        if self.0 == Type::Rotation {
+            return;
+        }
         let hip = fighter.body(Limb::Hip);
         let object = stage.scene.local_of_the_object(hip);
         let Vec3 { y, z, .. } = fighter.holder.point(object.position);

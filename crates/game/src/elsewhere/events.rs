@@ -168,8 +168,7 @@ impl Game {
                 sending::throw_weapon(self, player, (true, index_of(*weapon)), way);
             }
             Event::Reached { loose, .. } => {
-                let number = |weapon: Shared| self.weapon_spawn_ids.get(&weapon).copied().unwrap_or_default();
-                let weapon = self.weapon_with(*loose).map(number);
+                let weapon = self.weapon_with(*loose).map(|weapon| self.network_spawn_index(weapon));
                 let seat = self.network_players.get(&player).map(|own| own.network_spawn_id as u8);
                 if let (Some(weapon), Some(seat)) = (weapon, seat) {
                     let asked = request_weapon_pick_up(self, weapon, seat);

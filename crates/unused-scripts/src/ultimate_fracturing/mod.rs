@@ -12,6 +12,7 @@ pub mod mesh_data_connectivity;
 pub mod mesh_face_connectivity;
 pub mod parameters;
 pub mod planes;
+pub mod samples;
 pub mod space_tree;
 pub mod split;
 pub mod support_plane;

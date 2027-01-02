@@ -1,6 +1,7 @@
 mod breaking;
 mod hulls;
 mod making;
+mod samples;
 
 use sf_maps::UnityRandom;
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -21,7 +22,7 @@ use crate::bosses::{share, word, words};
 use crate::dice::Dice;
 
 const ONE: Vec3 = vec3(1.0, 1.0, 1.0);
-const CLIPS: [&str; 5] = ["detaches", "free 0", "free 1", "explodes", "impact"];
+const CLIPS: [&str; 6] = ["detaches", "free 0", "free 1", "explodes", "impact", "shot"];
 const PREFABS: [&str; 4] = ["detaches", "free", "explodes", "impact"];
 const LISTENERS: [&str; 3] = ["hears of hits", "hears of the free", "hears of any"];
 const MADE_LATER: usize = 10;
@@ -31,12 +32,13 @@ pub struct Around<'a> {
     pub random: UnityRandom,
     told: &'a mut Answers,
     made: Vec<String>,
+    sample: samples::Sample,
 }
 
 impl<'a> Around<'a> {
     pub fn begin(dice: &'a mut Dice, told: &'a mut Answers) -> Self {
         let random = UnityRandom::new(dice.roll(1_000_000) as i32);
-        Self { dice, random, told, made: vec![] }
+        Self { dice, random, told, made: vec![], sample: samples::Sample::default() }
     }
 
     pub fn say(&mut self, words: impl std::fmt::Display) {

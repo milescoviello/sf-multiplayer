@@ -128,6 +128,10 @@ impl Game {
         }
     }
 
+    pub fn follows_the_swoosher(&self, map: u64) -> bool {
+        self.manager.maps.following.contains(&map)
+    }
+
     fn map_before_this_one(&self) -> Option<u64> {
         self.manager.maps.old.or(self.manager.still_in_menu.then_some(START))
     }

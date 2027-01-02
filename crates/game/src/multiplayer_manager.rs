@@ -81,6 +81,10 @@ impl Game {
         self.multiplayer_manager.matchmaking_handler.is_network_match
     }
 
+    pub fn network_spawn_index(&self, weapon: Shared) -> u16 {
+        self.weapon_spawn_ids.get(&weapon).copied().unwrap_or_default()
+    }
+
     pub(crate) fn note_what_the_map_shares(&mut self) {
         let Some(map) = self.brawl.levels.get(&MAP).filter(|_| self.is_network_match()) else { return };
         let nodes = &map.tree.nodes;

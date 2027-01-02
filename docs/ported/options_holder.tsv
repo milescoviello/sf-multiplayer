@@ -1,6 +1,6 @@
 OptionsHolder..cctor	inline	crates/game/src/options_holder.rs::OptionsHolder::set_non_static	the frame rates that can be chosen	recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder
 OptionsHolder..ctor	inline	crates/game/src/options_holder.rs::OptionsHolder::default		recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder
-OptionsHolder.Start	inline	crates/game/src/options_holder.rs::OptionsHolder::default	with check_options; the client sets the volumes
+OptionsHolder.Start	inline	crates/client/src/soundtrack.rs::Soundtrack::set_volumes	after OptionsHolder::check_options	recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder.Start
 OptionsHolder.CheckOptions	port	crates/game/src/options_holder.rs::OptionsHolder::check_options		recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder
 OptionsHolder.SetNonStatic	port	crates/game/src/options_holder.rs::OptionsHolder::set_non_static		recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder
 OptionsHolder.<SetNonStatic>m__0	inline	crates/game/src/options_holder.rs::OptionsHolder::set_non_static	with the sort of the game's runtime	recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder

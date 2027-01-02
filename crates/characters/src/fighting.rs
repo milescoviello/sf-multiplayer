@@ -13,7 +13,7 @@ use sf_stage::{Added, Stage};
 use super::anatomy::{Anatomy, Limb};
 use super::block_handler::BlockHandler;
 use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direction, length, position};
-use super::fighter::{Event, FIRST_LAYER, Fighter, Held, Piece, Stance};
+use super::fighter::{Event, FIRST_LAYER, Fighter, FightingState, Held, Piece};
 use super::loose::{Emptied, KEPT_LAYERS, Toss, lay};
 use super::network::PackageFire;
 use super::punch_force::PunchForce;
@@ -143,11 +143,11 @@ impl Fighting {
         (self.since_punch > attacker.since_punch && f64::from(self.since_punch) < LATEST) || self.since_punch < AT_ONCE
     }
 
-    pub(crate) fn fight_state(&mut self, block_handler: &BlockHandler) -> Stance {
+    pub(crate) fn fight_state(&mut self, block_handler: &BlockHandler) -> FightingState {
         match (block_handler.is_blocking, std::mem::take(&mut self.just_attacked)) {
-            (true, _) => Stance::Blocks,
-            (false, true) => Stance::Attacks,
-            (false, false) => Stance::Idle,
+            (true, _) => FightingState::Blocking,
+            (false, true) => FightingState::Attacking,
+            (false, false) => FightingState::Idle,
         }
     }
 
@@ -598,13 +598,18 @@ impl Fighting {
         }
     }
 
-    pub(crate) fn set_fight_state(fighter: &mut Fighter, anatomy: &Anatomy, random: &mut UnityRandom, state: Stance) {
+    pub(crate) fn set_fight_state(
+        fighter: &mut Fighter,
+        anatomy: &Anatomy,
+        random: &mut UnityRandom,
+        state: FightingState,
+    ) {
         match state {
-            Stance::Idle | Stance::Attacks => fighter.block_handler.end_block(),
-            Stance::Blocks => BlockHandler::start_block(fighter, random),
+            FightingState::Idle | FightingState::Attacking => fighter.block_handler.end_block(),
+            FightingState::Blocking => BlockHandler::start_block(fighter, random),
         }
         if fighter.armament(anatomy).is_some_and(|armament| armament.settings.is_energy_based) {
-            Self::activate_weapon(fighter, state == Stance::Attacks);
+            Self::activate_weapon(fighter, state == FightingState::Attacking);
         }
     }
 }
