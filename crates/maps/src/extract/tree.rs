@@ -221,7 +221,9 @@ impl<'a> TreeReader<'a> {
                 let ignore_rigidbodies = data.script_bool()?;
                 let [amount, threshold] = data.floats()?;
                 let clips = data.list(Reader::pointer)?.len() as i32;
-                let has_a_speaker = !data.pointer()?.is_null() || self.has_a_speaker(hierarchy, at)?;
+                let linked = (!data.pointer()?.is_null()).then_some(());
+                let beside = self.has_a_speaker(hierarchy, at)?.then_some(());
+                let has_a_speaker = ShakeOnImpact::start(linked, beside).is_some();
                 let (scale_with_impact, impact_clips) = (data.script_bool()?, if has_a_speaker { clips } else { 0 });
                 Part::ShakeOnImpact(ShakeOnImpact {
                     ignore_rigidbodies,

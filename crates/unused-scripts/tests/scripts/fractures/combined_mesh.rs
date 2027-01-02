@@ -1,6 +1,6 @@
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
-use sf_unused_scripts::combined_mesh::{CombinedMesh, MeshFilter, PivotMode};
+use sf_unused_scripts::combined_mesh::{CombinedMesh, EPivotMode, MeshFilter};
 use sf_unused_scripts::text_examples::matrix::Matrix;
 use sf_unused_scripts::ultimate_fracturing::engine::{Vec2, Vec4};
 use sf_unused_scripts::ultimate_fracturing::vertex_data::Mesh;
@@ -14,8 +14,14 @@ use crate::bosses::words;
 use crate::dice::Dice;
 
 const INKS: [&str; 3] = ["ink0", "ink1", "ink2"];
-const PIVOTS: [PivotMode; 6] =
-    [PivotMode::Keep, PivotMode::Center, PivotMode::BottomCenter, PivotMode::TopCenter, PivotMode::Min, PivotMode::Max];
+const PIVOTS: [EPivotMode; 6] = [
+    EPivotMode::Keep,
+    EPivotMode::Center,
+    EPivotMode::BottomCenter,
+    EPivotMode::TopCenter,
+    EPivotMode::Min,
+    EPivotMode::Max,
+];
 
 fn standing(position: Vec3, degrees: f32, scale: Vec3) -> Object {
     let rotation = stored_rotation(from_euler_degrees([degrees, 0.0, 0.0]));

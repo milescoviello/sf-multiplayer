@@ -6,6 +6,7 @@ use super::label::{Alignment, Label};
 pub(super) const SANS: &str = "Fonts & Materials/LiberationSans SDF";
 pub(super) const SANS_OVERLAY: &str = "Fonts & Materials/LiberationSans SDF - Overlay";
 
+/// `TMP_FrameRateCounter`, `TMP_UiFrameRateCounter` and `TMPro_InstructionOverlay` each have a copy of their own in the game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FpsCounterAnchorPositions {
     TopLeft,

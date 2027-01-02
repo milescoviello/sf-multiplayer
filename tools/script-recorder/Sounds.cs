@@ -83,6 +83,7 @@ static class Sounds
         Told = answers.Say;
         answers.Row("MusicHandler", 200, _ => Music());
         answers.Row("AudioManager", 100, _ => Mix());
+        answers.Row("OptionsHolder.Start", 60, _ => StartWithTheOptions());
         answers.Row("ChainSounds", 100, _ => Chain());
         answers.Row("FlameAudioHandler", 100, _ => Flame());
         answers.Row("LaserAudioHandler", 100, _ => Laser());
@@ -181,6 +182,27 @@ static class Sounds
             told.Say(Mixed["master"], Mixed["music"], Mixed["sfx"], Mixed["blackHole"]);
             Objects.EndAFrame();
         }
+    }
+
+    static void StartWithTheOptions()
+    {
+        Clear();
+        Objects.BeginAFrame(0f, 0f);
+        GameObject on = Objects.New("options");
+        OptionsHolder own = Options.On(on);
+        var audio = (AudioManager)Objects.Part(on, typeof(AudioManager));
+        audio.masterMixer = Objects.Bare<AudioMixer>("master");
+        KeptAlive.Add(audio.masterMixer);
+        audio.curve = new AnimationCurve(new Keyframe(0f, -80f), new Keyframe(25f, -20f), new Keyframe(50f, -10f), new Keyframe(75f, 0f));
+        foreach (string name in new[] { "master", "music", "sfx", "blackHole" }) Mixed[name] = -Dice.Roll(81);
+        foreach (string name in new[] { "Master", "Music", "SFX" }) PlayerPrefs.SetInt(name, Dice.Roll(11));
+        Objects.Send(own, "Start");
+        Objects.EndAFrame();
+        Objects.BeginAFrame(0f, 0.125f);
+        Answers.Call(audio, "Update");
+        told.Say(OptionsHolder.masterVolume, OptionsHolder.musicVolume, OptionsHolder.SFXVolume);
+        told.Say(Mixed["master"], Mixed["music"], Mixed["sfx"], Mixed["blackHole"]);
+        Objects.EndAFrame();
     }
 
     static void Chain()

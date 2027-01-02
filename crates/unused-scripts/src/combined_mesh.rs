@@ -51,7 +51,7 @@ fn with_its_side([x, y, z, w]: Vec4, turn: impl Fn(Vec3) -> Vec3) -> Vec4 {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PivotMode {
+pub enum EPivotMode {
     Keep,
     Center,
     BottomCenter,
@@ -60,7 +60,7 @@ pub enum PivotMode {
     Max,
 }
 
-impl PivotMode {
+impl EPivotMode {
     fn of(self, own: Vec3, [low, high]: [Vec3; 2]) -> Vec3 {
         let middle = (high + low) * 0.5;
         match self {
@@ -90,7 +90,7 @@ pub struct Combined {
 pub struct CombinedMesh {
     pub object: Object,
     pub keep_position: bool,
-    pub pivot_mode: PivotMode,
+    pub pivot_mode: EPivotMode,
     pub mesh_objects: Vec<Option<MeshFilter>>,
     pub combined: Option<Combined>,
     is_cancelled: bool,
@@ -135,7 +135,7 @@ impl CombinedMesh {
         Self {
             object,
             keep_position: true,
-            pivot_mode: PivotMode::Center,
+            pivot_mode: EPivotMode::Center,
             mesh_objects,
             combined: None,
             is_cancelled: false,

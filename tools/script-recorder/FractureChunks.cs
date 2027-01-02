@@ -97,6 +97,9 @@ static partial class Fractures
         answers.Row("ExplosionSource", 200, _ => Blast());
         Objects.Cloned = cloned;
         RecordTheMade(answers);
+        Objects.Cloned = made => Prefabs.Add(made);
+        RecordTheSamples(answers);
+        Objects.Cloned = cloned;
         foreach (Action one in undo) one();
     }
 

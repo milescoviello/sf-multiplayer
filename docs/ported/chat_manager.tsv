@@ -7,5 +7,5 @@ ChatManager.StopTyping	port	crates/game/src/chat_manager.rs#stop_typing		recorde
 ChatManager.SendChatMessage	port	crates/game/src/chat_manager.rs#send_chat_message		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
 ChatManager.Talk	port	crates/game/src/chat_manager.rs#talk		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
 ChatManager.ReplaceUnacceptableWords	port	crates/game/src/chat_manager.rs#replace_unacceptable_words		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
-DontBeRude..ctor	port	crates/maps/src/draw/screen.rs::Art::dont_be_rude	reads the words from the code of the game; their order changes nothing
+DontBeRude..ctor	port	crates/maps/src/draw/dont_be_rude.rs::DontBeRude::new	the words come from the code of the game, so its test needs an installed copy	recorded in crates/game/tests/scripts/answers.tsv#DontBeRude.Words
 DontBeRude.CensorString	port	crates/maps/src/draw/dont_be_rude.rs::DontBeRude::censor_string		recorded in crates/game/tests/scripts/answers.tsv#DontBeRude

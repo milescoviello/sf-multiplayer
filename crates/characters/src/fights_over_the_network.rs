@@ -14,7 +14,7 @@ use crate::puppet::{GUN, SWORD};
 use crate::set_movement_ability::SetMovementAbility;
 use crate::weapon::NetworkShot;
 use crate::weapons_that_lie::{bring_the_fighters, rush, thrust};
-use crate::{Aim, Brawl, Event, MovementAbility, OneShot, Stance};
+use crate::{Aim, Brawl, Event, FightingState, MovementAbility, OneShot};
 
 const SECONDS: f32 = 1.0 / 64.0;
 
@@ -102,7 +102,8 @@ impl Elsewhere {
     }
 
     fn set_fight_state(&mut self, state: u32, told: &mut Answers) {
-        let stance = [Stance::Idle, Stance::Attacks, Stance::Blocks].get(state as usize).copied();
+        let stance =
+            [FightingState::Idle, FightingState::Attacking, FightingState::Blocking].get(state as usize).copied();
         let Some(stance) = stance else { return };
         self.brawl.set_fight_state(&mut self.stage, 0, stance);
         let own = &mut self.brawl.fighters[0];

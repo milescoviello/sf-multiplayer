@@ -11,6 +11,7 @@ use crate::steam::LobbyType;
 
 pub const MAX_SECONDS_UNTIL_AUTO_START: f32 = 3.0;
 
+/// `MultiplayerManagerSockets` has a copy of its own in the game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KickResponse {
     DidNotRecievePackages,

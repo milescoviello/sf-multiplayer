@@ -1,4 +1,4 @@
-use sf_characters::{EAchievement, Fighting, HealthHandler, Limb, NetworkShot, PushKind, Stance};
+use sf_characters::{EAchievement, Fighting, FightingState, HealthHandler, Limb, NetworkShot, PushKind};
 use sf_physics::math::Vec3;
 
 use super::OnScreen;
@@ -102,9 +102,9 @@ impl Body for Game {
 
     fn take_fight_state(&mut self, player: usize) -> u8 {
         match self.brawl.take_fight_state(player) {
-            Stance::Idle => 0,
-            Stance::Attacks => ATTACKING,
-            Stance::Blocks => BLOCKING,
+            FightingState::Idle => 0,
+            FightingState::Attacking => ATTACKING,
+            FightingState::Blocking => BLOCKING,
         }
     }
 
@@ -118,9 +118,9 @@ impl Body for Game {
 
     fn set_fight_state(&mut self, player: usize, state: u8) {
         let stance = match state {
-            0 => Stance::Idle,
-            ATTACKING => Stance::Attacks,
-            BLOCKING => Stance::Blocks,
+            0 => FightingState::Idle,
+            ATTACKING => FightingState::Attacking,
+            BLOCKING => FightingState::Blocking,
             _ => return,
         };
         self.brawl.set_fight_state(&mut self.stage, player, stance);

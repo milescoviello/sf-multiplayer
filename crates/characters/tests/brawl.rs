@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
 use sf_characters::{
-    BowHandler, Brawl, Clips, Damage, EndOfTheRound, Event, HealthHandler, Input, Leftover, Limb, Moment, OneShot,
-    Piece, Report, Stance, Thing, Toss, Zone,
+    BowHandler, Brawl, Clips, Damage, EndOfTheRound, Event, FightingState, HealthHandler, Input, Leftover, Limb,
+    Moment, OneShot, Piece, Report, Thing, Toss, Zone,
 };
 use sf_maps::draw::ShakingCamera;
 use sf_maps::{Body, Hazard, Makes, Node, Part, PhysicsSettings, UnityRandom};
@@ -768,14 +768,17 @@ fn a_block_needs_empty_hands() {
 fn an_energy_weapon_runs_for_someone_elsewhere_while_they_attack() {
     let mut arena = Arena::new(&[0.0]);
     Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings.is_energy_based = true;
-    let mut runs = |stance: Stance| {
+    let mut runs = |stance: FightingState| {
         arena.brawl.fighters[0].hear(Report { stance, weapon: Some(GUN as u8), ..Report::default() });
         arena.play(2);
         arena.brawl.fighters[0].hear(Report { stance, weapon: Some(GUN as u8), ..Report::default() });
         arena.play(1);
         arena.brawl.fighters[0].held.as_ref().is_some_and(|held| held.is_active)
     };
-    assert_eq!([Stance::Idle, Stance::Attacks, Stance::Idle].map(&mut runs), [false, true, false]);
+    assert_eq!(
+        [FightingState::Idle, FightingState::Attacking, FightingState::Idle].map(&mut runs),
+        [false, true, false]
+    );
 }
 
 #[test]

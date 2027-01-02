@@ -172,7 +172,7 @@ WeaponPickUp.Start	inline	crates/characters/src/black_hole.rs::Brawl::insert_int
 WeaponPickUp.get_IsGroundWeapon	port	crates/maps/src/model.rs::Part::is_ground_weapon		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
 WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the network hears of weapons on a map from Game::note_what_the_map_shares	recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
 WeaponPickUp.InitGroundWeapon	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	calls Awake	recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
-WeaponPickUp.InitNetwork	port	crates/game/src/elsewhere/mod.rs#init_network	the number is kept beside the weapon
+WeaponPickUp.InitNetwork	port	crates/game/src/elsewhere/mod.rs#init_network	the number is kept beside the weapon	recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp.InitNetwork
 WeaponPickUp.InsertIntoBlackHole	port	crates/characters/src/black_hole.rs::Brawl::insert_into_black_hole		alike in matches/black-hole-weapons
 WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
 WeaponPickUp.OnDestroy	port	crates/client/src/weapon_pick_up.rs#on_destroy	told by News::BossWeaponIsGone, also when the map leaves with the weapon	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
@@ -181,6 +181,9 @@ WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
 WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
 WeaponPickUp.ChangeToPresent	port	crates/characters/src/loose.rs::Brawl::change_to_present		alike in matches/presents-weapons
+WeaponPickUp.get_NetworkSpawnIndex	port	crates/game/src/multiplayer_manager.rs::Game::network_spawn_index		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp.InitNetwork
+WeaponPickUp.get_CurrentDeadTime	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::current_dead_time		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp.InitNetwork
+WeaponPickUp.get_StartPos	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::start_pos		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp.InitNetwork
 Controller..cctor	inline	crates/client/src/hands.rs::Hands::new	the mouse aims from the start	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 Controller.Start	port	crates/characters/src/controller.rs::Controller::start	its parts know each other; the match itself knows whether it is online	recorded in crates/game/tests/scripts/answers.tsv#Controller.Start
 Controller.UserAim	port	crates/characters/src/controller.rs::Controller::user_aim		recorded in crates/game/tests/scripts/answers.tsv#Controller.UserAim
@@ -200,7 +203,7 @@ Blink..ctor	inline	crates/characters/src/armory.rs#armament	a part of the dagger
 Blink.Start	inline	crates/characters/src/armory.rs#armament	finds its own parts	alike in arms/*
 Blink.Update	inline	crates/characters/src/armory.rs#armament	empty in the game	alike in arms/*
 Blink.DoBlink	inline	crates/characters/src/fighter/arms.rs::Fighter::blink	the client draws the copy	alike in arms/*
-Blink.LeaveTrail	inline	crates/client/src/show.rs::Show::leave_a_trail	no recording shows the copy
+Blink.LeaveTrail	inline	crates/client/src/show.rs::Show::leave_a_trail	copies the fighter as it was drawn last	alike in frames/every-weapon-04-to-07-*
 Blink.Go	port	crates/characters/src/thrown_weapon.rs#go		recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
 FadeSprite..ctor	inline	crates/client/src/show.rs::Show::leave_a_trail	has no values	recorded in crates/game/tests/scripts/answers.tsv#FadeSprite
 FadeSprite.Start	inline	crates/client/src/show.rs::Show::leave_a_trail	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#FadeSprite
@@ -320,7 +323,7 @@ CountDown.Countdown	port	crates/stage/src/scripts/count_down.rs::CountDown::coun
 CountDown.Count	inline	crates/stage/src/scripts/count_down.rs::CountDown::countdown	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#CountDown
 CountDown.<Count>c__Iterator0.MoveNext	port	crates/stage/src/scripts/count_down.rs::CountDown::count		recorded in crates/game/tests/scripts/answers.tsv#CountDown
 SetImageColorByID..ctor	inline	crates/client/src/board.rs::Board::color_by_id	the colors come from the game
-SetImageColorByID.Start	port	crates/client/src/board.rs::Board::color_by_id
+SetImageColorByID.Start	port	crates/client/src/board.rs::Board::color_by_id		recorded in crates/game/tests/scripts/answers.tsv#SetImageColorByID
 SetImageColorByID.Update	inline	crates/client/src/board.rs::Board::color_by_id	empty in the game
 OrigoMeBro..ctor	inline	crates/client/src/origo_me_bro.rs#late_update	has no values	recorded in crates/game/tests/scripts/answers.tsv#OrigoMeBro
 OrigoMeBro.Start	inline	crates/client/src/origo_me_bro.rs#late_update	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#OrigoMeBro

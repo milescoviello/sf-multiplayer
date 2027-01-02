@@ -13,11 +13,11 @@ use crate::{Controller, Fighting};
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Stance {
+pub enum FightingState {
     #[default]
     Idle,
-    Attacks,
-    Blocks,
+    Attacking,
+    Blocking,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -25,7 +25,7 @@ pub struct Report {
     pub aim: [f32; 2],
     pub stick_up: f32,
     pub movement: u8,
-    pub stance: Stance,
+    pub stance: FightingState,
     pub weapon: Option<u8>,
 }
 
@@ -67,7 +67,8 @@ impl Fighter {
         Controller::set_new_look_rotation(&mut self.aim, report.aim);
         self.told = Some(report.stance);
         let weapon = report.weapon.map(usize::from);
-        let is_told = report.stance == Stance::Idle || (report.stance == Stance::Attacks && weapon.is_some());
+        let is_told =
+            report.stance == FightingState::Idle || (report.stance == FightingState::Attacking && weapon.is_some());
         if is_told && weapon != self.held.as_ref().map(|held| held.weapon) {
             (self.takes, self.is_disarmed) = (weapon, weapon.is_none());
         }
@@ -80,7 +81,7 @@ impl Fighter {
         let Some(stance) = self.told.take() else { return };
         Fighting::set_fight_state(self, anatomy, &mut stage.random, stance);
         let holds_a_gun = self.armament(anatomy).is_some_and(|armament| armament.settings.is_gun);
-        if stance == Stance::Attacks && !holds_a_gun && acts && !self.info.is_dead {
+        if stance == FightingState::Attacking && !holds_a_gun && acts && !self.info.is_dead {
             Fighting::attack(self, anatomy, stage);
         }
     }

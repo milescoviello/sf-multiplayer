@@ -10,6 +10,7 @@ use crate::p2p_package_handler::Way;
 
 const WITHOUT_A_TURN: Vec3 = Vec3::ZERO;
 
+/// `Landfall.Network.Sockets` has a copy of its own with the same numbers in the game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct SpawnableObjectType(pub(super) u8);
 

@@ -78,8 +78,17 @@ impl WeaponPickUp {
         self.since_throw += seconds;
     }
 
-    pub(crate) fn delay_by(&mut self, now: f32, seconds: f32) {
+    pub fn delay_by(&mut self, now: f32, seconds: f32) {
         self.current_dead_time = now + seconds;
+    }
+
+    pub fn current_dead_time(&self) -> f32 {
+        self.current_dead_time
+    }
+
+    /// The game never writes `m_StartPos`.
+    pub fn start_pos() -> [f32; 2] {
+        [0.0; 2]
     }
 
     pub(crate) fn update(loose: &mut Loose, stage: &mut Stage, seconds: f32) {

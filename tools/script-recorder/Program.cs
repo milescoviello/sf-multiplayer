@@ -88,6 +88,7 @@ static class Program
             Dust.Record(answers);
             Looks.Record(answers);
             Punches.Record(answers);
+            Starts.Record(answers);
         }
         Environment.Exit(0);
         return 0;
