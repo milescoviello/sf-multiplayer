@@ -288,21 +288,27 @@ pub fn thick_ray(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach:
     let clip = clipped(form, place, from, along, reach, radius)?;
     let shift = along * clip.skipped;
     let nearer = Transform { position: place.position - shift, ..*place };
+    let hit = ball_against(form, &nearer, from, along, clip.length, radius)?;
+    Some(Hit { distance: hit.distance + clip.skipped, point: hit.point + shift, ..hit })
+}
+
+/// Without the cut to the box around a shape that a cast through the scene begins with. The engine asks for particles this way.
+pub fn ball_against(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach: f32, radius: f32) -> Option<Hit> {
     let hit = match form {
         Form::Box { half } => {
             let side = |part: f32, half: f32| if part > 0.0 { half } else { -half };
             let outermost = |v: Vec3| vec3(side(v.x, half.x), side(v.y, half.y), side(v.z, half.z));
-            thick_ray_solid(&outermost, &nearer, from, along, clip.length, radius)?
+            thick_ray_solid(&outermost, place, from, along, reach, radius)?
         }
-        Form::Sphere { radius: own } => thick_ray_ball(nearer.position, *own, from, along, clip.length, radius)?,
-        Form::Capsule(capsule) => thick_ray_line(&Line::of(*capsule, &nearer), from, along, clip.length, radius)?,
+        Form::Sphere { radius: own } => thick_ray_ball(place.position, *own, from, along, reach, radius)?,
+        Form::Capsule(capsule) => thick_ray_line(&Line::of(*capsule, place), from, along, reach, radius)?,
         Form::Hull(solid) => {
             let outermost = |toward| solid.hull.corners[solid.hull.farthest(toward)];
-            let hit = thick_ray_solid(&outermost, &nearer, from, along, clip.length, radius)?;
+            let hit = thick_ray_solid(&outermost, place, from, along, reach, radius)?;
             Hit { normal: sse::normalized(hit.normal), ..hit }
         }
     };
-    (hit.distance > 0.0).then(|| Hit { distance: hit.distance + clip.skipped, point: hit.point + shift, ..hit })
+    (hit.distance > 0.0).then_some(hit)
 }
 
 pub fn overlap(form: &Form, place: &Transform, center: Vec3, radius: f32) -> Option<Hit> {
@@ -310,8 +316,29 @@ pub fn overlap(form: &Form, place: &Transform, center: Vec3, radius: f32) -> Opt
     let own_place = Transform { rotation: Quat::IDENTITY, position: center };
     let touches = contacts::between(&mut Manifold::default(), [&ball, form], [&own_place, place], 0.0);
     let deepest = touches.into_iter().min_by(|one, other| one.separation.total_cmp(&other.separation))?;
+    if let Form::Box { half } = form
+        && let Some(hit) = depth_below_the_edges(*half, place, center, radius)
+    {
+        return Some(hit);
+    }
     let point = center - deepest.normal * (deepest.separation + radius);
     Some(Hit { distance: deepest.separation, point, normal: deepest.normal })
+}
+
+/// Near the surface the engine measures how deep a ball is in a box from a smaller box with round edges.
+fn depth_below_the_edges(half: Vec3, place: &Transform, center: Vec3, radius: f32) -> Option<Hit> {
+    const ROUNDED_SHARE: f32 = 0.15;
+    let rounded = half.x.min(half.y).min(half.z) * ROUNDED_SHARE;
+    let own = sse::rotate(place.rotation.conjugate(), center - place.position);
+    let within = |part: f32, half: f32| part.clamp(rounded - half, half - rounded);
+    let away = own - vec3(within(own.x, half.x), within(own.y, half.y), within(own.z, half.z));
+    let apart = away.magnitude();
+    if apart == 0.0 {
+        return None;
+    }
+    let normal = sse::rotate(place.rotation, away * (1.0 / apart));
+    let distance = (apart - (radius + rounded)).min(0.0);
+    Some(Hit { distance, point: center - normal * (radius + distance), normal })
 }
 
 struct Clip {
@@ -512,5 +539,38 @@ impl<'a> Sweep<'a> {
             corner.apart = corner.on_a - corner.on_b;
         }
         Advance::Closer
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::overlap;
+    use crate::Form;
+    use crate::math::{Quat, Transform, vec3};
+
+    const HAND: Transform = Transform {
+        rotation: Quat { x: 0.146_437_54, y: 0.816_169, z: 0.131_534_35, w: -0.543_252_35 },
+        position: vec3(0.087_927_78, -8.002_223, 1.869_681_5),
+    };
+
+    #[test]
+    fn a_ball_that_starts_in_a_box_is_as_deep_as_in_the_engine() {
+        let form = Form::Box { half: vec3(0.0775, 0.100_536_84, 0.089_287_29) };
+        let recorded = [
+            (
+                (vec3(-0.062_798_49, -7.850_911_6, 1.871_436_5), 0.097_487_28),
+                -0.002_870_231_9,
+                vec3(0.019_175_343, -7.886_71, 1.902_276_9),
+            ),
+            ((vec3(0.0, -7.95, 1.95), 0.097_487_28), -0.063_391_39, vec3(0.012_508_593, -7.953_277, 1.918_451_3)),
+            ((vec3(0.2, -7.9, 1.8), 0.06), -0.018_166_628, vec3(0.178_171_72, -7.929_747, 1.819_714_5)),
+        ];
+        for ((center, radius), distance, point) in recorded {
+            let hit = overlap(&form, &HAND, center, radius).expect("it touches");
+            assert!((hit.distance - distance).abs() < 1e-5, "{} for {distance}", hit.distance);
+            assert!((hit.point - point).magnitude() < 1e-5, "{:?} for {point:?}", hit.point);
+        }
+        let core = overlap(&form, &HAND, HAND.position + vec3(0.001, 0.002, 0.0), 0.05).expect("the nearest side");
+        assert!(core.distance < -0.1 && core.distance > -0.13, "{}", core.distance);
     }
 }

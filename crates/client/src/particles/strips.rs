@@ -2,13 +2,13 @@ use glam::Vec3;
 use sf_maps::draw::ParticleShape;
 
 use super::random::{Module, drawn};
-use super::{Emitter, Particle, amount, tint};
+use super::{Emitter, Particle, amount, colors};
 use crate::figure::Outline;
 use crate::line::{CameraMatrices, Line};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Left {
-    at: Vec3,
+    pub(super) at: Vec3,
     since: f32,
 }
 
@@ -49,10 +49,11 @@ impl Emitter {
                 let outline =
                     Line { points: &self.points(particle, strips.in_world), corner_vertices: 0, cap_vertices: 0 }
                         .outline(camera, |along| width * amount(&strips.width_along, along, thick));
-                let own = if strips.in_their_color { self.color(particle) } else { [1.0; 4] };
-                let over_life = tint(&strips.color_over_life, particle.life(), dyed);
-                let along = tint(&strips.color_along, 0.0, dyed);
-                Strip { outline, color: std::array::from_fn(|part| own[part] * over_life[part] * along[part]) }
+                let own = if strips.in_their_color { self.color_in_bytes(particle) } else { colors::WHITE };
+                let over_life = self.color_of_strips.as_ref().map(|color| color.at(particle.life(), dyed));
+                let along = colors::at_birth(&strips.color_along, 0.0, dyed);
+                let color = [over_life.unwrap_or(colors::WHITE), along].into_iter().fold(own, colors::multiplied);
+                Strip { outline, color: colors::in_shares(color) }
             })
         })
     }
@@ -120,6 +121,6 @@ mod tests {
         assert_eq!(strips.len(), emitter.particles.len());
         let [first, second] = [strips[0].outline.corners[0], strips[0].outline.corners[1]];
         assert!((first.distance(second) - 0.5).abs() < 1e-3, "{first} {second}");
-        assert_eq!(strips[0].color, [1.0, 0.0, 0.5, 1.0]);
+        assert_eq!(strips[0].color, [1.0, 0.0, 128.0 / 255.0, 1.0]);
     }
 }

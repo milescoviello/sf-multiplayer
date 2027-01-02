@@ -4,14 +4,16 @@ use sf_game::{Game, Happening, OnScreen, Passed};
 use sf_maps::draw::Scene;
 use sf_maps::{CallAction, GameMap, NodeId, Part};
 use sf_physics::math::vec3;
-use sf_stage::{Frame, Happening as Heard, MapSound};
+use sf_stage::{Frame, Happening as Heard, Level, MapSound};
 
 use crate::announcer::Announcer;
-use crate::fight::{Fight, Lying, OF_A_LEVEL, drawn, flat};
+use crate::fight::{Fight, Lying, OF_A_LEVEL, drawn};
 use crate::gestures::Gesture;
 use crate::map_sounds::{MapSounds, OneShotOnTheMap};
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
 use crate::painter::{Loose, MapNow};
+use crate::particles::Obstacles;
+use crate::place::turned_along;
 use crate::render::Player;
 use crate::show::{Props, Show};
 use crate::swarm::{Cue, Cued, Sprinkle};
@@ -47,6 +49,8 @@ impl Drawn {
     fn places(&self, fight: &Fight, level: u64) -> MapNow {
         MapNow {
             places: fight.places_on(level, |node| self.place_of(node)),
+            before_they_moved: fight.places_before_the_late_update_on(level, |node| self.place_of(node)),
+            speeds: fight.speeds_on(level, |node| self.place_of(node)),
             animated: fight.animated_on(level, |node| self.place_of(node)),
             switched: fight.switched_on(level, |node| self.place_of(node)),
             looks: fight.looks_on(level, |node| self.place_of(node)),
@@ -270,7 +274,7 @@ impl MatchView {
                 let Some(slot) = fight.slot_of(*player) else { return };
                 self.show.gesture(
                     slot,
-                    Gesture::Bleeds { at: drawn(*place), toward: flat(*toward), speed: 61.0, drops: 20 },
+                    Gesture::Bleeds { at: drawn(*place), turn: turned_along(*toward), speed: 61.0, drops: 20 },
                 );
             }
             OnScreen::Falls { player, rotation, place } => {
@@ -295,7 +299,8 @@ impl MatchView {
     }
 
     fn cue(&mut self, node: usize, cue: Cue) {
-        self.cues.extend(self.shown.place_of(node).map(|node| Cued { node, cue }));
+        let newest = self.coming.as_ref().unwrap_or(&self.shown);
+        self.cues.extend(newest.place_of(node).map(|node| Cued { node, cue }));
     }
 
     fn tell_the_events(&mut self, game: &mut Game) {
@@ -352,11 +357,20 @@ impl MatchView {
         }
     }
 
+    pub fn obstacles(&self, game: &Game, is_snow_warming_up: bool) -> Obstacles {
+        let newest = self.coming.as_ref().unwrap_or(&self.shown);
+        let map = game.brawl.levels.get(&MAP).filter(|_| is_snow_warming_up).into_iter();
+        let still = map.flat_map(Level::shapes_that_stand_still);
+        let turns = still.filter_map(|(shape, node)| Some((shape, newest.place_of(node)?)));
+        Obstacles::with_turns(&game.stage.scene, &turns.collect())
+    }
+
     pub fn maps(&self, game: &Game) -> [Option<MapNow>; 2] {
         let fight = Fight::of(game);
         if let Some(coming) = &self.coming {
             let leaves = game.map_that_leaves().filter(|level| game.brawl.levels.contains_key(level));
-            [leaves.map(|level| self.shown.places(&fight, level)), Some(coming.places(&fight, MAP))]
+            let arrives = MapNow { cues: self.cues.clone(), ..coming.places(&fight, MAP) };
+            [leaves.map(|level| self.shown.places(&fight, level)), Some(arrives)]
         } else {
             let is_in_the_room = matches!(self.shown, Drawn::Room { .. });
             let playing = game.particles_that_play_in_the_room().filter(|_| is_in_the_room).collect();

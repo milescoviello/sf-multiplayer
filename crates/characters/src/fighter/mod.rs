@@ -90,7 +90,7 @@ pub enum Event {
     Jumped { off_a_wall: bool },
     Landed(Vec3),
     Stamped(Vec3),
-    Swung(Piece),
+    Swung { at: Vec3, toward: Vec3 },
     LeftATrail,
     Shot { weapon: usize, from: Vec3, toward: Vec3 },
     SawHit { at: Vec3, normal: Vec3 },
@@ -352,6 +352,10 @@ impl Fighter {
             part.late_update(&self.health_handler);
         }
         StayInDimension::OF_THE_HIP.late_update(self, anatomy, stage);
+        if self.movement_ability.ability.is_some() {
+            let torso = stage.scene.place_of_the_object(self.body(Limb::Torso)).position;
+            self.movement_ability.wings.late_update(torso);
+        }
         self.carry_the_aim(&stage.scene);
         if let Some(held) = &mut self.held
             && let Some((saw, state)) = anatomy.armory[held.weapon].saw.as_ref().zip(held.saw.as_mut())

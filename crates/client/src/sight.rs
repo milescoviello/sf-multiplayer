@@ -8,7 +8,7 @@ use crate::map_sounds::OneShotOnTheMap;
 use crate::mimic_rotation_particle::MimicRotationParticle;
 use crate::mixer::{Origin, Tone};
 use crate::noises::Hum;
-use crate::particles::{Emitter, Obstacles};
+use crate::particles::{Carrier, Emitter, Obstacles};
 use crate::place::Placed;
 use crate::set_particle_color::{Character, SetParticleColor, Taken};
 use crate::swarm::Swarm;
@@ -192,6 +192,14 @@ impl Seen {
         }
     }
 
+    pub fn stop_emitting(&mut self, sight: &Sight, is_meant: impl Fn(usize) -> bool) {
+        for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
+            if is_meant(own.node) {
+                emitter.stop_emitting();
+            }
+        }
+    }
+
     pub fn stop(&mut self, sight: &Sight, is_meant: impl Fn(usize) -> bool) {
         for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
             if is_meant(own.node) {
@@ -232,6 +240,20 @@ impl Seen {
         for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
             emitter.follow(world[own.node]);
             emitter.switch(is_on[own.node]);
+        }
+    }
+
+    pub fn hang_on(&mut self, sight: &Sight, bodies: &[usize], carrier: impl Fn(usize) -> Option<Carrier>) {
+        for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
+            let mut above = std::iter::successors(Some(own.node), |node| sight.parents[*node]);
+            let body = above.find_map(|node| bodies.iter().position(|body| *body == node));
+            emitter.hang_on(body.and_then(&carrier));
+        }
+    }
+
+    pub fn follow(&mut self, sight: &Sight, world: &[Affine3A]) {
+        for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
+            emitter.follow(world[own.node]);
         }
     }
 

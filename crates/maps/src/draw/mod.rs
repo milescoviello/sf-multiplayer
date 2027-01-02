@@ -272,6 +272,7 @@ pub struct Art {
     fonts: Shelf<Font>,
     map_images: HashMap<u32, Pointer>,
     default_map_image: Option<Pointer>,
+    seed_of_particles: Option<u32>,
 }
 
 impl Art {
@@ -288,7 +289,20 @@ impl Art {
             fonts: Shelf::default(),
             map_images: HashMap::new(),
             default_map_image: None,
+            seed_of_particles: None,
         })
+    }
+
+    fn seeded(&self, system: ParticleSystem) -> ParticleSystem {
+        match self.seed_of_particles {
+            Some(random_seed) => ParticleSystem { random_seed, use_auto_random_seed: false, ..system },
+            None => system,
+        }
+    }
+
+    #[must_use]
+    pub fn with_one_seed_for_all_particles(self, seed: u32) -> Self {
+        Self { seed_of_particles: Some(seed), ..self }
     }
 
     pub fn meshes(&self) -> &[Mesh] {
@@ -436,7 +450,7 @@ impl Art {
             let system = raw.components.iter().find(|part| part.class == PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
                 let owner = |pointer| hierarchy.owner(&self.files, &system.at, pointer);
-                let system = particles::particle_system(system.at.read()?, owner)?;
+                let system = self.seeded(particles::particle_system(system.at.read()?, owner)?);
                 particles.push(Particles { node: index, system, look });
             }
         }

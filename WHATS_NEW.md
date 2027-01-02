@@ -3,6 +3,19 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: sparks, blood, bullets and lasers look right
+
+- Sparks, blood and smoke have the colors of the game in every step of their life, bounce off walls and floors like there, and start where the
+  bullet, the saw or the laser hit.
+- The glow where a laser gun burns follows its beam one frame behind, as in the game, and the lasers of a map do the same.
+- The golden sword leaves as many sparkles as it should. When someone picked it up, it threw a whole cloud at once.
+- A punch sprays in the direction in which it began, and the trail of a thrown sword reaches to the point where it sticks.
+- Names and other texts stand before or behind sparks as in the game.
+- A black hole sucks in sparks from its first moment, the grass on the maps throws leaves when somebody falls into it, and the small balls of
+  the last boss gun circle around the big one.
+- Lasers on a map that still slides in end where they hit something.
+- Snow falls as thick as in the game. On some winter maps up to one flake in five was missing.
+
 ## 2027-01-02: maps from the Steam workshop on a server
 
 - A server that names a folder with workshop maps (`workshop` in its settings) plays them in its lobbies, as a host does in the game.

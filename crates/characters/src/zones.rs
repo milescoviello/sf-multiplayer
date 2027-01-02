@@ -42,6 +42,7 @@ pub struct Zone {
 #[derive(Clone, Copy, Debug)]
 pub struct Reach {
     pub now: Local,
+    pub before: Local,
     pub is_on: bool,
 }
 
@@ -85,7 +86,8 @@ impl Brawl {
             let Some(held) = &self.fighters[index].held else { continue };
             let armament = &self.anatomy.armory[held.weapon];
             let Some((zone, node)) = armament.zone.zip(armament.node_of_the_zone()) else { continue };
-            let mut reach = held.reach.unwrap_or(Reach { now: zone.at, is_on: false });
+            let mut reach = held.reach.unwrap_or(Reach { now: zone.at, before: zone.at, is_on: false });
+            reach.before = reach.now;
             reach.is_on = held.tree.nodes[node].active;
             if let Some(layers) = zone.stops_at_layers.filter(|_| reach.is_on)
                 && let Some(own) = self.fighters[index].aim_the_sight(&self.anatomy, stage)

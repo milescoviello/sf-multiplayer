@@ -141,6 +141,7 @@ namespace CharacterRecorder
         {
             Screen.SetResolution(Shot.Width, Shot.Height, false);
             Random.InitState(Seed);
+            if (_keepsParticles) SeededParticles.Begin();
             Recorder.FramesSoFar = () => _frames;
             if (_maps.Count > 0) ChooseTheMaps();
             if (_options != null) OptionsHolder.NetworkOptionsChanged(_options);

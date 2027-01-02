@@ -156,6 +156,7 @@ pub struct Burst {
     pub volley: u64,
     pub source: Source,
     pub bullet: usize,
+    pub at: Vec3,
     pub after_seconds: f32,
     pub heard: [Option<usize>; 2],
     pub struck: Option<ShapeId>,

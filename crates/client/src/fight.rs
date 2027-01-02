@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::saw::{Saw as SawData, object_for};
-use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece, SetMovementAbility, Source};
+use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, SetMovementAbility, Source};
 use sf_game::{Controller, Game};
 use sf_maps::{Node, Part};
 use sf_physics::BodyId;
@@ -13,7 +13,7 @@ use sf_stage::{Level, Look, Stage};
 use crate::devices::{LevelNow, Lit, Made, Saw};
 use crate::follow_rotation;
 use crate::gestures::Gesture;
-use crate::place::facing;
+use crate::place::turned_along;
 use crate::view::EYE_AT_REST;
 use crate::weapons::{Model, Thing};
 
@@ -40,7 +40,7 @@ pub struct Seat {
 pub struct SawHit {
     pub slot: u8,
     pub at: Vec3,
-    pub normal: Vec3,
+    pub turn: Quat,
 }
 
 pub struct Fight<'a> {
@@ -49,7 +49,7 @@ pub struct Fight<'a> {
     pub seats: Vec<Seat>,
 }
 
-pub fn flat(place: math::Vec3) -> Vec2 {
+fn flat(place: math::Vec3) -> Vec2 {
     Vec2::new(place.y, place.z)
 }
 
@@ -76,8 +76,11 @@ pub fn local(node: &Node) -> Local {
 }
 
 pub fn with_all_above(nodes: &[Node], node: usize) -> impl Iterator<Item = Local> + '_ {
+    all_above(nodes, node).map(|node| local(&nodes[node]))
+}
+
+fn all_above(nodes: &[Node], node: usize) -> impl Iterator<Item = usize> + '_ {
     std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize))
-        .map(|node| local(&nodes[node]))
 }
 
 fn hung(above: &Object, from_the_part_up: impl Iterator<Item = Local>) -> Object {
@@ -104,6 +107,11 @@ impl<'a> Fight<'a> {
 
     pub fn place_of(&self, body: BodyId) -> Affine3A {
         placed(self.stage.scene.place_of_the_object(body))
+    }
+
+    fn speed_of(&self, body: BodyId) -> Option<Vec3> {
+        let body = self.stage.scene.is_here(body).then(|| &self.stage.scene.bodies[body])?;
+        (!body.is_kinematic).then(|| drawn(body.velocity))
     }
 
     pub fn fighter(&self, slot: u8) -> Option<&Fighter> {
@@ -182,21 +190,17 @@ impl<'a> Fight<'a> {
             Event::Jumped { .. } => own(Gesture::Jumps { at: self.limb(slot, Limb::Torso)? }),
             Event::Landed(at) => own(Gesture::Lands { at: drawn(*at) }),
             Event::Stamped(at) => own(Gesture::Stamps { at: drawn(*at) }),
-            Event::Swung(piece) => {
-                let at = match piece {
-                    Piece::Limb(Limb::Torso) => return None,
-                    Piece::Limb(limb) => self.limb(slot, *limb)?,
-                    Piece::Weapon => self.held(slot)?.1.translation.into(),
-                };
-                own(Gesture::Swings { at, toward: self.aim(slot)? })
-            }
+            Event::Swung { at, toward } => own(Gesture::Swings { at: drawn(*at), turn: turned_along(*toward) }),
             Event::Clashed { target, sparks } => {
                 (self.slot_of(*target)?, Gesture::Parries { sparks: sparks.iter().map(|at| drawn(*at)).collect() })
             }
-            Event::Bled { at, toward, speed, drops } => {
-                own(Gesture::Bleeds { at: drawn(*at), toward: flat(*toward), speed: *speed, drops: *drops as u32 })
-            }
-            Event::FellOut { normal, at } => own(Gesture::FallsOut { at: drawn(*at), turn: facing(flat(*normal)) }),
+            Event::Bled { at, toward, speed, drops } => own(Gesture::Bleeds {
+                at: drawn(*at),
+                turn: turned_along(*toward),
+                speed: *speed,
+                drops: *drops as u32,
+            }),
+            Event::FellOut { normal, at } => own(Gesture::FallsOut { at: drawn(*at), turn: turned_along(*normal) }),
             _ => return None,
         })
     }
@@ -214,10 +218,12 @@ impl<'a> Fight<'a> {
             let root = device.bodies().first().and_then(place).unwrap_or_else(|| device.root());
             Made {
                 lines_through: before.map(|before| bodies.clone().map(|body| Some(drawn(before(body?)))).collect()),
+                speeds: bodies.clone().map(|body| self.speed_of(body?)).collect(),
                 bodies: bodies.map(|body| body.map(object)).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),
                 hole: device.size_of_the_hole(),
+                sucks_with: device.size_the_hole_sucks_with(),
                 beams: device.sight_lengths().collect(),
                 moved_parts: device.moved_parts(),
                 switched_parts: device.switched_parts(),
@@ -230,7 +236,11 @@ impl<'a> Fight<'a> {
         let spawnables = &self.brawl.anatomy.makes.spawnables;
         self.brawl.levels.iter().filter_map(|(id, level)| {
             let own = spawnables.iter().position(|own| own.name == level.tree.name)?;
-            let now = LevelNow { places: self.places_on(*id, Some), switched: self.switched_on(*id, Some) };
+            let now = LevelNow {
+                places: self.places_on(*id, Some),
+                before_they_moved: self.places_before_the_late_update_on(*id, Some),
+                switched: self.switched_on(*id, Some),
+            };
             let made = Made::new(OF_A_LEVEL | id, Thing::Made(Source::Spawned(own)), now.places.get(&0)?.clone());
             Some(Made { level: Some(now), ..made })
         })
@@ -271,11 +281,14 @@ impl<'a> Fight<'a> {
         };
         let zone = armament.zone.as_ref().zip(held.reach);
         let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), weapon.holding(reach.now)));
+        let before = zone.as_ref().map(|(zone, reach)| (below(zone.part), weapon.holding(reach.before)));
         let id = NOT_A_DEVICE | u64::from(slot) << 32 | held.weapon as u64;
         Some(Made {
             saw: self.saw_of(slot, fighter, hits),
             bodies: held.bodies.iter().map(|own| Some(self.object(*own, ONE))).collect(),
+            speeds: held.bodies.iter().map(|own| self.speed_of(*own)).collect(),
             on_the_root: spun.into_iter().chain(reached).chain(aimed).collect(),
+            before_it_moved: before.into_iter().collect(),
             switched_on: zone
                 .filter(|(_, reach)| reach.is_on)
                 .map(|(zone, _)| below(zone.part))
@@ -301,8 +314,7 @@ impl<'a> Fight<'a> {
         let (torso, head) = (self.torso(slot)?, self.head(slot)?);
         let (world, scene) = (Object::world(), &self.stage.scene);
         let character = scene.parents.get(&self.fighter(slot)?.bodies[Limb::Torso as usize]).unwrap_or(&world);
-        let root = Transform { position: kept(torso), rotation: math::Quat::IDENTITY };
-        let root = character.holding_at(&root, ONE);
+        let root = |at| character.holding_at(&Transform { position: at, rotation: math::Quat::IDENTITY }, ONE);
         let nodes = &self.brawl.anatomy.tree.nodes;
         let turned = |part: usize| {
             let own = wings.wobble_rotations.iter().find(|own| own.part == part);
@@ -310,15 +322,19 @@ impl<'a> Fight<'a> {
             own.map_or(stored, |own| Local { rotation: own.local_rotation(), ..stored })
         };
         let above = |part: usize| nodes[part].parent.map(|parent| parent as usize).filter(|part| *part != wings.root);
-        let feathers = wings.wobble_rotations.iter().map(|own| {
-            (own.part - wings.root, hung(&root, std::iter::successors(Some(own.part), |part| above(*part)).map(turned)))
-        });
+        let feathers = |root: &Object| {
+            let hung = |part: usize| hung(root, std::iter::successors(Some(part), |part| above(*part)).map(turned));
+            wings.wobble_rotations.iter().map(|own| (own.part - wings.root, hung(own.part))).collect::<Vec<_>>()
+        };
+        let before = root(wings.was_at.unwrap_or_else(|| kept(torso)));
+        let root = root(kept(torso));
         let mask = wings.on_the_head.map(|part| {
             (part - wings.root, root.holding(Local { position: kept(head - torso), ..local(&nodes[part]) }))
         });
         let id = WINGS | u64::from(slot) << 32 | ability as u64;
         Some(Made {
-            on_the_root: feathers.chain(mask).collect(),
+            on_the_root: feathers(&root).into_iter().chain(mask).collect(),
+            before_it_moved: feathers(&before).into_iter().chain([(0, before)]).collect(),
             is_hurting: self.is_hurt(slot),
             ..Made::new(id, Thing::Wings(ability as u8), root.clone())
         })
@@ -341,7 +357,7 @@ impl<'a> Fight<'a> {
             voice: saw.root,
             volume: state.volume,
             cutoff: state.cutoff,
-            hits: hits.iter().filter(|hit| hit.slot == slot).map(|hit| (hit.at, hit.normal)).collect(),
+            hits: hits.iter().filter(|hit| hit.slot == slot).map(|hit| (hit.at, hit.turn)).collect(),
         })
     }
 
@@ -350,7 +366,7 @@ impl<'a> Fight<'a> {
             device: scorch.device,
             beam: scorch.beam,
             at: drawn(scorch.at),
-            toward: flat(scorch.toward),
+            turn: turned_along(scorch.toward),
         });
         lit.collect()
     }
@@ -386,6 +402,34 @@ impl<'a> Fight<'a> {
             |node: usize, nodes: &[Node]| Object::new(local(&nodes[node]), with_all_above(nodes, node).skip(1));
         let shown = level.nodes_that_show_each().into_iter().enumerate();
         shown.filter_map(|(node, nodes)| Some((place_in_file(node)?, object(node, nodes)))).collect()
+    }
+
+    pub fn places_before_the_late_update_on(
+        &self,
+        level: u64,
+        place_in_file: impl Fn(usize) -> Option<usize>,
+    ) -> HashMap<usize, Object> {
+        let Some(level) = self.brawl.levels.get(&level) else { return HashMap::new() };
+        let has_late_scripts = !level.places_before_the_late_update().is_empty();
+        let object = |node: usize| {
+            let shows = level.who_shows(node);
+            let (nodes, moved) = (&shows.tree.nodes, shows.places_before_the_late_update());
+            let before = |node: usize| moved.iter().find(|(own, _)| *own == node).map(|(_, before)| *before);
+            all_above(nodes, node).any(|above| before(above).is_some()).then_some(())?;
+            let mut all = all_above(nodes, node).map(|node| before(node).unwrap_or_else(|| local(&nodes[node])));
+            all.next().map(|own| Object::new(own, all))
+        };
+        let all = 0..if has_late_scripts { level.tree.nodes.len() } else { 0 };
+        all.filter_map(|node| Some((place_in_file(node)?, object(node)?))).collect()
+    }
+
+    pub fn speeds_on(
+        &self,
+        level: u64,
+        place_in_file: impl Fn(usize) -> Option<usize>,
+    ) -> HashMap<usize, Option<Vec3>> {
+        let bodies = self.brawl.levels.get(&level).into_iter().flat_map(|level| level.added.bodies.iter().enumerate());
+        bodies.filter_map(|(node, body)| Some((place_in_file(node)?, self.speed_of((*body)?)))).collect()
     }
 
     pub fn animated_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Local> {

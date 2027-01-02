@@ -8,7 +8,7 @@ use sf_maps::{Curve, Key};
 use sf_physics::Form;
 use sf_physics::math::{self, Transform};
 
-use super::{Air, Emitter, Obstacles, Particle, across};
+use super::{Air, Carrier, Emitter, Obstacles, Particle, across};
 
 const GRAVITY: f32 = -20.0;
 pub(super) const AIR: Air = Air { gravity: GRAVITY, wind: Vec3::ZERO };
@@ -32,6 +32,8 @@ pub(crate) fn billboard() -> ParticleLook {
 pub(crate) fn rain() -> ParticleSystem {
     let same = |value| PerAxis { axes: [0; 3].map(|_| Amount::Constant(value)), separate: false };
     ParticleSystem {
+        random_seed: 0,
+        use_auto_random_seed: true,
         seconds: 1.0,
         speed: 1.0,
         loops: true,
@@ -110,6 +112,22 @@ fn a_moving_one_leaves_as_many_behind_as_its_way_is_long() {
 }
 
 #[test]
+fn one_on_a_body_goes_by_the_speed_of_the_body_and_its_way_against_it() {
+    let system = ParticleSystem { per_second: Amount::Constant(0.0), per_distance: Amount::Constant(10.0), ..rain() };
+    let born = |speed: f32, own_way: f32| {
+        let mut emitter = Emitter::new(system.clone(), Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
+        for step in 0..=10_u8 {
+            let body = Vec3::Z * 40.0 * f32::from(step);
+            emitter.follow(Affine3A::from_translation(body + Vec3::Y * own_way * f32::from(step)));
+            emitter.hang_on(Some(Carrier { at: body, speed: Vec3::Z * speed }));
+            emitter.step(0.02, Vec3::ZERO, &Obstacles::default());
+        }
+        emitter.particles.len()
+    };
+    assert_eq!([born(0.0, 0.0), born(0.0, 0.255), born(51.0, 0.0)], [0, 25, 112]);
+}
+
+#[test]
 fn a_switched_off_one_loses_its_particles_and_starts_again_where_it_is_switched_on() {
     let system = ParticleSystem { prewarmed: true, seconds: 3.0, per_distance: Amount::Constant(3.0), ..rain() };
     let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
@@ -170,7 +188,9 @@ fn flakes_melt_on_the_floor_while_the_snow_warms_up() {
     let (falling, melting) = (falls(None), falls(Some(melts())));
     assert!(falling.iter().any(|particle| !is_above(particle)));
     assert!(melting.iter().all(is_above));
-    assert_eq!(melting.len(), falling.iter().filter(|particle| is_above(particle)).count());
+    let flies = |particle: &&Particle| is_above(particle) && particle.life() < 1.0;
+    assert_eq!(melting.iter().filter(flies).count(), falling.iter().filter(flies).count());
+    assert_eq!(melting.len() - melting.iter().filter(flies).count(), 1, "what just melted stays for one frame");
 }
 
 #[test]
@@ -307,7 +327,41 @@ fn a_prewarmed_one_has_the_particles_of_the_game_in_their_order() {
 }
 
 #[test]
+fn a_bullet_that_comes_warmed_up_has_the_glow_of_the_game() {
+    const SEED_OF_THE_GAME: u32 = 712_313_478;
+    let glow = ParticleSystem {
+        random_seed: 1,
+        use_auto_random_seed: false,
+        prewarmed: true,
+        in_world: false,
+        seconds: 5.0,
+        start_lifetime: Amount::Constant(0.25),
+        per_second: Amount::Constant(4.1),
+        gravity: Amount::Constant(0.0),
+        ..rain()
+    };
+    let mut emitter = Emitter::new(glow, Affine3A::IDENTITY, Vec3::ONE, AIR, 1);
+    emitter.step(1.0 / 60.0, Vec3::ZERO, &Obstacles::default());
+    let left = |own: &Particle| (1.0 - own.life()) / own.one_over_lifetime;
+    let found: Vec<_> = emitter.particles.iter().map(|own| (own.seed, left(own).to_bits())).collect();
+    assert_eq!(found, [(SEED_OF_THE_GAME, 0x3e6e_e888)]);
+}
+
+#[test]
 fn the_same_seed_gives_the_same_particles() {
     let places = |seed| run(seed, 3.0).particles.iter().map(|particle| particle.position).collect::<Vec<_>>();
     assert_eq!(places(7), places(7));
+}
+
+#[test]
+fn a_system_with_a_seed_of_its_own_always_plays_the_same() {
+    let born = |use_auto_random_seed: bool, drawn: u32| {
+        let system =
+            ParticleSystem { random_seed: 1, use_auto_random_seed, per_second: Amount::Constant(300.0), ..rain() };
+        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, AIR, drawn);
+        emitter.step(0.1, Vec3::ZERO, &Obstacles::default());
+        emitter.particles.iter().map(|particle| particle.seed).collect::<Vec<_>>()
+    };
+    assert_eq!(born(false, 2), born(false, 3));
+    assert_ne!(born(true, 2), born(true, 3));
 }

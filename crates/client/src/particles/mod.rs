@@ -1,19 +1,22 @@
 use std::collections::VecDeque;
 
 use glam::{Affine3A, EulerRot, Quat, Vec3};
-use sf_maps::draw::{Amount, Gradient, Limit, ParticleSystem, PerAxis, Tint};
+use sf_maps::draw::{Amount, Limit, ParticleSystem, PerAxis, Tint};
 use sf_maps::{UnityRandom, evaluate};
 use sf_physics::unity::reciprocal;
 
 use births::{Start, directed, starts};
-use collisions::{Ball, Met};
+use colors::{Color, OverLife};
 use emission::{Births, Emission, emits_along_the_way};
 use offspring::{Brood, Conceived};
 use random::{LANES, Lanes, Module, drawn, drawn_per_axis};
 use strips::Left;
 
+mod at_once;
 mod births;
+mod bounces;
 mod collisions;
+mod colors;
 mod emission;
 mod noise;
 mod offspring;
@@ -38,7 +41,7 @@ pub struct Particle {
     percent: f32,
     one_over_lifetime: f32,
     start_size: Vec3,
-    start_color: [f32; 4],
+    start_color: Color,
     pub rotation: Vec3,
     spins_around: Vec3,
     seed: u32,
@@ -47,14 +50,28 @@ pub struct Particle {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub struct Tails {
+    pub by_size: f32,
+    pub by_speed: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Air {
     pub gravity: f32,
     pub wind: Vec3,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Carrier {
+    pub at: Vec3,
+    pub speed: Vec3,
+}
+
 #[derive(Clone, Debug)]
 pub struct Emitter {
     system: ParticleSystem,
+    color_over_life: Option<OverLife>,
+    color_of_strips: Option<OverLife>,
     own_scale: Vec3,
     world: Affine3A,
     scale: Vec3,
@@ -68,11 +85,14 @@ pub struct Emitter {
     seed: u32,
     first_values: Lanes,
     places: Lanes,
+    bounces: Lanes,
     emission: Emission,
     time: f32,
     waits: f32,
     waits_for_a_step: f32,
     came_from: Vec3,
+    hangs_on: Option<Carrier>,
+    hung_at: Option<Vec3>,
     moves: Vec3,
     has_just_started: bool,
     broods: Vec<Brood>,
@@ -131,34 +151,9 @@ fn turns(value: &PerAxis, time: f32, shares: [f32; 3]) -> Vec3 {
     if value.separate { per_axis(value, time, shares) } else { Vec3::Z * amount(only, time, shares[2]) }
 }
 
-fn along<T: Copy>(keys: &[(f32, T)], time: f32, steps: bool, blend: impl Fn(T, T, f32) -> T, none: T) -> T {
-    let (Some(first), Some(last)) = (keys.first(), keys.last()) else { return none };
-    let next = keys.partition_point(|key| key.0 <= time);
-    if next == 0 {
-        return first.1;
-    }
-    if next == keys.len() {
-        return last.1;
-    }
-    let (from, to) = (keys[next - 1], keys[next]);
-    if steps { to.1 } else { blend(from.1, to.1, (time - from.0) / (to.0 - from.0)) }
-}
-
-fn gradient(value: &Gradient, time: f32) -> [f32; 4] {
-    let blend = |low: [f32; 3], high: [f32; 3], share| std::array::from_fn(|part| mix(low[part], high[part], share));
-    let [red, green, blue] = along(&value.colors, time, value.steps, blend, [1.0; 3]);
-    [red, green, blue, along(&value.alphas, time, value.steps, mix, 1.0)]
-}
-
-fn tint(value: &Tint, time: f32, share: f32) -> [f32; 4] {
-    let blend = |low: [f32; 4], high: [f32; 4]| std::array::from_fn(|part| mix(low[part], high[part], share));
-    match value {
-        Tint::Color(color) => *color,
-        Tint::Gradient(colors) => gradient(colors, time),
-        Tint::BetweenColors(low, high) => blend(*low, *high),
-        Tint::BetweenGradients(low, high) => blend(gradient(low, time), gradient(high, time)),
-        Tint::RandomColor(colors) => gradient(colors, share),
-    }
+pub fn moves(by: Vec3) -> bool {
+    const HARDLY: f32 = 1e-5;
+    by.length_squared() > HARDLY
 }
 
 fn across(ways: [Vec3; 2]) -> Vec3 {
@@ -191,6 +186,21 @@ impl Particle {
     }
 }
 
+fn next_step([step, usual]: [f32; 2], behind: f32, length: f32) -> f32 {
+    const FAR_BEHIND: f32 = 10.0;
+    const BEHIND: f32 = 5.0;
+    const LARGE_STEP: f32 = 0.2;
+    if behind <= BEHIND {
+        usual
+    } else if behind > FAR_BEHIND && step <= 1.0 {
+        length.min(1.0)
+    } else if behind <= FAR_BEHIND && step <= LARGE_STEP {
+        length.min(LARGE_STEP)
+    } else {
+        step
+    }
+}
+
 /// The last of all takes the place of a dead one, and the engine looks for the dead among `at_once` from the back.
 fn bury(particles: &mut Vec<Particle>, first: usize, at_once: usize) {
     let mut from = first;
@@ -205,6 +215,14 @@ fn bury(particles: &mut Vec<Particle>, first: usize, at_once: usize) {
             from += at_once;
         }
     }
+}
+
+struct Dice {
+    seeds: [u32; LANES],
+    lifetimes: [f32; LANES],
+    sizes: [[f32; 3]; LANES],
+    turned: [[f32; 3]; LANES],
+    dyed: [f32; LANES],
 }
 
 struct Cradle {
@@ -222,7 +240,10 @@ struct Pull {
 
 impl Emitter {
     pub fn new(system: ParticleSystem, node: Affine3A, own_scale: Vec3, air: Air, seed: u32) -> Self {
+        let random_seed = system.random_seed;
         let mut emitter = Self {
+            color_over_life: system.color_over_life.as_ref().map(OverLife::of),
+            color_of_strips: system.strips.as_ref().map(|strips| OverLife::of(&strips.color_over_life)),
             system,
             own_scale,
             world: Affine3A::IDENTITY,
@@ -234,14 +255,17 @@ impl Emitter {
             scrolled: 0.0,
             strips_time: 0.0,
             seeds: UnityRandom::new(seed.cast_signed()),
-            seed: 0,
+            seed: random_seed,
             first_values: Lanes::new(0),
             places: Lanes::new(0),
+            bounces: Lanes::new(0),
             emission: Emission::new(0),
             time: 0.0,
             waits: 0.0,
             waits_for_a_step: 0.0,
             came_from: node.translation.into(),
+            hangs_on: None,
+            hung_at: None,
             moves: Vec3::ZERO,
             has_just_started: false,
             broods: Vec::new(),
@@ -264,7 +288,8 @@ impl Emitter {
     }
 
     fn start_over(&mut self) {
-        (self.first_values, self.places) = (Lanes::new(self.seed), Lanes::new(self.seed));
+        let lanes = Lanes::new(self.seed);
+        (self.first_values, self.places, self.bounces) = (lanes.clone(), lanes.clone(), lanes);
         self.emission = Emission::new(self.seed);
         (self.field, self.scrolled) = (noise::field_of(self.seed), 0.0);
         (self.time, self.waits, self.waits_for_a_step) = (0.0, 0.0, 0.0);
@@ -292,7 +317,12 @@ impl Emitter {
         let owed = 1.0 - self.emission.owed + A_BIT_MORE;
         self.start_over();
         (self.time, self.emission.owed, self.playing) = (begins % length, owed, true);
-        self.update(lived / self.system.speed.max(SLOWEST), Some(FIXED_STEP), obstacles);
+        let seconds = lived / self.system.speed.max(SLOWEST);
+        if at_once::has_a_formula(&self.system) {
+            self.warm_up_at_once(seconds * self.system.speed.max(0.0));
+        } else {
+            self.update(seconds, Some(FIXED_STEP), obstacles);
+        }
     }
 
     pub fn switch(&mut self, is_on: bool) {
@@ -303,6 +333,10 @@ impl Emitter {
         if is_on {
             self.awake();
         }
+    }
+
+    pub fn hang_on(&mut self, body: Option<Carrier>) {
+        self.hangs_on = body;
     }
 
     pub fn follow(&mut self, node: Affine3A) {
@@ -320,8 +354,8 @@ impl Emitter {
     /// The engine plays a system once more to prewarm it, and both times draw a seed.
     pub fn play(&mut self) {
         self.seeds.skip(usize::from(self.is_prewarmed()));
-        let seed = self.seeds.next_state();
-        self.play_from(seed);
+        let drawn = self.seeds.next_state();
+        self.play_from(if self.system.use_auto_random_seed { drawn } else { self.system.random_seed });
     }
 
     fn is_prewarmed(&self) -> bool {
@@ -351,6 +385,10 @@ impl Emitter {
         self.prewarm(obstacles);
         self.start_over();
         self.waits = self.delay();
+    }
+
+    pub fn is_cold(&self) -> bool {
+        self.is_on && self.is_cold
     }
 
     pub fn keep_playing(&mut self) {
@@ -408,10 +446,19 @@ impl Emitter {
         const HARDLY_ANY: f32 = 0.0001;
         const TOO_SHORT: f32 = 1e-5;
         let now = Vec3::from(self.world.translation);
+        let hung_at = std::mem::replace(&mut self.hung_at, self.hangs_on.map(|body| body.at));
         let before = std::mem::replace(&mut self.came_from, now);
-        let before = if std::mem::take(&mut self.has_just_started) { now } else { before };
+        let has_just_started = std::mem::take(&mut self.has_just_started);
+        let before = if has_just_started { now } else { before };
         if seconds > HARDLY_ANY {
-            self.moves = if self.system.in_world { (now - before) / seconds } else { Vec3::ZERO };
+            self.moves = match self.hangs_on {
+                _ if !self.system.in_world => Vec3::ZERO,
+                Some(Carrier { at, speed }) => {
+                    let hung_at = hung_at.filter(|_| !has_just_started).unwrap_or(at);
+                    ((hung_at - before) - (at - now)) / seconds + speed
+                }
+                None => (now - before) / seconds,
+            };
         }
         let seconds = seconds * self.system.speed.max(0.0);
         let shortened = || if seconds > LONGEST_STEP { seconds / (seconds / LONGEST_STEP).ceil() } else { seconds };
@@ -430,39 +477,6 @@ impl Emitter {
         self.go_on(usual_step, obstacles);
     }
 
-    fn collide(&mut self, obstacles: &Obstacles) {
-        const A_BIT_AWAY: f32 = 1e-6;
-        let Some(collision) = self.system.collision.clone() else { return };
-        let there = self.placed();
-        let back = there.inverse();
-        let mut particles = std::mem::take(&mut self.particles);
-        for particle in &mut particles {
-            let to = there.transform_point3(particle.position);
-            let from = to - there.transform_vector3(particle.came_by);
-            let radius = self.size(particle).max_element() * collision.radius_scale * 0.5;
-            let ball = Ball { radius, layers: collision.layers, notices_what_it_is_in: collision.from_inside };
-            let Some(Met { at, facing }) = obstacles.first_between(from, to, ball) else { continue };
-            let life = particle.life();
-            let share = |amount_of: &Amount| amount(amount_of, life, 0.5);
-            let kept = 1.0 - share(&collision.dampen);
-            let bounced = |way: Vec3| {
-                let way = way * kept;
-                way - facing * way.dot(facing) * (1.0 + share(&collision.bounce))
-            };
-            let at = at + facing * (radius + A_BIT_AWAY);
-            let moving = bounced(there.transform_vector3(particle.moving));
-            let carried = particle.moving - particle.velocity;
-            particle.position = back.transform_point3(at + bounced(to - at));
-            particle.velocity = back.transform_vector3(moving) - carried;
-            particle.percent += share(&collision.energy_loss) * Particle::WHOLE_LIFE;
-            if !(collision.slowest..=collision.fastest).contains(&moving.length()) {
-                particle.percent = f32::INFINITY;
-            }
-        }
-        bury(&mut particles, 0, 1);
-        self.particles = particles;
-    }
-
     pub fn size(&self, particle: &Particle) -> Vec3 {
         let Some(over_life) = &self.system.size_over_life else { return particle.start_size };
         particle.start_size * per_axis(over_life, particle.life(), [drawn(particle.seed, Module::Size); 3])
@@ -479,9 +493,28 @@ impl Emitter {
     }
 
     pub fn color(&self, particle: &Particle) -> [f32; 4] {
-        let Some(over_life) = &self.system.color_over_life else { return particle.start_color };
-        let color = tint(over_life, particle.life(), drawn(particle.seed, Module::Color));
-        std::array::from_fn(|part| particle.start_color[part] * color[part])
+        colors::in_shares(self.color_in_bytes(particle))
+    }
+
+    fn color_in_bytes(&self, particle: &Particle) -> Color {
+        let Some(over_life) = &self.color_over_life else { return particle.start_color };
+        let color = over_life.at(particle.life(), drawn(particle.seed, Module::Color));
+        colors::multiplied(particle.start_color, color)
+    }
+
+    /// The engine draws all sparks of a system as one, by the middle of the box around them in the system's own space. It
+    /// counts their tails as if they still had the size they were born with.
+    pub fn middle(&self, tails: Option<Tails>) -> Vec3 {
+        let tail = |particle: &Particle| {
+            let Tails { by_size, by_speed } = tails?;
+            let per_speed = if moves(particle.moving) { particle.moving.length_recip() } else { 0.0 };
+            Some(particle.position - particle.moving * (per_speed * by_size * particle.start_size.x + by_speed))
+        };
+        let oldest = |particle: &Particle| particle.strip.front().map(|left| left.at);
+        let places = self.particles.iter().flat_map(|own| [Some(own.position), tail(own), oldest(own)]).flatten();
+        let around = |(low, high): (Vec3, Vec3), at: Vec3| (low.min(at), high.max(at));
+        let (low, high) = places.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), around);
+        self.placed().transform_point3((low + high) / 2.0)
     }
 
     pub fn turn(&self) -> Quat {
@@ -497,19 +530,10 @@ impl Emitter {
     }
 
     fn go_on(&mut self, usual_step: f32, obstacles: &Obstacles) {
-        const FAR_BEHIND: f32 = 10.0;
-        const BEHIND: f32 = 5.0;
-        const LARGE_STEP: f32 = 0.2;
         let length = self.system.seconds;
         let mut step = usual_step;
         while step <= self.waits_for_a_step {
-            if self.waits_for_a_step <= BEHIND {
-                step = usual_step;
-            } else if self.waits_for_a_step > FAR_BEHIND && step <= 1.0 {
-                step = length.min(1.0);
-            } else if self.waits_for_a_step <= FAR_BEHIND && step <= LARGE_STEP {
-                step = length.min(LARGE_STEP);
-            }
+            step = next_step([step, usual_step], self.waits_for_a_step, length);
             let before = self.time;
             if self.waits == 0.0 {
                 self.pass(step);
@@ -569,48 +593,61 @@ impl Emitter {
     }
 
     fn four(&mut self, time: f32, cradle: &Cradle) -> [Particle; LANES] {
-        let own = &self.system;
-        let random = &mut self.first_values;
-        let seeds = random.seeds();
-        let lifetimes = random.values();
+        let seeds = self.first_values.seeds();
+        let lifetimes = self.first_values.values();
+        let dice = self.dice_for(seeds, lifetimes);
+        let starts = self.starts();
+        std::array::from_fn(|lane| self.born(&dice, lane, starts.map(|starts| starts[lane]), (time, cradle)))
+    }
+
+    fn dice_for(&mut self, seeds: [u32; LANES], lifetimes: [f32; LANES]) -> Dice {
+        let (own, random) = (&self.system, &mut self.first_values);
         let sizes = shares_per_axis(random, own.start_size.separate, [1, 2]);
         let turned = shares_per_axis(random, own.start_rotation.separate, [0, 1]);
-        let colors = random.values();
+        Dice { seeds, lifetimes, sizes, turned, dyed: random.values() }
+    }
+
+    fn starts(&mut self) -> Option<[Start; LANES]> {
+        self.system.shape.as_ref().map(|shape| starts(shape, &mut self.places))
+    }
+
+    fn born(&self, dice: &Dice, lane: usize, start: Option<Start>, (time, cradle): (f32, &Cradle)) -> Particle {
+        let own = &self.system;
+        let seed = dice.seeds[lane];
         let forward = directed(cradle.frame.z_axis.into()).unwrap_or(Vec3::ZERO);
-        let starts = own.shape.as_ref().map(|shape| starts(shape, &mut self.places));
-        std::array::from_fn(|lane| {
-            let seed = seeds[lane];
-            let (position, mut velocity, spins_around) = match &starts {
-                None => (cradle.frame.translation.into(), forward, Vec3::Z),
-                Some(starts) => {
-                    let Start { place, toward } = starts[lane];
-                    let place = place * self.shape_scale;
-                    let velocity = cradle.frame.transform_vector3(toward * forward.length());
-                    (cradle.frame.transform_point3(place), velocity, across([toward, place]))
-                }
-            };
-            velocity *= amount(&own.start_speed, time, drawn(seed, Module::StartSpeed));
-            if let (true, Some(inherited)) = (cradle.is_in_world, &own.inherited_velocity) {
-                velocity += cradle.moves * amount(inherited, time, drawn(seed, Module::EmitterVelocity));
+        let (position, mut velocity, spins_around) = match start {
+            None => (cradle.frame.translation.into(), forward, Vec3::Z),
+            Some(Start { place, toward }) => {
+                let place = place * self.shape_scale;
+                let velocity = cradle.frame.transform_vector3(toward * forward.length());
+                (cradle.frame.transform_point3(place), velocity, across([toward, place]))
             }
-            let is_flipped = drawn(seed, Module::FlippedRotation) <= own.flipped_rotation;
-            let rotation = turns(&own.start_rotation, time, turned[lane]);
-            Particle {
-                position,
-                velocity,
-                moving: velocity,
-                came_by: Vec3::ZERO,
-                percent: 0.0,
-                one_over_lifetime: reciprocal(amount(&own.start_lifetime, time, lifetimes[lane]).max(SHORTEST_LIFE)),
-                start_size: per_axis(&own.start_size, time, sizes[lane]).max(Vec3::ZERO),
-                start_color: tint(&own.start_color, time, colors[lane]),
-                rotation: if is_flipped { -rotation } else { rotation },
-                spins_around,
-                seed,
-                owed_to_offspring: Vec::new(),
-                strip: VecDeque::new(),
-            }
-        })
+        };
+        velocity *= amount(&own.start_speed, time, drawn(seed, Module::StartSpeed));
+        if let (true, Some(inherited)) = (cradle.is_in_world, &own.inherited_velocity) {
+            velocity += cradle.moves * amount(inherited, time, drawn(seed, Module::EmitterVelocity));
+        }
+        let is_flipped = drawn(seed, Module::FlippedRotation) <= own.flipped_rotation;
+        let rotation = turns(&own.start_rotation, time, dice.turned[lane]);
+        Particle {
+            position,
+            velocity,
+            moving: velocity,
+            came_by: Vec3::ZERO,
+            percent: 0.0,
+            one_over_lifetime: reciprocal(self.lifetime(time, dice.lifetimes[lane])),
+            start_size: per_axis(&own.start_size, time, dice.sizes[lane]).max(Vec3::ZERO),
+            start_color: colors::at_birth(&own.start_color, time, dice.dyed[lane]),
+            rotation: if is_flipped { -rotation } else { rotation },
+            spins_around,
+            seed,
+            owed_to_offspring: Vec::new(),
+            strip: VecDeque::new(),
+        }
+    }
+
+    fn lifetime(&self, time: f32, share: f32) -> f32 {
+        amount(&self.system.start_lifetime, time, share).max(SHORTEST_LIFE)
     }
 
     /// The engine's noise always begins at the first particle, so those born beside others have none yet, and the first
@@ -622,8 +659,9 @@ impl Emitter {
             for index in from..particles.len().min(from + LANES) {
                 let share = births.share(index - first);
                 let particle = &mut particles[index];
+                let noise = if from == 0 { self.noise_at(particle) } else { Vec3::ZERO };
                 particle.position -= moves * ((share + births.steps_left) * births.seconds);
-                self.move_a_particle(particle, share * births.seconds, pull, from == 0);
+                self.move_a_particle(particle, share * births.seconds, pull, noise);
                 particle.came_by = Vec3::ZERO;
             }
             if from > 0 {
@@ -663,7 +701,8 @@ impl Emitter {
         self.scrolled += self.system.noise.as_ref().map_or(0.0, |noise| amount(&noise.scroll, time, 1.0) * step);
         let mut particles = std::mem::take(&mut self.particles);
         for particle in &mut particles[first..] {
-            self.move_a_particle(particle, step, pull, true);
+            let noise = self.noise_at(particle);
+            self.move_a_particle(particle, step, pull, noise);
         }
         bury(&mut particles, first, LANES);
         self.particles = particles;
@@ -677,7 +716,7 @@ impl Emitter {
         noise::flow(noise, self.field, particle.position, self.scrolled) * strength
     }
 
-    fn move_a_particle(&self, particle: &mut Particle, step: f32, pull: Pull, has_noise: bool) {
+    fn move_a_particle(&self, particle: &mut Particle, step: f32, pull: Pull, noise: Vec3) {
         let system = &self.system;
         let (life, seed) = (particle.life(), particle.seed);
         let through_life = |given: &Option<(PerAxis, bool)>, module: Module| {
@@ -685,9 +724,7 @@ impl Emitter {
             Some(self.directed(per_axis(toward, life, drawn_per_axis(seed, module)), *is_in_the_world))
         };
         let mut carried = through_life(&system.velocity, Module::Velocity).unwrap_or_default();
-        if has_noise {
-            carried += self.noise_at(particle);
-        }
+        carried += noise;
         particle.velocity += pull.falls * (step * pull.by);
         particle.velocity += through_life(&system.force, Module::Force).unwrap_or_default() * step;
         particle.velocity += pull.blown * step;

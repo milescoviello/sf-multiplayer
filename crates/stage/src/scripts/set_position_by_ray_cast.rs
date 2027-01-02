@@ -9,6 +9,10 @@ pub struct SetPositionByRayCast {
 }
 
 impl Script for SetPositionByRayCast {
+    fn moves_late(&self, _: usize) -> Option<usize> {
+        Some(self.target)
+    }
+
     fn late_update(&mut self, moment: &mut Moment) {
         let Some(distance_to_hit) = moment.distances_to_hit.get(&moment.node).copied() else { return };
         let own = moment.object().place();

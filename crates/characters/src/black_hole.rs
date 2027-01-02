@@ -22,12 +22,13 @@ pub struct BlackHole {
     objects: Vec<BodyReference>,
     spawned_weapons: Option<Vec<BodyReference>>,
     has_started: bool,
+    pub(crate) sucks_with: Option<f32>,
 }
 
 impl BlackHole {
     pub(crate) fn of(level: &Level, damager: Option<usize>) -> Option<Self> {
         let node = parts(&level.tree).find(|(_, part)| matches!(part, Part::BlackHole))?.0;
-        Some(Self { node, damager, objects: vec![], spawned_weapons: None, has_started: false })
+        Some(Self { node, damager, objects: vec![], spawned_weapons: None, has_started: false, sucks_with: None })
     }
 
     fn start(&mut self, brawl: &Brawl, stage: &Stage) {
@@ -43,6 +44,7 @@ impl BlackHole {
     }
 
     fn fixed_update(&mut self, brawl: &mut Brawl, stage: &mut Stage, (at, x): (Vec3, f32)) {
+        self.sucks_with = Some(x);
         let seconds = stage.scene.settings.step_seconds;
         brawl.shakes.push(inside_unit_sphere(&mut stage.random) * x * seconds * 4.0);
         brawl.shake_the_camera(&mut stage.scene);

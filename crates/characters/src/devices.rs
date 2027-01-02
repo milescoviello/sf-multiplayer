@@ -123,6 +123,10 @@ impl Device {
         Some(self.level.tree.nodes[hole].scale[0])
     }
 
+    pub fn size_the_hole_sucks_with(&self) -> Option<f32> {
+        self.black_hole.as_ref()?.sucks_with
+    }
+
     pub fn sight_lengths(&self) -> impl Iterator<Item = f32> {
         let is_sight = |part: &Part| matches!(part, Part::SetScaleByRayCast);
         self.level.tree.nodes.iter().filter(move |node| node.parts.iter().any(is_sight)).map(|node| node.scale[2])

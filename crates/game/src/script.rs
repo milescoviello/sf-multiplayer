@@ -226,7 +226,7 @@ impl Script {
         if recorded.is_none() && self.clock.is_some() {
             return None;
         }
-        game.end_of_frame();
+        game.end_the_last_frame();
         if let Some(random) = recorded.as_ref().and_then(|recorded| recorded.random.clone()) {
             game.stage.random = random;
         }

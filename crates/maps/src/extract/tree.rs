@@ -861,6 +861,7 @@ fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
         Part::Beam { from, to, explosion, .. } => vec![from, to, explosion],
         Part::LavaFlow(LavaFlow { burning, start, end, source, .. }) => vec![burning, start, end, source],
         Part::CountsDown { shows, .. } => shows.iter_mut().collect(),
+        Part::ParticleTrigger { particles, .. } => particles.iter_mut().collect(),
         _ => vec![],
     }
 }
@@ -963,17 +964,20 @@ mod tests {
         };
         let sways =
             |wobble| Part::WobbleRotation { wobble, rotation_amount: 10.0, save_start_value: false, speed: 0.0 };
+        let rustles = Part::ParticleTrigger { particles: Some(6), multiplier: 1.0, cap: 5, clips: 0 };
         let (nodes, places) = prune(vec![
             node(None, vec![event, sways(4)]),
             node(Some(0), vec![]),
-            node(Some(0), vec![]),
+            node(Some(0), vec![rustles]),
             node(Some(2), vec![]),
             node(Some(3), vec![Part::FallingRock]),
             node(Some(0), vec![]),
+            node(Some(2), vec![]),
         ]);
         let parents: Vec<_> = nodes.iter().map(|node| node.parent).collect();
-        assert_eq!(parents, [None, Some(0), Some(1), Some(2), Some(0)]);
-        assert_eq!(places, [0, 2, 3, 4, 5]);
+        assert_eq!(parents, [None, Some(0), Some(1), Some(2), Some(0), Some(1)]);
+        assert_eq!(places, [0, 2, 3, 4, 5, 6]);
+        assert!(matches!(nodes[1].parts[0], Part::ParticleTrigger { particles: Some(5), .. }));
         let Part::TimeEvent { calls, .. } = &nodes[0].parts[0] else { panic!("the event is gone") };
         assert_eq!(calls, &[call(3), Call { node: 4, action: CallAction::PlayParticles }]);
         assert!(matches!(nodes[0].parts[1], Part::WobbleRotation { wobble: 3, .. }));

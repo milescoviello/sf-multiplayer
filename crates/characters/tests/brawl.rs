@@ -5,7 +5,7 @@ use std::sync::Arc;
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
 use sf_characters::{
     BowHandler, Brawl, Clips, Damage, EndOfTheRound, Event, FightingState, HealthHandler, Input, Leftover, Limb,
-    Moment, OneShot, Piece, Report, Thing, Toss, Zone,
+    Moment, OneShot, Report, Thing, Toss, Zone,
 };
 use sf_maps::draw::ShakingCamera;
 use sf_maps::{Body, Hazard, Makes, Node, Part, PhysicsSettings, UnityRandom};
@@ -129,7 +129,7 @@ fn a_punch_hurts() {
     assert_eq!(arena.brawl.fighters[1].health_handler.health, 77.5);
     assert_eq!([0, 1].map(|player| arena.brawl.fighters[player].stats.punches_landed), [1, 0]);
     let events = arena.events(0);
-    let [Event::Swung(Piece::Limb(Limb::RightHand)), ref pushes @ ..] = events[..] else {
+    let [Event::Swung { .. }, ref pushes @ ..] = events[..] else {
         panic!("{events:?}");
     };
     let targets = pushes.iter().map(|push| match push {
@@ -283,7 +283,7 @@ fn a_block_in_time_stuns_the_attacker() {
     arena.inputs[1].block_held = false;
     arena.inputs[0].punch_pressed = true;
     arena.play(20);
-    assert!(!arena.events(0).iter().any(|event| matches!(event, Event::Swung(_))));
+    assert!(!arena.events(0).iter().any(|event| matches!(event, Event::Swung { .. })));
 }
 
 #[test]

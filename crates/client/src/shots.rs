@@ -1,19 +1,19 @@
 use std::collections::HashMap;
 
 use fastrand::Rng;
-use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
+use glam::{Affine3A, Mat3A, Quat, Vec3};
 use sf_characters::{Bullet, BulletState, Burst, BurstKind, Source, Volley};
 use sf_maps::draw::{
     Flight, Node, Pictures, Scene, Shot, ShotAnimation, ShotComponent, ShotEvent, ShotEventAction, ShotEvents,
 };
-use sf_maps::{AnimationType, Call};
+use sf_maps::{AnimationType, Call, Curve};
 use sf_physics::math::{self, Vec3 as PhysicsVec3, vec3 as physics_vec3};
-use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property};
+use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property, Spin};
 
 use crate::line::Stroke;
 use crate::noises::{Hum, Noise, Sounding};
 use crate::particles::{Emitter, Obstacles};
-use crate::place::facing;
+use crate::place::turned_along;
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
 
@@ -28,6 +28,7 @@ struct Kind {
     events: Vec<ShotEvents>,
     parted: Vec<bool>,
     animations: Vec<Option<ShotAnimation>>,
+    spins: Vec<(usize, [f32; 3])>,
     drawables: Vec<usize>,
     drawable_enabled: Vec<bool>,
     active: Vec<bool>,
@@ -51,6 +52,7 @@ struct Flying {
     particles_enabled: Vec<bool>,
     locals: Vec<Affine3A>,
     animations: Vec<Option<CodeAnimation>>,
+    spins: Vec<(usize, Spin, math::Quat)>,
     pending_plays: Vec<usize>,
     freed: Vec<(usize, Affine3A)>,
     freed_for: f32,
@@ -139,13 +141,18 @@ pub struct Shots {
     pub sparks: usize,
 }
 
-fn flat(v: math::Vec3) -> Vec2 {
-    Vec2::new(v.y, v.z)
+fn drawn_turn(turn: math::Quat) -> Quat {
+    Quat::from_xyzw(turn.x, turn.y, turn.z, turn.w)
+}
+
+fn start_to_spin(kind: &Kind, node: usize, degrees_per_second: [f32; 3]) -> (usize, Spin, math::Quat) {
+    let (_, turn, _) = kind.locals[node].to_scale_rotation_translation();
+    let [x, y, z, w] = turn.to_array();
+    (node, Spin::start(degrees_per_second, [0.0; 2], &Curve::default()), math::Quat { x, y, z, w })
 }
 
 fn place(bullet: &Bullet) -> Affine3A {
-    let turn = Quat::from_xyzw(bullet.turn.x, bullet.turn.y, bullet.turn.z, bullet.turn.w);
-    Affine3A::from_rotation_translation(turn, Vec3::from_array(bullet.at.to_array()))
+    Affine3A::from_rotation_translation(drawn_turn(bullet.turn), Vec3::from_array(bullet.at.to_array()))
 }
 
 fn part_scene(scene: &Scene, node: usize) -> Scene {
@@ -160,12 +167,11 @@ fn part_scene(scene: &Scene, node: usize) -> Scene {
 fn needs_parts(shot: &Shot, flight: usize) -> bool {
     let root = shot.flights[flight].node;
     let has_events = shot.events.get(flight).is_some_and(|events| !events.hit.is_empty() || !events.bounce.is_empty());
-    let has_animation = shot.animations.iter().enumerate().any(|(node, animation)| {
-        animation.is_some()
-            && std::iter::successors(Some(node), |node: &usize| shot.scene.nodes[*node].parent)
-                .any(|above| above == root)
-    });
-    has_events || has_animation
+    let is_below = |node: usize| {
+        std::iter::successors(Some(node), |node: &usize| shot.scene.nodes[*node].parent).any(|above| above == root)
+    };
+    let has_animation = shot.animations.iter().enumerate().any(|(node, own)| own.is_some() && is_below(node));
+    has_events || has_animation || shot.spins.iter().any(|(node, _)| is_below(*node))
 }
 
 pub fn shot_part_models(source: Source, shot: &Shot, flight: usize) -> Vec<(Model, Scene)> {
@@ -205,6 +211,7 @@ impl Kind {
             events: shot.events.clone(),
             parted: (0..shot.flights.len()).map(|flight| needs_parts(shot, flight)).collect(),
             animations: shot.animations.clone(),
+            spins: shot.spins.clone(),
             drawables: shot.scene.drawables.iter().map(|drawable| drawable.node).collect(),
             drawable_enabled: shot.scene.drawables.iter().map(|drawable| drawable.enabled).collect(),
             active: nodes.iter().map(|node| node.active).collect(),
@@ -258,7 +265,7 @@ impl Kind {
             }
             if let Some(index) = self.bursts.iter().position(|burst| *burst == Some(node)) {
                 let (scale, turn, _) = placed.to_scale_rotation_translation();
-                let turn = bullets[index].burst_toward.map_or(turn, |toward| facing(flat(toward)));
+                let turn = bullets[index].burst_toward.map_or(turn, turned_along);
                 let (own_scale, ..) = locals[node].to_scale_rotation_translation();
                 let scale = bullets[index].collision.scale_of_its_look().map_or(scale, |look| scale / own_scale * look);
                 placed.matrix3 = Mat3A::from_quat(turn) * Mat3A::from_diagonal(scale);
@@ -315,6 +322,7 @@ impl Shots {
             particles_enabled,
             locals,
             animations: vec![None; kind.animations.len()],
+            spins: kind.spins.iter().map(|(node, toward)| start_to_spin(kind, *node, *toward)).collect(),
             pending_plays: vec![],
             freed: vec![],
             freed_for: 0.0,
@@ -488,8 +496,9 @@ impl Flying {
     }
 
     fn burst(&mut self, kind: &Kind, burst: &Burst, frame: Frame) {
-        if let Some(spark) = kind.bursts[burst.bullet] {
-            self.seen.play(&kind.sight, |node| kind.sight.is_under(node, spark));
+        let bullet = &mut self.bullets[burst.bullet];
+        if matches!(bullet.state, BulletState::Gone) {
+            bullet.at = burst.at;
         }
         let own = &kind.events[burst.bullet];
         let events = match burst.kind {
@@ -499,6 +508,13 @@ impl Flying {
         };
         for event in events {
             self.apply_event(kind, *event, frame);
+        }
+        let hangs_on_the_bullet = |node: usize| kind.sight.parents[node] == Some(kind.flights[burst.bullet].node);
+        let is_free = |node: usize| self.freed.iter().any(|(own, _)| *own == node);
+        let first_child = (0..kind.sight.parents.len()).find(|node| hangs_on_the_bullet(*node) && !is_free(*node));
+        if let Some(spark) = first_child {
+            let plays = |node| kind.sight.is_under(node, spark) && is_active(&kind.sight.parents, &self.active, node);
+            self.seen.play(&kind.sight, plays);
         }
     }
 
@@ -559,10 +575,8 @@ impl Flying {
             ShotEventAction::SetEnabled(on) => self.set_enabled_event(kind, event, on, frame),
             ShotEventAction::Play | ShotEventAction::Go => self.play_event(kind, event, frame),
             ShotEventAction::Stop => {
-                if matches!(event.component, ShotComponent::Particles | ShotComponent::Other)
-                    && let Some(emitter) = self.seen.emitter(&kind.sight, event.node)
-                {
-                    emitter.stop();
+                if matches!(event.component, ShotComponent::Particles | ShotComponent::Other) {
+                    self.seen.stop_emitting(&kind.sight, |node| kind.sight.is_under(node, event.node));
                 }
             }
             ShotEventAction::Shake => {}
@@ -591,7 +605,11 @@ impl Flying {
     fn set_the_particles_free(&mut self, kind: &Kind, node: usize) {
         const SECONDS: f32 = 5.0;
         const STAYS_WITH_THE_SHOT: &str = "RemovePart";
-        let world = kind.world((self.root, self.size), &self.bullets, &self.locals);
+        let mut as_they_flew = self.bullets.clone();
+        for bullet in &mut as_they_flew {
+            bullet.burst_toward = None;
+        }
+        let world = kind.world((self.root, self.size), &as_they_flew, &self.locals);
         let goes_free = |own: &&usize| kind.sight.is_under(**own, node) && !kind.sight.runs(STAYS_WITH_THE_SHOT, **own);
         let below = kind.particles.iter().filter(goes_free);
         self.freed = below.map(|own| (*own, world[*own])).collect();
@@ -606,6 +624,11 @@ impl Flying {
                 animation.after_the_updates(frame, target);
                 animation.end_of_frame(frame, target);
             });
+        }
+        for (node, spin, turn) in self.spins.iter_mut().filter(|_| self.age > 0.0) {
+            *turn = spin.turn(*turn, frame.seconds, None);
+            let (scale, _, at) = self.locals[*node].to_scale_rotation_translation();
+            self.locals[*node] = Affine3A::from_scale_rotation_translation(scale, drawn_turn(*turn), at);
         }
         let mut world = kind.world((self.root, self.size), &self.bullets, &self.locals);
         self.freed.iter().for_each(|(node, place)| world[*node] = *place);
@@ -714,6 +737,7 @@ mod tests {
             flights: vec![simulated.flights[0].settings],
             events: vec![ShotEvents { hit, bounce: vec![] }],
             animations,
+            spins: vec![],
             seconds: 5.0,
             flight_with_the_speaker: None,
         };
@@ -726,6 +750,7 @@ mod tests {
             volley: brawl.volleys[0].id,
             source: Source::Effect(0),
             bullet: 0,
+            at: vec3(0.0, 4.0, 6.0),
             after_seconds: 0.0,
             heard: [None; 2],
             struck: None,
@@ -814,6 +839,35 @@ mod tests {
         let [above, below] = heights(&shots)[..] else { panic!("two parts are drawn") };
         assert!(is_near(&[above], &[4.0]) && below > 4.5, "{above} {below}");
     }
+
+    #[test]
+    fn a_part_that_spins_turns_from_the_frame_after_the_shot() {
+        let nodes = vec![node(None, [0.0; 3], 1.0), node(Some(0), [0.0; 3], 1.0), node(Some(1), [0.0, 1.0, 0.0], 1.0)];
+        let scene = Scene { nodes, drawables: vec![drawable(2)], ..Scene::default() };
+        let shakes = ShotEvent { node: 1, component: ShotComponent::Other, action: ShotEventAction::Shake };
+        let (mut shots, brawl, _) = in_flight(scene, vec![], shakes);
+        shots.kinds.get_mut(&Source::Effect(0)).expect("the shot").spins = vec![(1, [100.0, 0.0, 0.0])];
+        let turned = [0.0_f32, 2.0, 4.0].map(|degrees| 4.0 + degrees.to_radians().cos());
+        for height in turned {
+            shots.follow(&brawl.volleys, &[], [0.02, 0.0], &Obstacles::default());
+            assert!(is_near(&heights(&shots), &[height]), "{:?} for {height}", heights(&shots));
+        }
+    }
+
+    #[test]
+    fn a_hit_that_stops_sparks_lets_those_live_that_fly() {
+        let nodes = vec![node(None, [0.0; 3], 1.0), node(Some(0), [0.0; 3], 1.0), node(Some(0), [0.0; 3], 1.0)];
+        let particles = vec![Particles { node: 2, system: rain(), look: billboard() }];
+        let stops = ShotEvent { node: 2, component: ShotComponent::Particles, action: ShotEventAction::Stop };
+        let (mut shots, brawl, hit) = in_flight(Scene { nodes, particles, ..Scene::default() }, vec![], stops);
+        let living = |shots: &Shots| shots.emitters().map(|(_, emitter)| emitter.particles.len()).sum::<usize>();
+        shots.follow(&brawl.volleys, &[], [0.5, 0.0], &Obstacles::default());
+        let before = living(&shots);
+        shots.follow(&brawl.volleys, &[hit], [0.1, 0.0], &Obstacles::default());
+        shots.follow(&brawl.volleys, &[], [0.1, 0.0], &Obstacles::default());
+        assert!(before > 0 && living(&shots) == before, "{before} and then {}", living(&shots));
+    }
+
     #[test]
     fn a_hit_sets_the_sparks_free_but_for_those_that_go_with_the_shot() {
         let goes_with_the_shot = Node { scripts: vec!["RemovePart".into()], ..node(Some(0), [0.0; 3], 1.0) };

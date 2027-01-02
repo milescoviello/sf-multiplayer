@@ -1,13 +1,17 @@
-use glam::{Mat3, Quat, Vec3};
-use sf_physics::casts::{direction, overlap, thick_ray};
-use sf_physics::math::{self, Transform};
-use sf_physics::{Form, Scene};
+use std::collections::HashMap;
 
+use glam::{Mat3, Quat, Vec3};
+use sf_physics::casts::{ball_against, direction, overlap};
+use sf_physics::math::{self, Transform};
+use sf_physics::{Form, Scene, ShapeId};
+
+#[derive(Clone)]
 struct Obstacle {
     form: Form,
     place: Transform,
     layer: u8,
     bounds: [Vec3; 2],
+    wakes_as: Option<usize>,
 }
 
 /// Particles ask for what is in their way beside the physics, so whether they are drawn never changes a fight.
@@ -55,8 +59,24 @@ fn bounds(form: &Form, place: &Transform) -> [Vec3; 2] {
 
 impl Obstacles {
     pub fn of(scene: &Scene) -> Self {
-        let solid = scene.shapes_here().filter(|(shape, _)| !shape.is_trigger);
-        Self { all: solid.map(|(shape, place)| Obstacle::new(shape.form.clone(), place, shape.layer)).collect() }
+        Self::with_turns(scene, &HashMap::new())
+    }
+
+    pub fn with_turns(scene: &Scene, turns: &HashMap<ShapeId, usize>) -> Self {
+        let solid = scene.shapes_here().filter(|(_, shape, _)| !shape.is_trigger);
+        let all = solid.map(|(id, shape, place)| Obstacle {
+            wakes_as: turns.get(&id).copied(),
+            ..Obstacle::new(shape.form.clone(), place, shape.layer)
+        });
+        Self { all: all.collect() }
+    }
+
+    /// When a map is switched on again, its parts wake one after the other. What comes warmed up flies through those without a
+    /// body that wake after it.
+    #[must_use]
+    pub fn awake_before(&self, turn: usize) -> Self {
+        let is_awake = |own: &&Obstacle| own.wakes_as.is_none_or(|own| own < turn);
+        Self { all: self.all.iter().filter(is_awake).cloned().collect() }
     }
 
     pub fn first_between(&self, from: Vec3, to: Vec3, ball: Ball) -> Option<Met> {
@@ -68,7 +88,7 @@ impl Obstacles {
         let swept = [from.min(to) - ball.radius, from.max(to) + ball.radius];
         let in_the_way = self.all.iter().filter(|own| ball.layers >> own.layer & 1 == 1 && own.is_near(swept));
         let hits = in_the_way.filter_map(|own| {
-            let hit = thick_ray(&own.form, &own.place, given(from), along, reach, ball.radius);
+            let hit = ball_against(&own.form, &own.place, given(from), along, reach, ball.radius);
             let hit = hit.map(|hit| Met { at: taken(hit.point), facing: taken(hit.normal) });
             hit.or_else(|| if ball.notices_what_it_is_in { own.around(from, ball.radius) } else { None })
         });
@@ -85,7 +105,7 @@ impl FromIterator<(Form, Transform)> for Obstacles {
 
 impl Obstacle {
     fn new(form: Form, place: Transform, layer: u8) -> Self {
-        Self { bounds: bounds(&form, &place), form, place, layer }
+        Self { bounds: bounds(&form, &place), form, place, layer, wakes_as: None }
     }
 
     fn is_near(&self, [low, high]: [Vec3; 2]) -> bool {
@@ -156,7 +176,9 @@ mod tests {
 
     #[test]
     fn inside_only_the_outermost_part_of_a_wall_is_noticed() {
-        assert!(meets(-7.0, BALL).is_some());
+        let just_inside = meets(-7.0, BALL).expect("the rounded edge");
+        assert!((just_inside.at.z + 7.5).abs() < 1e-5 && just_inside.facing == Vec3::Z, "{just_inside:?}");
+        assert!(meets(-6.65, BALL).is_some(), "below the rounded edge");
         assert!(meets(-6.5, BALL).is_none());
         assert!(meets(-7.0, Ball { notices_what_it_is_in: false, ..BALL }).is_none());
     }

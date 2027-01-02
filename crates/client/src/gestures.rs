@@ -15,16 +15,17 @@ pub enum Gesture {
     Jumps { at: Vec3 },
     Lands { at: Vec3 },
     Stamps { at: Vec3 },
-    Swings { at: Vec3, toward: Vec2 },
+    Swings { at: Vec3, turn: Quat },
     Blocks { hip: Vec3, toward: Vec2 },
     Parries { sparks: Vec<Vec3> },
-    Bleeds { at: Vec3, toward: Vec2, speed: f32, drops: u32 },
+    Bleeds { at: Vec3, turn: Quat, speed: f32, drops: u32 },
     FallsOut { at: Vec3, turn: Quat },
 }
 
 struct Shown {
     seen: Seen,
     places: HashMap<usize, Affine3A>,
+    moves_to: HashMap<usize, Affine3A>,
 }
 
 pub struct Gestures {
@@ -67,16 +68,16 @@ impl Gestures {
         self.shown.entry(slot).or_insert_with(|| {
             let mut seen = sight.begin(&sight.placed.world, gravity, random);
             seen.color(sight, color);
-            Shown { seen, places: HashMap::new() }
+            Shown { seen, places: HashMap::new(), moves_to: HashMap::new() }
         });
     }
 
-    pub fn melt(&mut self, slot: u8, color: [f32; 4], at: Option<Vec3>) {
-        let (Some(end), true) = (self.beam_end, at.is_some() || self.shown.contains_key(&slot)) else { return };
+    pub fn melt(&mut self, slot: u8, color: [f32; 4], root: Vec3, at: Option<Vec3>) {
         self.meet(slot, color);
-        let Some(shown) = self.shown.get_mut(&slot) else { return };
+        let (Some(end), Some(shown)) = (self.beam_end, self.shown.get_mut(&slot)) else { return };
+        shown.places.insert(0, Affine3A::from_translation(root) * self.sight.placed.world[0]);
         if let Some(at) = at {
-            shown.places.insert(end, Affine3A { translation: at.into(), ..self.sight.placed.world[end] });
+            shown.moves_to.insert(end, Affine3A { translation: at.into(), ..self.sight.placed.world[end] });
         }
         for node in &self.melts {
             if let Some(emitter) = shown.seen.emitter(&self.sight, *node) {
@@ -91,21 +92,21 @@ impl Gestures {
         let sight = &self.sight;
         let Some(shown) = self.shown.get_mut(&slot) else { return };
         let ahead = |toward: Vec2| Vec3::new(0.0, toward.x, toward.y).normalize_or_zero();
-        let turned = |at: Vec3, toward: Vec2| Affine3A::from_rotation_translation(facing(toward), at);
+        let turned = |at: Vec3, turn: Quat| Affine3A::from_rotation_translation(turn, at);
         let upright = |node: usize, at: Vec3| Affine3A { translation: at.into(), ..sight.placed.world[node] };
         match gesture {
             Gesture::Jumps { at } => shown.play(sight, "JumpParticle", |node| upright(node, at)),
             Gesture::Lands { at } => shown.play(sight, "LandParticle", |node| upright(node, at)),
             Gesture::Stamps { at } => shown.play(sight, "FootParticle", |node| upright(node, at)),
-            Gesture::Swings { at, toward } => shown.play(sight, "PunchParticle", |_| turned(at, toward)),
+            Gesture::Swings { at, turn } => shown.play(sight, "PunchParticle", |_| turned(at, turn)),
             Gesture::Blocks { hip, toward } => {
-                shown.play(sight, "BlockParticle", |_| turned(hip + ahead(toward) * BLOCK_AHEAD, toward));
+                shown.play(sight, "BlockParticle", |_| turned(hip + ahead(toward) * BLOCK_AHEAD, facing(toward)));
             }
             Gesture::Parries { sparks } => shown.scatter(sight, "ParryParticle", &sparks),
             Gesture::FallsOut { at, turn } => {
-                shown.play(sight, "FallOutPart", |_| Affine3A::from_rotation_translation(turn, at));
+                shown.play(sight, "FallOutPart", |_| turned(at, turn));
             }
-            Gesture::Bleeds { at, toward, speed, drops } => shown.bleed(sight, turned(at, toward), speed, drops),
+            Gesture::Bleeds { at, turn, speed, drops } => shown.bleed(sight, turned(at, turn), speed, drops),
         }
     }
 
@@ -113,6 +114,12 @@ impl Gestures {
         for shown in self.shown.values_mut() {
             let world = self.sight.placed.changed(|node, placed| shown.places.get(&node).copied().unwrap_or(placed));
             shown.seen.step(&self.sight, &world, seconds, obstacles);
+            if !shown.moves_to.is_empty() {
+                shown.places.extend(shown.moves_to.drain());
+                let world =
+                    self.sight.placed.changed(|node, placed| shown.places.get(&node).copied().unwrap_or(placed));
+                shown.seen.follow(&self.sight, &world);
+            }
         }
     }
 

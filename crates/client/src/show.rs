@@ -26,6 +26,7 @@ use crate::mixer::Origin;
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
 use crate::painter::Loose;
 use crate::particles::Obstacles;
+use crate::place::turned_along;
 use crate::render::Player;
 use crate::shields::Shields;
 use crate::shots::Shots;
@@ -149,6 +150,7 @@ pub struct Show {
     one_shots: Vec<SoundOfAThing>,
     saw_hits: Vec<SawHit>,
     drawn_last: HashMap<u8, Player>,
+    hips: HashMap<u8, Vec3>,
     copies: Vec<FadingCopy>,
 }
 
@@ -162,6 +164,7 @@ impl Show {
             one_shots: vec![],
             saw_hits: vec![],
             drawn_last: HashMap::new(),
+            hips: HashMap::new(),
             copies: vec![],
         }
     }
@@ -184,7 +187,8 @@ impl Show {
     }
 
     pub fn block(&mut self, fight: &Fight, slot: u8) {
-        if let Some((hip, toward)) = fight.hip(slot).zip(fight.aim(slot)) {
+        let hip = self.hips.get(&slot).copied().or_else(|| fight.hip(slot));
+        if let Some((hip, toward)) = hip.zip(fight.aim(slot)) {
             self.gesture(slot, Gesture::Blocks { hip, toward });
         }
     }
@@ -222,7 +226,7 @@ impl Show {
             Event::PlayedOneShot(played) => self.sound(slot, Noise::OneShot(*played)),
             Event::LeftATrail => self.leave_a_trail(fight, slot),
             Event::SawHit { at, normal } => {
-                self.saw_hits.push(SawHit { slot, at: drawn(*at), normal: drawn(*normal) });
+                self.saw_hits.push(SawHit { slot, at: drawn(*at), turn: turned_along(*normal) });
             }
             _ => {
                 if let Some((slot, gesture)) = fight.gesture(slot, event) {
@@ -252,9 +256,11 @@ impl Show {
         }
         for seat in &fight.seats {
             let color = self.color(seat.slot);
-            self.props.gestures.melt(seat.slot, color, fight.beam_end(seat.slot));
+            let root = drawn(fight.brawl.fighters[seat.fighter].holder.place().position);
+            self.props.gestures.melt(seat.slot, color, root, fight.beam_end(seat.slot));
         }
         self.props.gestures.step(seconds, &obstacles);
+        self.hips = fight.seats.iter().filter_map(|seat| Some((seat.slot, fight.hip(seat.slot)?))).collect();
         self.noises.extend(self.props.shots.take_noises());
     }
 
