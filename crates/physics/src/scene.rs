@@ -199,7 +199,7 @@ pub struct Scene {
     pub(crate) new_links: Vec<(JointId, Bodies)>,
     pub(crate) lists: Lists,
     pub(crate) filtered_first: BTreeMap<Key, usize>,
-    pub(crate) filtered_bodies: Vec<BodyId>,
+    pub(crate) filtered_anew: Vec<(ShapeId, Key)>,
     pub(crate) new_shapes: Vec<ShapeId>,
     pub(crate) are_bodies_here: Vec<bool>,
     pub(crate) are_shapes_here: Vec<bool>,
@@ -266,7 +266,7 @@ impl Scene {
             new_links: vec![],
             lists: Lists::default(),
             filtered_first: BTreeMap::new(),
-            filtered_bodies: vec![],
+            filtered_anew: vec![],
             new_shapes: vec![],
             are_bodies_here: vec![],
             are_shapes_here: vec![],
@@ -627,16 +627,19 @@ impl Scene {
         self.pair_work.listed = listed;
     }
 
+    /// The engine keeps the place of a shape as long as the shape has a pair, and moves it along by the center from before
+    /// the body was weighed. Only a shape without any pair at the start of the step gets its place anew.
     fn places_from_the_center_before(&mut self) -> Vec<(usize, Transform)> {
-        let filtered_anew = std::mem::take(&mut self.filtered_bodies);
+        let is_left = |key: &Key| self.met_early.iter().any(|early| early.key == *key && early.id.is_some());
+        let filtered_anew: Vec<ShapeId> =
+            self.filtered_anew.iter().filter(|(_, key)| is_left(key)).map(|(shape, _)| *shape).collect();
+        self.filtered_anew.clear();
         if self.bodies.iter().all(|body| body.center_before.is_none()) {
             return vec![];
         }
-        let is_filtered_anew =
-            |shape: &usize| self.shapes[*shape].body.is_some_and(|body| filtered_anew.contains(&body));
         let active =
             self.pairs.keys().filter(|key| !is_idle(&self.shapes, &self.bodies, key)).flat_map(|key| [key.0, key.1]);
-        let paired: BTreeSet<usize> = active.chain((0..self.shapes.len()).filter(is_filtered_anew)).collect();
+        let paired: BTreeSet<usize> = active.chain(filtered_anew).collect();
         let place = |shape: usize| {
             let own = &self.shapes[shape];
             let body = &self.bodies[own.body?];

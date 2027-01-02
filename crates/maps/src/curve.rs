@@ -11,7 +11,7 @@ pub fn evaluate(curve: &Curve, time: f32) -> f32 {
     if time >= last.time {
         return last.value;
     }
-    let next = keys.partition_point(|key| key.time <= time);
+    let next = keys.partition_point(|key| key.time <= time).max(1);
     let (from, to) = (&keys[next - 1], &keys[next]);
     if !from.slope_out.is_finite() || !to.slope_in.is_finite() {
         return from.value;
@@ -41,5 +41,6 @@ mod tests {
         let line = Curve { keys: vec![key(0.0, 0.0, 1.0), key(1.0, 1.0, 1.0)] };
         assert!((evaluate(&line, 0.3) - 0.3).abs() < 1e-6);
         assert_eq!(evaluate(&Curve::default(), 1.0), 0.0);
+        assert!(evaluate(&line, f32::NAN).is_nan());
     }
 }

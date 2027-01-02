@@ -100,6 +100,26 @@ fn for_one_step_a_body_touches_from_where_its_center_was_before_it_was_weighed()
 }
 
 #[test]
+fn a_body_that_is_let_go_touches_from_its_center_before_only_while_one_of_its_pairs_is_left() {
+    let touches_the_floor_when = |the_pair_is_left: bool| {
+        let mut scene = floor();
+        let [body, above] = [0.5, 1.495].map(|up| crate_at(&mut scene, 0.0, up));
+        scene.set_kinematic(body, true);
+        run(&mut scene, 1);
+        assert!(!scene.touches().is_empty());
+        if !the_pair_is_left {
+            scene.remove(above);
+        }
+        scene.set_kinematic(body, false);
+        let centered = Balance::of(20.0, [(&Form::Box { half: HALF }, Transform::IDENTITY)]);
+        scene.bodies[body].set_balance(&Balance { center: at(0.0, 0.2), ..centered });
+        run(&mut scene, 1);
+        scene.touches().iter().any(|touched| scene.shapes[touched.shapes.1].body.is_none())
+    };
+    assert_eq!([true, false].map(touches_the_floor_when), [false, true]);
+}
+
+#[test]
 fn a_held_body_ignores_what_pushes_it_and_keeps_its_center() {
     let mut scene = Scene::new(Settings::default());
     let body = crate_at(&mut scene, 0.0, 5.0);

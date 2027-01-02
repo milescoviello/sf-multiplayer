@@ -102,7 +102,6 @@ impl Scene {
         if self.bodies[body].is_kinematic == on {
             return;
         }
-        let mut is_met = false;
         for listed in self.lists.of(Owner::Body(body)) {
             let known = self.met_early.iter().position(|early| early.key == listed);
             let at = known.unwrap_or_else(|| {
@@ -111,16 +110,15 @@ impl Scene {
                     Some(pair) => self.filtered_anew(body, key, &pair),
                     None => Early::new(listed),
                 };
-                is_met |= early.id.is_some() && self.is_awake(&key);
                 self.met_early.push(early);
                 self.met_early.len() - 1
             });
             if on {
                 self.let_go_if_held(at, body);
+            } else if self.met_early[at].id.is_some() && self.is_awake(&self.moving_first(listed)) {
+                let shapes = [listed.0, listed.1].into_iter().filter(|shape| self.shapes[*shape].body == Some(body));
+                self.filtered_anew.extend(shapes.map(|shape| (shape, listed)));
             }
-        }
-        if is_met && !on {
-            self.filtered_bodies.push(body);
         }
         self.groups.hold(body, on);
         self.targets.remove(&body);
