@@ -12,7 +12,8 @@ use crate::drag_handler::DragHandler;
 use crate::fighter::Event;
 use crate::fighter::arms::kept_in_dimension;
 use crate::puppet::{GUN, puppet, two_players};
-use crate::shots::Bullet;
+use crate::ray_cast_forward::RayCastForward;
+use crate::shots::{Bullet, Holder};
 use crate::{
     AddCircularForce, AddForceWhenLookingDown, BowHandler, Clips, ForceRotation, Hip, KeepUpUsingDot, StepController,
     TorqueDirection,
@@ -328,7 +329,9 @@ fn a_bullet_scatters_where_it_starts() {
         let drawn = share(dice, 2.0);
         flight.settings.forward.spread = dice.of(&[0.0, drawn]);
         flight.settings.forward.ignore_rotation = dice.one_in(4);
-        let bullet = Bullet::new(0, &flight, &root, 0, &mut random);
+        let mut bullet = Bullet::new(0, &flight, &root, 0);
+        let holder = Holder::new(&flight, &root, vec3(1.0, 1.0, 1.0));
+        RayCastForward::start(&mut bullet, &holder, &mut random);
         let last = bullet.forward.last_position();
         told.say(words(&[bullet.at.to_array(), last.to_array()].concat()));
         told.say(turn_in_words(bullet.turn));

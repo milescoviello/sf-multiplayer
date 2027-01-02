@@ -7,6 +7,7 @@ use sf_physics::{BodyId, ShapeId};
 use sf_stage::{PlayRandomClip, ShrinkOverTime, Stage, draws_of_a_copy};
 
 use crate::add_shake::AddShake;
+use crate::anatomy::Anatomy;
 use crate::devices::{Birth, Source, explosions, instantiated_at, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
@@ -288,7 +289,7 @@ impl Holder {
 }
 
 impl Bullet {
-    pub(crate) fn new(index: usize, flight: &Flight, root: &Transform, mask: u32, random: &mut UnityRandom) -> Self {
+    pub(crate) fn new(index: usize, flight: &Flight, root: &Transform, mask: u32) -> Self {
         let holder = Holder::new(flight, root, FULL_SIZE);
         let is_held = flight.own_and_parents.len() > 1;
         let own = flight.own_and_parents[0];
@@ -316,7 +317,6 @@ impl Bullet {
         if let Some(distance) = settings.starts_ahead {
             bullet.stand_at(bullet.at + bullet.toward() * distance, &holder);
         }
-        RayCastForward::start(ray, &mut bullet, &holder, random);
         bullet
     }
 
@@ -359,6 +359,14 @@ pub(crate) fn awake<T>(stage: &mut Stage, awakes: Option<UnityRandom>, born: imp
     made
 }
 
+fn shot_of(anatomy: &Anatomy, source: Source) -> Option<&Shot> {
+    match source {
+        Source::Shot(weapon) => anatomy.armory.get(weapon)?.shot.as_ref(),
+        Source::Effect(effect) => anatomy.bursts.get(effect),
+        Source::Spawned(_) => None,
+    }
+}
+
 impl Brawl {
     pub fn fire(&mut self, stage: &mut Stage, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
         self.fire_from(stage, shooter, Fired { weapon, from, toward, sync_index: None, awakes: None })
@@ -382,11 +390,7 @@ impl Brawl {
     }
 
     pub(crate) fn shot_of(&self, source: Source) -> Option<&Shot> {
-        match source {
-            Source::Shot(weapon) => self.anatomy.armory.get(weapon)?.shot.as_ref(),
-            Source::Effect(effect) => self.anatomy.bursts.get(effect),
-            Source::Spawned(_) => None,
-        }
+        shot_of(&self.anatomy, source)
     }
 
     pub(crate) fn fire_bullets(
@@ -409,17 +413,14 @@ impl Brawl {
                     stage.random.between(*low, *high);
                 }
             });
-            let clip = (shot.clips_at_the_start > 0).then(|| draw_a_clip(shot.clips_at_the_start, &mut stage.random));
             let flights = shot.flights.iter().enumerate();
-            let started =
-                flights.map(|(index, flight)| Bullet::new(index, flight, &root, mask(flight), &mut stage.random));
-            (started.collect::<Vec<_>>(), clip)
+            flights.map(|(index, flight)| Bullet::new(index, flight, &root, mask(flight))).collect::<Vec<_>>()
         });
         let charge = match source {
             Source::Shot(weapon) => self.anatomy.armory[weapon].settings.charge,
             _ => 1.0,
         };
-        let Some((mut bullets, clip_at_the_start)) = bullets else { return false };
+        let Some(mut bullets) = bullets else { return false };
         for bullet in &mut bullets {
             let own = &mut bullet.collision.own;
             for charged in [&mut bullet.forward.speed, &mut own.damage, &mut own.force] {
@@ -430,10 +431,6 @@ impl Brawl {
         let seconds_left = shot.map_or(0.0, |shot| shot.seconds);
         let goes_with_the_level = shot.is_some_and(|shot| shot.goes_with_the_level);
         let flight_with_the_speaker = shot.and_then(|shot| shot.flight_with_the_speaker);
-        let shakes = shot.map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
-        for (place, shake) in shakes {
-            self.shake_at_start(&stage.scene, &shake, &Object::alone(&root.child(&place)));
-        }
         let is_boss = |fighter: &Fighter| fighter.controller.can_fly && !fighter.info.is_dead;
         let only_bosses = matches!(source, Source::Shot(weapon) if self.anatomy.armory[weapon].settings.is_boss_only)
             && self.fighters.iter().filter(|fighter| fighter.is_here()).any(is_boss);
@@ -456,19 +453,39 @@ impl Brawl {
             size: FULL_SIZE,
             goes_with_the_level,
             shrinks: None,
-            clip_at_the_start,
+            clip_at_the_start: None,
             flight_with_the_speaker,
             turn: stage.next_in_the_order_of_updates(),
         });
+        if !self.is_updating {
+            self.start_the_bullets(stage, self.volleys.len() - 1);
+        }
         true
+    }
+
+    fn start_the_bullets(&mut self, stage: &mut Stage, place: usize) {
+        let volley = &mut self.volleys[place];
+        let (root, size) = (volley.root, volley.size);
+        let Some(shot) = shot_of(&self.anatomy, volley.source) else { return };
+        let clips = shot.clips_at_the_start;
+        volley.clip_at_the_start = (clips > 0).then(|| draw_a_clip(clips, &mut stage.random));
+        for bullet in &mut volley.bullets {
+            let holder = Holder::new(&shot.flights[bullet.index], &root, size);
+            RayCastForward::start(bullet, &holder, &mut stage.random);
+        }
+        for (place, shake) in shot.shakes_at_start.clone() {
+            self.shake_at_start(&stage.scene, &shake, &Object::alone(&root.child(&place)));
+        }
     }
 
     /// Unity starts what a script makes in its `Update` in the same frame, and what a coroutine makes in the next one.
     /// The guns that lie around cast their rays in between.
     pub(crate) fn start_the_shots(&mut self, stage: &mut Stage, volleys_before: u64) {
         let casts_rays = !self.loose.is_empty();
-        let new = self.volleys.iter_mut().filter(|volley| volley.id > volleys_before);
-        for solid in new.filter_map(|volley| volley.solid.as_mut()) {
+        let new = self.volleys.partition_point(|volley| volley.id <= volleys_before);
+        for place in new..self.volleys.len() {
+            self.start_the_bullets(stage, place);
+            let Some(solid) = &mut self.volleys[place].solid else { continue };
             if casts_rays {
                 stage.scene.update_who_was_placed();
             }
