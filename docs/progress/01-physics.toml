@@ -39,6 +39,8 @@ parts = ["new shapes from step to step", "new walls", "the handles of the shapes
 "new shapes from step to step" = "test:a_cast_meets_new_shapes_in_the_order_of_the_game_before_and_after_a_gun_is_thrown"
 "new walls" = "test:new_still_shapes_are_met_in_the_order_they_came_until_a_script_writes_a_place"
 "the handles of the shapes" = "test:the_table_is_walked_in_the_order_of_the_engine"
+[section.group.compared_in]
+"new shapes from step to step" = ["matches/weapons-24-to-31-players"]
 
 [[section.group]]
 name = "Balls"

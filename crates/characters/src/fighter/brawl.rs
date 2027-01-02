@@ -598,7 +598,10 @@ impl Brawl {
 
     fn let_a_part_feel(&mut self, stage: &mut Stage, of: Thing, node: usize, touch: &Touch) {
         match of {
-            Thing::Level(id) => self.levels.get_mut(&id).into_iter().for_each(|level| level.feel(stage, node, touch)),
+            Thing::Level(id) => {
+                self.levels.get_mut(&id).into_iter().for_each(|level| level.feel(stage, node, touch));
+                self.hear_the_shakes_of_the_levels();
+            }
             Thing::Device(id) => {
                 self.devices.get_mut(&id).into_iter().for_each(|device| device.level.feel(stage, node, touch));
                 self.hear_the_device(stage, id);

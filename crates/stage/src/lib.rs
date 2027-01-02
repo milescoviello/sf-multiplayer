@@ -191,6 +191,15 @@ struct Builder<'a> {
     stage: &'a mut Stage,
 }
 
+fn untie(node: &mut Node) {
+    while let Some(place) = node.parts.iter().position(|part| matches!(part, Part::Joint(_))) {
+        node.parts.remove(place);
+        if place < node.file_orders.len() {
+            node.file_orders.remove(place);
+        }
+    }
+}
+
 impl Stage {
     pub fn new(settings: &PhysicsSettings) -> Self {
         let gravity = vec3(0.0, settings.gravity, 0.0);
@@ -340,8 +349,10 @@ impl Stage {
     }
 
     pub fn take_apart(&mut self, tree: &mut Tree, place: Option<Transform>, added: &mut Added, top: usize) {
-        for (_, joint) in added.joints.extract_if(.., |(node, _)| is_under(&tree.nodes, *node, top)) {
+        let ties: Vec<_> = added.joints.extract_if(.., |(node, _)| is_under(&tree.nodes, *node, top)).collect();
+        for (node, joint) in ties {
             self.scene.remove_joint(joint);
+            untie(&mut tree.nodes[node]);
         }
         self.switch_colliders(tree, place, added, (top, false));
     }
