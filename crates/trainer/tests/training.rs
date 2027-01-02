@@ -5,9 +5,9 @@ use std::sync::atomic::AtomicBool;
 use sf_characters::Input;
 use sf_game::Device;
 use sf_game::invented::files;
-use sf_trainer::actions::{Choice, THROWS_LIKE_A_BEGINNER, Trigger, Urge};
+use sf_trainer::actions::{Choice, Trigger, Urge};
 use sf_trainer::aim::{
-    BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, guard, living_enemies,
+    Aims, BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, guard, living_enemies,
 };
 use sf_trainer::arena::{Arena, no_aims};
 use sf_trainer::bot::Bot;
@@ -271,18 +271,19 @@ fn somebody_who_goes_on_runs_and_blocks_as_before_and_shoots_but_neither_jumps_n
     arena.step(&acts, &[0, 1].map(|seat| aims(&arena.game, seat)));
     let seconds = arena.seconds_per_decision();
     let [bare, armed] = [0, 1].map(|seat| Choice::of_somebody_who_goes_on(&arena.game, seat, seconds).0);
-    assert_eq!(Choice::seen(&arena.game, 0, seconds).0[2..4], [1, 1]);
+    assert_eq!(Choice::seen(&arena.game, 0, seconds, true).0[2..4], [1, 1]);
     assert_eq!(bare[..4], [1, 0, 0, 0]);
     assert_eq!(armed[..4], [2, 0, 0, 1]);
 }
 
-fn throws_that_can_hurt(frames_a_second: f32, throws: u8) -> usize {
+fn throws_that_can_hurt(frames_a_second: f32, has_reflexes: bool) -> usize {
     let can_hurt = |decisions_before: &usize| {
         let game = a_fight_with_a_gun_in_the_hand_of(0, 2).game;
         let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), frames_a_second, 5);
         for decision in 0..=*decisions_before {
-            let throws = Choice([0, 0, 0, 0, throws * u8::from(decision == *decisions_before), 0, 5, 0]);
-            arena.step(&[throws, Choice::default()], &[0, 1].map(|seat| aims(&arena.game, seat)));
+            let throws = Choice([0, 0, 0, 0, u8::from(decision == *decisions_before), 0, 5, 0]);
+            let sight = [0, 1].map(|seat| Aims { has_reflexes, ..aims(&arena.game, seat) });
+            arena.step(&[throws, Choice::default()], &sight);
         }
         assert!(fighter_in(&arena.game, 0).held.is_none(), "every throw is over within a decision");
         arena.step(&[Choice::default(); 2], &no_aims(2));
@@ -294,10 +295,10 @@ fn throws_that_can_hurt(frames_a_second: f32, throws: u8) -> usize {
 #[test]
 fn a_throw_can_hurt_at_every_frame_rate_when_it_waits_for_a_step_of_the_physics() {
     for frames_a_second in [60.0, 144.0, 290.0, 400.0] {
-        let in_time = throws_that_can_hurt(frames_a_second, 1);
+        let in_time = throws_that_can_hurt(frames_a_second, true);
         assert!(in_time >= 11, "{in_time} of 12 at {frames_a_second}, and an arm may be in the way of one");
     }
-    let at_once = throws_that_can_hurt(337.0, THROWS_LIKE_A_BEGINNER);
+    let at_once = throws_that_can_hurt(337.0, false);
     assert!(at_once < 4, "{at_once} of 12 without waiting");
 }
 
@@ -467,10 +468,76 @@ fn a_bot_that_thinks_ahead_plays_the_same_fight_again_with_one_thread_or_two() {
     assert_eq!(fight(1), fight(2));
 }
 
+fn two_with_bare_hands_side_by_side() -> Arena {
+    let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 240.0, 5);
+    for _ in 0..90 {
+        if (hip(&arena.game, 0).0 - hip(&arena.game, 1).0).magnitude() < 1.2 {
+            break;
+        }
+        let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+        arena.step(&[arena.driven(Drive::ToTheEnemy, 0), Choice::default()], &sight);
+    }
+    arena
+}
+
+fn degrees_from_the_guard(arena: &Arena, blocks: usize, attacks: usize) -> f32 {
+    let [block, aim] = [blocks, attacks].map(|seat| fighter_in(&arena.game, seat).aim.forward);
+    (-(block.y * aim.y + block.z * aim.z)).clamp(-1.0, 1.0).acos().to_degrees()
+}
+
+#[test]
+fn a_block_follows_the_aim_of_a_punch_wherever_it_points_and_a_person_keeps_theirs() {
+    let together = two_with_bare_hands_side_by_side();
+    let worst = |has_reflexes: bool| {
+        let mut arena = together.clone();
+        let mut worst = 0.0_f32;
+        for target in [STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT] {
+            let sight = [0, 1].map(|seat| Aims { has_reflexes: has_reflexes && seat == 1, ..aims(&arena.game, seat) });
+            let punches = Choice([0, 0, 0, 1, 0, 0, target as u8, 0]);
+            arena.step(&[punches, Choice([0, 0, 0, 0, 0, 1, 0, 11])], &sight);
+            worst = worst.max(degrees_from_the_guard(&arena, 1, 0));
+        }
+        worst
+    };
+    assert!(worst(true) < 10.0, "{} degrees beside", worst(true));
+    assert!(worst(false) > 60.0, "{} degrees beside", worst(false));
+}
+
+#[test]
+fn a_gun_keeps_its_aim_when_the_button_for_a_block_is_held_as_well() {
+    let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
+    let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+    let blocks_with_a_gun = [Choice([0, 0, 0, 0, 0, 1, STRAIGHT_UP as u8, 0]), Choice::default()];
+    arena.step(&blocks_with_a_gun, &sight);
+    let aim = fighter_in(&arena.game, 0).aim.forward;
+    assert!(aim.y > 0.99, "{aim:?}");
+}
+
+#[test]
+fn the_aim_of_a_punch_goes_around_a_block_from_one_frame_to_the_next() {
+    let mut arena = two_with_bare_hands_side_by_side();
+    let blocks = Choice([0, 0, 0, 0, 0, 1, 0, 0]);
+    (0..10).for_each(|_| drop(arena.step(&[Choice::default(); 2], &no_aims(2))));
+    let sight = [aims(&arena.game, 0), aims(&arena.game, 1).like_a_person()];
+    arena.step(&[Choice::default(), blocks], &sight);
+    let covered = |arena: &Arena| 40.0 * fighter_in(&arena.game, 1).block_handler.block_force;
+    let beside = degrees_from_the_guard(&arena, 1, 0);
+    assert!(beside < covered(&arena), "{beside} degrees beside, right before the block");
+    let mut sides = vec![];
+    for _ in 0..6 {
+        arena.pass(&[Choice([0, 0, 0, 1, 0, 0, 0, 0]), blocks], &sight, 1.0 / 240.0, false);
+        assert!(degrees_from_the_guard(&arena, 1, 0) > covered(&arena), "a fist that arrives now is not met");
+        sides.push(fighter_in(&arena.game, 0).aim.forward.y > 0.0);
+    }
+    assert!(sides.windows(2).all(|two| two[0] != two[1]), "both sides in turn: {sides:?}");
+}
+
 #[test]
 fn a_block_faces_the_aim_of_the_enemy_and_the_flight_of_a_bullet() {
     let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
-    let guard_of = |arena: &Arena, target: usize| aims(&arena.game, 1)[guard(target)];
+    let guard_of = |arena: &Arena, target: usize| guard(&arena.game, 1, target).expect("an enemy");
     let sight = [0, 1].map(|seat| aims(&arena.game, seat));
     arena.step(&[Choice([0, 0, 0, 1, 0, 0, 0, 0]), Choice::default()], &sight);
     let aim = arena.game.brawl.fighters[arena.game.controller_handler.players[0].fighter].aim.forward;

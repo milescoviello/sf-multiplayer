@@ -48,7 +48,7 @@ impl Eyes {
 
     pub fn guess_the_choices_of_others(&mut self, game: &Game, seat: usize, seconds_per_decision: f32) {
         for other in (0..game.controller_handler.players.len()).filter(|other| *other != seat) {
-            self.memory.guess(other, Choice::seen(game, other, seconds_per_decision));
+            self.memory.guess(other, Choice::seen(game, other, seconds_per_decision, true));
         }
     }
 

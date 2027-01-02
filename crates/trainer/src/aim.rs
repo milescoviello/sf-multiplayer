@@ -6,6 +6,7 @@ use crate::outcome::fighter_in;
 use crate::view::hip;
 
 const FIXED_DIRECTIONS: usize = 8;
+const PUNCHES_HIT_FOR: f32 = 0.2;
 pub const TARGETS: usize = 3 + FIXED_DIRECTIONS;
 pub const NEAREST_ENEMY: usize = 0;
 pub const OTHER_ENEMY: usize = 1;
@@ -22,21 +23,29 @@ pub fn direction_and_rest([across, up]: [f32; 2]) -> (usize, f32) {
     (TO_THE_RIGHT + direction as usize % FIXED_DIRECTIONS, degrees - direction * step)
 }
 
-const GUARDS: usize = BULLET + 1;
-const THROWS: usize = TARGETS + GUARDS;
+const THROWS: usize = TARGETS;
 pub const DIRECTIONS: usize = THROWS + BULLET;
-pub type Aims = [[f32; 2]; DIRECTIONS];
 
-pub fn guard(target: usize) -> usize {
-    if target < GUARDS { TARGETS + target } else { target }
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Aims {
+    pub toward: [[f32; 2]; DIRECTIONS],
+    pub has_reflexes: bool,
+}
+
+impl Aims {
+    #[must_use]
+    pub fn like_a_person(self) -> Self {
+        Self { has_reflexes: false, ..self }
+    }
+
+    #[must_use]
+    pub fn off_by(self, degrees: f32) -> Self {
+        Self { toward: self.toward.map(|aim| turned(aim, degrees)), ..self }
+    }
 }
 
 pub fn thrown_at(target: usize) -> usize {
     if target < BULLET { THROWS + target } else { target }
-}
-
-pub fn guard_like_a_beginner(aims: &mut Aims) {
-    aims.copy_within(..GUARDS, TARGETS);
 }
 
 pub fn turned([across, up]: [f32; 2], degrees: f32) -> [f32; 2] {
@@ -94,16 +103,74 @@ fn nearest_bullet(game: &Game, seat: usize, from: Vec3) -> Option<(Vec3, Vec3)> 
     flying.min_by(|(one, _), (other, _)| away(*one).total_cmp(&away(*other)))
 }
 
-// A block turns back what flies against its direction, wherever the enemy stands. Two who aim at each other's hip up close are 30
-// degrees apart, and a block that was let go twice covers 12: 0.93 instead of 0.51 blocks a fight, 60.5 instead of 51.8 % won.
+// What counts for a block is where the attacker aims, not where they stand: whoever punches upward to jump higher still hits. And
+// they turn their aim while the fist is on its way. So a block follows it in every frame: 218 instead of 113 punches turned back
+// in 100 fights, and the same bot beats itself without this 4,034 to 1,899.
+pub fn guard(game: &Game, seat: usize, target: usize) -> Option<[f32; 2]> {
+    let enemies = living_enemies(game, seat);
+    let nearest = enemies.first().copied();
+    let bullet = || nearest_bullet(game, seat, fighter_in(game, seat).aim.at()).map(|(_, velocity)| velocity);
+    let flight = bullet().filter(|velocity| target == BULLET && velocity.magnitude_squared() > 1.0);
+    if let Some(velocity) = flight {
+        let speed = velocity.magnitude();
+        return Some([velocity.z / speed, -velocity.y / speed]);
+    }
+    let enemy = match target {
+        NEAREST_ENEMY | BULLET => nearest,
+        OTHER_ENEMY => enemies.get(1).copied().or(nearest),
+        _ => None,
+    };
+    enemy.map(|enemy| against(game, seat, enemy))
+}
+
 fn against(game: &Game, seat: usize, enemy: usize) -> [f32; 2] {
     const AIMS_AT_ME: f32 = 0.7;
-    let aim = &fighter_in(game, enemy).aim;
+    let other = fighter_in(game, enemy);
+    let aim = &other.aim;
     let way = hip(game, seat).0 - aim.at();
     let length = way.y.hypot(way.z).max(f32::MIN_POSITIVE);
     let [up, along] = [way.y / length, way.z / length];
     let is_at_me = up * aim.forward.y + along * aim.forward.z > AIMS_AT_ME;
-    if is_at_me { [aim.forward.z, -aim.forward.y] } else { [along, -up] }
+    let punches = other.fighting.since_punch < PUNCHES_HIT_FOR && !holds_a_gun(game, enemy);
+    if is_at_me || punches { opposite(aim.forward) } else { [along, -up] }
+}
+
+fn opposite(forward: Vec3) -> [f32; 2] {
+    [forward.z, -forward.y]
+}
+
+fn holds_a_gun(game: &Game, seat: usize) -> bool {
+    let held = fighter_in(game, seat).held.as_ref();
+    held.is_some_and(|held| game.brawl.anatomy.armory[held.weapon].settings.is_gun)
+}
+
+fn degrees_between(from: [f32; 2], to: [f32; 2]) -> f32 {
+    (from[0] * to[1] - from[1] * to[0]).atan2(from[0] * to[0] + from[1] * to[1]).to_degrees()
+}
+
+// A block is compared with the aim at the moment a fist arrives, and the fist is pushed along the aim of each frame. An aim that
+// jumps from one side of the block to the other flies straight on and is never met: 1,453 to 531 against the same bot without.
+pub fn around_the_block(game: &Game, seat: usize, aim: [f32; 2], punches: bool) -> Option<[f32; 2]> {
+    const DEGREES_PER_FORCE: f32 = 40.0;
+    const SPARE_DEGREES: f32 = 6.0;
+    const REACH: f32 = 3.5;
+    const TOO_FAR_ASIDE: f32 = 75.0;
+    let me = fighter_in(game, seat);
+    let other = fighter_in(game, living_enemies(game, seat).first().copied()?);
+    let is_on_its_way = punches || me.fighting.since_punch < PUNCHES_HIT_FOR;
+    let meets_a_block = other.block_handler.is_blocking && (me.aim.at() - other.aim.at()).magnitude() < REACH;
+    if me.held.is_some() || !is_on_its_way || !meets_a_block {
+        return None;
+    }
+    let covers = DEGREES_PER_FORCE * other.block_handler.block_force + SPARE_DEGREES;
+    let to_the_block = degrees_between(aim, opposite(other.aim.forward));
+    if to_the_block.abs() > covers {
+        return None;
+    }
+    let was_aside = degrees_between(aim, [-me.aim.forward.z, me.aim.forward.y]);
+    let side = if was_aside > 0.0 { -covers } else { covers };
+    let aside = [to_the_block + side, to_the_block - side];
+    Some(turned(aim, if aside[0].abs() < TOO_FAR_ASIDE { aside[0] } else { aside[1] }))
 }
 
 pub fn aims(game: &Game, seat: usize) -> Aims {
@@ -128,14 +195,5 @@ pub fn aims(game: &Game, seat: usize) -> Aims {
         let (sine, cosine) = (direction as f32 * std::f32::consts::TAU / FIXED_DIRECTIONS as f32).sin_cos();
         *aim = [cosine, sine];
     }
-    if let Some(nearest) = enemies.first() {
-        aims[guard(NEAREST_ENEMY)] = against(game, seat, *nearest);
-        aims[guard(OTHER_ENEMY)] = against(game, seat, *enemies.get(1).unwrap_or(nearest));
-    }
-    let velocity = bullet.map(|(_, velocity)| velocity).filter(|velocity| velocity.magnitude_squared() > 1.0);
-    aims[guard(BULLET)] = velocity.map_or(aims[guard(NEAREST_ENEMY)], |velocity| {
-        let speed = velocity.magnitude();
-        [velocity.z / speed, -velocity.y / speed]
-    });
-    aims
+    Aims { toward: aims, has_reflexes: true }
 }

@@ -316,7 +316,7 @@ fn points_within(game: &Game, seat: usize, target: usize, radians: f32) -> bool 
     let me = fighter_in(game, seat);
     let Some(held) = &me.held else { return false };
     let barrel = game.stage.scene.bodies[held.body()].pose().rotation.rotate(FORWARD);
-    let [across, up] = aims(game, seat)[target];
+    let [across, up] = aims(game, seat).toward[target];
     let turned = (up * -barrel.z - across * barrel.y).atan2(across * -barrel.z + up * barrel.y).abs();
     turned < radians
 }

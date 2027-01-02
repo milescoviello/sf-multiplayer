@@ -215,7 +215,11 @@ impl Arena {
     }
 
     pub fn look(&self, seat: usize, out: &mut [f32]) -> Aims {
-        self.eyes.look(&self.game, &self.rules, seat, out)
+        self.as_its_owner_aims(seat, self.eyes.look(&self.game, &self.rules, seat, out))
+    }
+
+    fn as_its_owner_aims(&self, seat: usize, aims: Aims) -> Aims {
+        if self.are_people[seat] { aims.like_a_person() } else { aims }
     }
 
     fn frame(&mut self, choices: &[Choice], aims: &[Aims], is_first_frame: bool) -> Vec<Outcome> {
@@ -223,7 +227,7 @@ impl Arena {
         self.seconds_in_this_fight += seconds;
         self.seconds_until_the_next_decision -= seconds;
         let players = &self.game.controller_handler.players;
-        let hands = (0..self.players).map(|seat| Hands::of(&self.game, seat, seconds));
+        let hands = (0..self.players).map(|seat| Hands::of(&self.game, seat, seconds, (&choices[seat], &aims[seat])));
         let inputs = self.waiting.iter_mut().zip(choices.iter().zip(aims).zip(hands)).zip(players);
         let inputs = inputs.map(|((waiting, ((choice, aims), hands)), player)| {
             waiting.push_back(choice.input(aims, is_first_frame, hands));
@@ -252,10 +256,17 @@ impl Arena {
     pub fn moment(self, (known, aimed): (&[Choice], &[Aims]), seat: usize, seconds: f32) -> Moment {
         let seconds_per_decision = self.settings.seconds_per_decision();
         let now = |other: usize| {
-            if other == seat { known[seat] } else { Choice::seen(&self.game, other, seconds_per_decision) }
+            let has_reflexes = !self.are_people[other];
+            if other == seat {
+                known[seat]
+            } else {
+                Choice::seen(&self.game, other, seconds_per_decision, has_reflexes)
+            }
         };
         let choices = (0..self.players).map(now).collect();
-        let sight = |other: usize| if other == seat { aimed[seat] } else { aims(&self.game, other) };
+        let sight = |other: usize| {
+            if other == seat { aimed[seat] } else { self.as_its_owner_aims(other, aims(&self.game, other)) }
+        };
         let aims = (0..self.players).map(sight).collect();
         Moment { choices, aims, seconds, is_new: false, arena: self }
     }
@@ -358,7 +369,7 @@ impl Arena {
 }
 
 pub fn no_aims(players: usize) -> Vec<Aims> {
-    vec![[[1.0, 0.0]; DIRECTIONS]; players]
+    vec![Aims { toward: [[1.0, 0.0]; DIRECTIONS], has_reflexes: true }; players]
 }
 
 fn worth(own: &Outcome, gained: f32, settings: &RewardSettings) -> f32 {

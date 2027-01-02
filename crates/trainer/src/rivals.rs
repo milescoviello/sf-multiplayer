@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use crate::actions::Choice;
-use crate::aim::{Aims, NEAREST_ENEMY, aims, living_enemies, turned};
+use crate::aim::{Aims, NEAREST_ENEMY, aims, living_enemies};
 use crate::arena::Arena;
 use crate::instinct::{LEFT, RIGHT, ahead, instinct};
 use crate::outcome::fighter_in;
@@ -134,7 +134,7 @@ impl Rival {
         }
         self.decisions += 1;
         let choice = self.in_my_style(arena, seat);
-        let aims = aims(&arena.game, seat).map(|aim| turned(aim, self.degrees_off));
+        let aims = aims(&arena.game, seat).off_by(self.degrees_off).like_a_person();
         self.waiting.push_back(choice);
         if self.waiting.len() <= self.style.reacts_after_decisions {
             return (Choice::default(), aims);
