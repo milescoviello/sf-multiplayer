@@ -176,8 +176,8 @@ impl Scene {
         self.count_its_old_pairs_again(body);
     }
 
-    /// A held body that only changes its size sleeps on, and still the engine counts its old pairs until the next step.
-    pub(crate) fn count_its_old_pairs_again(&mut self, body: BodyId) {
+    /// Until the next step the engine counts the old pairs of a held body that wakes or whose own object changes its size.
+    pub fn count_its_old_pairs_again(&mut self, body: BodyId) {
         for key in self.lists.of(Owner::Body(body)) {
             let early = self.met_early.iter_mut().find(|early| early.key == key);
             if let Some(early) = early.filter(|early| early.was_a_pair && early.id.is_none()) {

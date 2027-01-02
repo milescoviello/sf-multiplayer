@@ -453,6 +453,9 @@ impl Stage {
                         Change::Turn if node == top => self.scene.lead_the_turn(body, place.rotation),
                         _ => self.scene.lead_to(body, &Transform { rotation: place.rotation.normalized(), ..place }),
                     }
+                    if change == Change::Size {
+                        self.scene.count_its_old_pairs_again(body);
+                    }
                 }
                 self.scene.stored_places.insert(body, own.own());
                 if let Some(parent) = tree.nodes[node].parent {

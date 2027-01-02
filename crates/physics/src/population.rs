@@ -199,10 +199,6 @@ impl Scene {
         self.shapes[shape].form = form;
         self.reach.forget(shape);
         self.forget_what_touched_the_shape(shape);
-        let held = self.shapes[shape].body.filter(|body| self.bodies[*body].is_kinematic);
-        if let Some(body) = held.filter(|_| !self.shapes[shape].is_trigger) {
-            self.count_its_old_pairs_again(body);
-        }
     }
 
     /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of
