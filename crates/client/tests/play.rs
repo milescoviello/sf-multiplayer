@@ -24,10 +24,10 @@ use sf_game::chat_manager::{ChatClip, KeysDown};
 use sf_game::invented::{DOOR, ROOM, files};
 use sf_game::network_player::sending::on_talked;
 use sf_game::tmp_input_field::KeyEvent;
-use sf_game::{Preferences, WeaponsSpawn};
+use sf_game::{Game, MapWrapper, Preferences, WeaponsSpawn};
 use sf_incontrol::KeyCode;
 use sf_maps::draw::{Pictures, Scene};
-use sf_maps::{Part, Synced};
+use sf_maps::{Part, Source, Synced};
 use sf_protocol::{MsgType, Packet};
 use sf_server::{Config, Server};
 use sf_trainer::bot::{About, Bot, Brain, Shapes};
@@ -240,6 +240,31 @@ fn everyone_plays_with_the_options_of_the_lobby() {
     let health = |player: &Client| Fight::of(&player.game).fighter(1).expect("a player").health_handler.health;
     wait_until(&mut players, |players| players.iter().all(|player| (49.0..60.0).contains(&health(player))));
     wait_until(&mut players, |players| health(&players[1]) > 65.0);
+}
+
+#[test]
+fn a_map_of_the_workshop_comes_for_two_players_and_for_who_joins_later() {
+    const ITEM: u64 = 5_000_000_042;
+    const NUMBER_HERE: u32 = 1_000_000;
+    let mut files = files_with_an_open_room();
+    let map = files.pack.maps.iter_mut().find(|map| map.scene == MAP_WITH_A_CRATE).expect("the second map");
+    (map.scene, map.name) = (NUMBER_HERE, "Workshop".into());
+    map.source = Some(Source::Workshop(ITEM));
+    let running = Running::with(files, "players = 3, record = false, maps = ['Workshop']");
+    let mut players = vec![running.join(1001, Role::Plays)];
+    wait_until_everyone_is_there(&mut players);
+    players.push(running.join(1002, Role::Plays));
+    wait_until_everyone_is_there(&mut players);
+    (0..60).for_each(|_| step_all(&mut players));
+    let loser = players[0].game.controller_handler.player_with_id(0).expect("a player").fighter;
+    players[0].game.hurt(loser, 500.0, None);
+    wait_until(&mut players, |players| players.iter().all(|player| player.is_fight_on()));
+    players.push(running.join(1003, Role::Plays));
+    let wanted = MapWrapper::of_workshop_item(ITEM);
+    wait_until(&mut players, |players| {
+        let is_there = |game: &Game| game.manager.last_map_number == wanted && game.brawl.levels.contains_key(&MAP);
+        players.iter().all(|player| is_there(&player.game))
+    });
 }
 
 #[derive(Debug, Default, PartialEq)]

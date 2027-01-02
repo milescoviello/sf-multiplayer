@@ -7,7 +7,7 @@ use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::{euler_degrees, from_euler_degrees};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, channel};
-use sf_stage::{Happening, Level, Side, Stage};
+use sf_stage::{Frame, Happening, Level, Side, Stage};
 
 use crate::files::GameFiles;
 use crate::ids::Ids;
@@ -77,11 +77,15 @@ impl World {
         self.unload();
         let files = self.files.clone();
         self.map = files.pack.maps.iter().position(|map| map.scene == scene);
-        let Some(GameMap { tree, .. }) = self.map.map(|map| &files.pack.maps[map]) else { return };
+        let Some(GameMap { tree, built_by_hand, .. }) = self.map.map(|map| &files.pack.maps[map]) else { return };
         if let Some(start) = &files.pack.start {
             self.brawl.open_the_start_scene_without_its_room(&mut self.stage, start);
         }
-        self.brawl.enter(&mut self.stage, tree);
+        self.brawl.load(&mut self.stage, tree);
+        self.brawl.size_what_was_built_by_hand(&mut self.stage, built_by_hand.as_ref());
+        if let Some(level) = self.brawl.levels.get_mut(&MAP) {
+            level.update(&mut self.stage, Frame::of(0.0));
+        }
         self.know_the_map(tree);
         self.brawl.bring_the_map_in(&mut self.stage);
         self.hear_the_news();

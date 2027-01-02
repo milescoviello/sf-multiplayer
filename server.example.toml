@@ -2,6 +2,7 @@
 
 listen = "0.0.0.0:1338"                 # the one UDP port players need
 maps = "/srv/stickfight/StickFight_Data" # an installed game's data folder, or a file made by `sf-server extract-maps`
+# workshop = "/srv/stickfight/674940"   # maps from the Steam workshop: a copy of steamapps/workshop/content/674940
 default_lobby = "MAIN"                  # where players land who haven't picked a lobby
 http = "127.0.0.1:8080"                 # status page and lobby control; keep it off the internet
 # control_token_file = "/etc/stickfight/control-token"  # without it nobody can change lobbies over HTTP

@@ -102,6 +102,8 @@ pub struct Placed {
     pub has_lost_its_colliders: bool,
     pub box_collider: Option<BoxInTheWorld>,
     pub joints: Vec<JointInTheWorld>,
+    pub network_index: Option<u16>,
+    pub is_ground_weapon: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -1,4 +1,4 @@
-use sf_maps::{Part, Tree};
+use sf_maps::{BuiltByHand, Part, Tree};
 use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::pose_rotation;
@@ -40,6 +40,18 @@ impl Brawl {
         let level = Level::load(stage, map, self.luck());
         self.killing_floors = killing_floor::all_of(&level);
         self.levels.insert(MAP, level);
+    }
+
+    pub fn size_what_was_built_by_hand(&mut self, stage: &mut Stage, built: Option<&BuiltByHand>) {
+        const ROOT: usize = 0;
+        let (Some(built), Some(level)) = (built, self.levels.get_mut(&MAP)) else { return };
+        level.act_at(stage, ROOT, 0.0, |own| {
+            for (node, size) in &built.sizes_after_it_was_made {
+                own.set_scale(*node as usize, Vec3::from_array(*size));
+            }
+            own.set_position(ROOT, Vec3::from_array(built.moves_to));
+            built.goes_at_once.iter().for_each(|node| own.destroy(*node as usize));
+        });
     }
 
     pub fn bring_the_map_in(&mut self, stage: &mut Stage) {

@@ -17,19 +17,23 @@ pub struct CustomMap {
     pub spawn_points: Vec<[f32; 3]>,
 }
 
-pub struct OutsideOfAMatch;
+#[derive(Default)]
+pub struct OutsideOfAMatch {
+    network_indices: Vec<(Thing, u16)>,
+    ground_weapons: Vec<Thing>,
+}
 
 impl Outside for OutsideOfAMatch {
     fn take_local_control(&mut self, _: Thing) {
         unreachable!("players join a match, not its map");
     }
 
-    fn init_ground_weapon_that_stays(&mut self, _: Thing) {
-        unreachable!("only a match over the network lays weapons down");
+    fn init_ground_weapon_that_stays(&mut self, thing: Thing) {
+        self.ground_weapons.push(thing);
     }
 
-    fn init_network_index(&mut self, _: Thing, _: u16) {
-        unreachable!("only a match over the network numbers things");
+    fn init_network_index(&mut self, thing: Thing, index: u16) {
+        self.network_indices.push((thing, index));
     }
 
     fn photograph(&mut self, _: Photograph) -> Picture {
@@ -76,17 +80,27 @@ impl Outside for OutsideOfAMatch {
 }
 
 impl CustomMap {
-    pub fn build(assets: &Assets, level: CustomLevel, map: MapWrapper) -> Result<Self, EditorError> {
+    pub fn build(
+        assets: &Assets,
+        level: CustomLevel,
+        map: MapWrapper,
+        is_network_match: bool,
+    ) -> Result<Self, EditorError> {
         let resources = ResourcesManager::of(assets);
-        let mut world = World::new(assets, OutsideOfAMatch);
+        let mut world = World::new(assets, OutsideOfAMatch::default());
         let mut levels = WorkshopLevelManager::default();
         levels.set_new_loaded_level(level, map);
-        let around =
-            Surroundings { resources: &resources, editor: None, is_play_testing: false, is_network_match: false };
+        let around = Surroundings { resources: &resources, editor: None, is_play_testing: false, is_network_match };
         levels.init_current_loaded_level(false, around, &mut |_, _| {}, &mut world)?;
         world.end_the_frame();
         let map = *world.all_marked(Marked::MapInfo).first().ok_or(EditorError::NoLevel)?;
         world.set_position(map, sf_physics::math::Vec3::ZERO);
-        Ok(Self { things: world.placed_below(map), spawn_points: world.spawn_points(map) })
+        let (own, mut things) = world.placed_below_all([map]);
+        let OutsideOfAMatch { network_indices, ground_weapons } = &world.outside;
+        for (thing, placed) in own.iter().zip(&mut things) {
+            placed.network_index = network_indices.iter().find(|(own, _)| own == thing).map(|(_, index)| *index);
+            placed.is_ground_weapon = ground_weapons.contains(thing);
+        }
+        Ok(Self { things, spawn_points: world.spawn_points(map) })
     }
 }

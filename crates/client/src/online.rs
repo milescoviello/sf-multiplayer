@@ -9,6 +9,7 @@ use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::KeyEvent;
 use sf_game::{Controls, Device, Game, Happening, Preferences, matchmaking_handler};
 use sf_incontrol::CharacterActions;
+use sf_level_editor::own_levels::OwnLevels;
 use sf_maps::draw::Art;
 use sf_protocol::SteamId;
 use sf_stage::Frame;
@@ -28,6 +29,7 @@ pub struct Online {
     pub hands: Option<Hands>,
     pub game: Game,
     pub view: MatchView,
+    pub own_levels: Option<OwnLevels>,
     bot: Option<Guest>,
 }
 
@@ -39,8 +41,17 @@ impl Online {
         own: SteamId,
         role: Role,
     ) -> Result<Self, Box<dyn Error>> {
-        let files = Arc::new(GameFiles::read(game_data)?);
-        let mut online = Self::new(Link::open(server, lobby, own, role)?, files, Props::of(art)?)?;
+        const WORKSHOP: &str = "../../../workshop/content/674940";
+        let mut files = GameFiles::read(game_data)?;
+        let GameFiles { pack, effect_numbers, .. } = &mut files;
+        let workshop = Some(game_data.join(WORKSHOP)).filter(|folder| folder.is_dir());
+        let own_levels =
+            workshop.map(|folder| OwnLevels::add_workshop_items_to(pack, &folder, effect_numbers, art)).transpose()?;
+        let mut online = Self::new(Link::open(server, lobby, own, role)?, Arc::new(files), Props::of(art)?)?;
+        for left_out in own_levels.iter().flat_map(|own| &own.left_out) {
+            eprintln!("{left_out}, so it can't be played");
+        }
+        online.own_levels = own_levels;
         online.game.chat.text_filter = art.dont_be_rude()?;
         Ok(online)
     }
@@ -56,7 +67,7 @@ impl Online {
         if let Some(announcer) = &props.announcer {
             game.chat.field.letters_of_the_font = announcer.letters_to_type_with();
         }
-        Ok(Self { view: MatchView::new(props, &game), game, link, hands: None, bot: None })
+        Ok(Self { view: MatchView::new(props, &game), game, link, hands: None, bot: None, own_levels: None })
     }
 
     pub fn plays(&self) -> bool {

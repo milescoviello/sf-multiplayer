@@ -1,7 +1,7 @@
 use super::Art;
 use crate::assets::{AssetFiles, Placed};
 use crate::extract::tree::TreeReader;
-use crate::model::{Body, Collider, EffectNumbers, Joint, Node, NodeId, Part, Shape, Tree};
+use crate::model::{Body, Collider, EffectNumbers, Joint, Node, NodeId, Part, Shape, Synced, Tree};
 use crate::unity::{Result, fail};
 
 /// The engine goes through what a file holds in the order of its numbers, and through what was made since in the order
@@ -35,6 +35,7 @@ impl Art {
             let Some(own) = placed.get(*place as usize) else { continue };
             let node = &mut tree.nodes[number];
             order(node, own.made_as_number.into());
+            join_the_network(node, own);
             if own.has_lost_its_colliders {
                 doomed.push(the_colliders_of(node, number as NodeId));
             } else {
@@ -80,6 +81,25 @@ fn the_colliders_of(node: &mut Node, number: NodeId) -> Node {
         side.file_orders.push(order);
     }
     own
+}
+
+fn join_the_network(node: &mut Node, placed: &Placed) {
+    for part in &mut node.parts {
+        if let Part::WeaponPickup { fly_up_after, .. } = part
+            && placed.is_ground_weapon
+        {
+            *fly_up_after = f32::INFINITY;
+        }
+    }
+    let Some(index) = placed.network_index else { return };
+    let synced = node.parts.iter_mut().find_map(|part| if let Part::Synced(own) = part { Some(own) } else { None });
+    if let Some(own) = synced {
+        (own.index, own.sync_rotation) = (index, true);
+        return;
+    }
+    let made_last = in_the_order_of_making(placed.made_as_number.into(), i64::from(u32::MAX));
+    node.parts.push(Part::Synced(Synced { index, ..Synced::default() }));
+    node.file_orders.push(made_last);
 }
 
 fn take_what_was_changed(node: &mut Node, placed: &Placed) {

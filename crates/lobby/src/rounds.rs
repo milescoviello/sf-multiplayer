@@ -5,6 +5,7 @@ use sf_protocol::{MsgType, Packet, channel};
 
 use crate::comp::color;
 use crate::lobby::Lobby;
+use crate::maps::MapWrapper;
 
 pub const NOBODY: u8 = 255;
 const LONGEST_LOAD: f64 = 5.0;
@@ -103,7 +104,8 @@ impl Lobby {
             let round_id = data.u32();
             Some((scene, round_id))
         })();
-        let current = self.round.scene;
+        let map = MapWrapper::of(self.round.scene, &self.files.pack);
+        let current = map.first_number();
         let current_round = self.round.map_round_id;
         let reported_round = reported.and_then(|(_, round_id)| round_id);
         let current_ready = reported.is_none_or(|(scene, round_id)| {
@@ -128,9 +130,7 @@ impl Lobby {
         };
         let needs_start = current_ready && (first || needs_map);
         if needs_map {
-            let mut body = Writer::default();
-            body.u8(self.round.winner.unwrap_or(NOBODY)).u8(0).u32(current).u32(current_round);
-            self.send(from, Packet::new(MsgType::MAP_CHANGE, &body.finish()));
+            self.send(from, Packet::new(MsgType::MAP_CHANGE, &self.map_change(map)));
         }
         if needs_start {
             self.send_map_state(from);
@@ -258,13 +258,18 @@ impl Lobby {
         }
         self.log_map_change(winner);
         self.send_spawns();
-        let mut body = Writer::default();
-        body.u8(winner).u8(0).u32(self.round.scene).u32(self.round.map_round_id);
-        self.broadcast(Packet::new(MsgType::MAP_CHANGE, &body.finish()));
+        let map = MapWrapper::of(self.round.scene, &self.files.pack);
+        self.broadcast(Packet::new(MsgType::MAP_CHANGE, &self.map_change(map)));
         self.world.load(self.round.scene);
         self.drops.next = None;
         self.snapshots.restart(self.now);
         self.open_start_window(start_after);
+    }
+
+    fn map_change(&self, MapWrapper { map_type, map_data }: MapWrapper) -> Vec<u8> {
+        let mut body = Writer::default();
+        body.u8(self.round.winner.unwrap_or(NOBODY)).u8(map_type).bytes(&map_data).u32(self.round.map_round_id);
+        body.finish()
     }
 
     fn log_map_change(&mut self, winner: u8) {

@@ -544,6 +544,8 @@ impl<O: Outside> World<O> {
                     .box_of(*thing)
                     .map(|(_, own)| BoxInTheWorld { center: own.center.to_array(), size: own.size.to_array() }),
                 joints: self.joints_of(*thing),
+                network_index: None,
+                is_ground_weapon: false,
             }
         });
         let placed = placed.collect();

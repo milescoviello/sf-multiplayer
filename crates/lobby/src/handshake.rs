@@ -6,6 +6,7 @@ use sf_protocol::{MsgType, Packet, channel};
 use crate::clients::{Client, Player};
 use crate::comp::color;
 use crate::lobby::Lobby;
+use crate::maps::MapWrapper;
 
 const SLOTS: u8 = 4;
 const LOBBY: u32 = 0;
@@ -126,8 +127,14 @@ impl Lobby {
         if !self.playback.is_on() {
             self.issue_token(to);
         }
-        let no_workshop_maps = [0, 0];
-        let maps = Packet::new(MsgType::WORKSHOP_MAPS_LOADED, &no_workshop_maps).from_user(steam_id);
+        let items = self.rotation.workshop_items(&self.files.pack);
+        let mut maps = Writer::default();
+        maps.u16(items.len() as u16);
+        for item in items {
+            maps.u64(item);
+        }
+        let maps = maps.finish();
+        let maps = Packet::new(MsgType::WORKSHOP_MAPS_LOADED, &maps).from_user(steam_id);
         self.send(to, maps.on(channel::EVENTS));
         self.send(to, Packet::new(MsgType::OPTIONS_CHANGED, &options).from_user(steam_id));
         if self.scene_for_a_newcomer() != LOBBY {
@@ -139,8 +146,9 @@ impl Lobby {
 
     fn init_body(&self, to: SocketAddr, slot: u8, steam_id: u64, options: [u8; 4]) -> Vec<u8> {
         let seats = if self.playback.is_on() { SLOTS } else { self.settings.seats() };
+        let MapWrapper { map_type, map_data } = MapWrapper::of(self.scene_for_a_newcomer(), &self.files.pack);
         let mut out = Writer::default();
-        out.u8(1).u8(slot).u8(seats).u8(0).u32(4).u32(self.scene_for_a_newcomer());
+        out.u8(1).u8(slot).u8(seats).u8(map_type).u32(map_data.len() as u32).bytes(&map_data);
         let own = self.clients.at(to);
         for seat in 0..SLOTS {
             if own.is_some_and(|client| client.has_seat(seat)) {
