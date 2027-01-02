@@ -384,7 +384,8 @@ impl Fighter {
         let held = self.held.iter().flat_map(|held| &held.bodies);
         for body in self.bodies.iter().chain(held) {
             let (pose, object) = (scene.bodies[*body].pose(), scene.local_of_the_object(*body));
-            scene.place(*body, &Transform { position: pose.position + by, ..pose });
+            let there = Transform { position: pose.position + by, rotation: pose_rotation(pose.rotation) };
+            scene.place(*body, &there);
             scene.stored_places.insert(*body, object);
         }
     }
