@@ -1,5 +1,5 @@
 use crate::groups::Hold;
-use crate::lists::Owner;
+use crate::lists::{Owner, sorted};
 use crate::math::{Quat, Transform, Vec3};
 use crate::scene::{BodyId, Key, Pair, Scene};
 use crate::sleep::Sleep;
@@ -203,7 +203,6 @@ impl Scene {
         if !has_met_before {
             self.let_go(key, pair);
         }
-        let key = (key.0.min(key.1), key.0.max(key.1));
-        Early { key, id: pair.id, has_met_before, was_a_pair: true }
+        Early { key: sorted(key), id: pair.id, has_met_before, was_a_pair: true }
     }
 }

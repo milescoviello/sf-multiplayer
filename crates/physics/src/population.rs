@@ -237,8 +237,8 @@ impl Scene {
         let unlisted = minded.iter().filter(|key| !left_out.contains(key) && !known.contains(key));
         let begins: Vec<_> = left_out.iter().filter(|key| minded.contains(key)).chain(unlisted).copied().collect();
         for key in known.iter().filter(|key| !minded.contains(key)) {
-            self.part(*key);
-            self.met_early.push(Early { was_a_pair: true, ..Early::new(*key) });
+            let id = self.part(*key);
+            self.met_early.push(Early { id, was_a_pair: true, ..Early::new(*key) });
         }
         for key in begins {
             if !self.met_early.iter().any(|early| self.moving_first(early.key) == key) {
@@ -365,17 +365,16 @@ impl Scene {
 
     fn end_a_pair(&mut self, key: (usize, usize)) {
         self.unlist(key);
-        self.part(key);
+        if let Some(id) = self.part(key) {
+            self.pair_ids.give_back(id);
+        }
     }
 
-    fn part(&mut self, key: (usize, usize)) {
-        if let Some(pair) = self.pairs.remove(&key) {
-            self.lasting.end(&key);
-            if let Some(id) = pair.id {
-                self.pair_ids.give_back(id);
-            }
-            self.let_go(key, &pair);
-        }
+    fn part(&mut self, key: (usize, usize)) -> Option<usize> {
+        let pair = self.pairs.remove(&key)?;
+        self.lasting.end(&key);
+        self.let_go(key, &pair);
+        pair.id
     }
 
     pub(crate) fn let_go(&mut self, key: (usize, usize), pair: &Pair) {

@@ -13,7 +13,7 @@ use crate::holding::Early;
 use crate::hull::Solid;
 use crate::joint::Joint;
 use crate::lasting::Lasting;
-use crate::lists::{Lists, Owner};
+use crate::lists::{Lists, Owner, sorted};
 use crate::manifold::{Contact, Manifold};
 use crate::mass::Balance;
 use crate::math::{Transform, Vec3, vec3};
@@ -582,7 +582,7 @@ impl Scene {
             Changes::default()
         };
         let filtered_again = std::mem::take(&mut self.filtered_again);
-        early.sort_by_key(|early| filtered_again.get(&early.key).copied().unwrap_or(usize::MAX));
+        early.sort_by_key(|early| filtered_again.get(&sorted(early.key)).copied().unwrap_or(usize::MAX));
         let mut near = std::mem::take(&mut self.pair_work.near);
         let mut keys = std::mem::take(&mut self.pair_work.keys);
         let mut minded = std::mem::take(&mut self.pair_work.minded);
