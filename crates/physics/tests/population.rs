@@ -119,6 +119,37 @@ fn a_held_body_ignores_what_pushes_it_and_keeps_its_center() {
 }
 
 #[test]
+fn a_held_body_sleeps_on_when_its_shape_gets_another_size() {
+    let mut scene = Scene::new(Settings::default());
+    let body = crate_at(&mut scene, 0.0, 5.0);
+    scene.set_kinematic(body, true);
+    scene.smooth(body);
+    run(&mut scene, 2);
+    let shape = scene.shapes_of(body)[0];
+    scene.resize_shape(shape, Form::Box { half: HALF * 2.0 });
+    run(&mut scene, 1);
+    assert!(scene.place_shown(body, Shown::BetweenSteps { share: 0.5 }).is_none());
+}
+
+#[test]
+fn a_shape_that_gets_another_size_loses_its_grip() {
+    let slides_on = |is_resized: bool| {
+        let mut scene = floor();
+        let body = crate_at(&mut scene, 0.0, 0.5);
+        run(&mut scene, 10);
+        scene.bodies[body].velocity.x = 0.3;
+        for _ in 0..3 {
+            if is_resized {
+                scene.resize_shape(0, scene.shapes[0].form.clone());
+            }
+            run(&mut scene, 1);
+        }
+        scene.bodies[body].pose().position.x
+    };
+    assert!(slides_on(true) > slides_on(false), "{} {}", slides_on(true), slides_on(false));
+}
+
+#[test]
 fn numbers_of_shapes_that_left_together_come_back_highest_first() {
     let mut scene = floor();
     let bodies: Vec<BodyId> = (0..4_u8).map(|place| crate_at(&mut scene, f32::from(place) * 3.0, 5.0)).collect();
