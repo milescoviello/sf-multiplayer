@@ -74,6 +74,10 @@ Read in the game's code and measured. Lengths are in units of the game.
 - A jump off a wall works again and again, so walls can be climbed. A jump still works 0.2 s after leaving the ground.
 
 - A laser stops no ray, and one that sweeps is no body with a speed: `Solid::velocity_at` knows it from where it was before.
+- **The network may not run into a danger** (`ways_that_hurt` in `dodge.rs`, `Urge::hurts_across`): a direction that meets one within
+  0.65 s, with and without a jump, has no share as long as another one is safe. Half of all losses of a trained bot were deaths
+  without an enemy, and in many of them the instinct had stopped and the network ran on. Five maps with lasers, 1,194 fights: 91.1
+  instead of 86.4 % won. The bot that thinks ahead on map 65, where one sweeps through the room, 76 fights: 96 instead of 83 %.
 - The two lasers of map 66 are on for two seconds and off for one, the only ones on any map that pause. A bot went through when they
   were off and burnt in every third fight. Now one that was ever on counts as on, and it wins 97 instead of 62 % there. Knowing the
   rhythm and going through at the right moment won 84 to 89 %.

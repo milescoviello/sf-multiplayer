@@ -6,6 +6,7 @@ use sf_physics::math::{Quat, vec3};
 
 use crate::actions::{Choice, Hands, Urge};
 use crate::aim::{Aims, DIRECTIONS, aims};
+use crate::dodge::ways_that_hurt;
 use crate::eyes::Eyes;
 use crate::habits::Habits;
 use crate::instinct::{Drive, driven, guards_against, instinct, may_throw, trigger};
@@ -199,6 +200,7 @@ impl Arena {
             may_throw: may_throw(&self.game, &self.eyes, seat),
             trigger: trigger(&self.game, &self.eyes, seat),
             guards_against: guards_against(&self.game, &self.eyes, seat),
+            hurts_across: self.eyes.view().map_or([false; 3], |view| ways_that_hurt(&self.game, view, seat)),
         }
     }
 
