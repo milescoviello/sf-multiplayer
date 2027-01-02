@@ -2,8 +2,8 @@ use sf_characters::BulletState;
 use sf_game::Game;
 use sf_physics::math::Vec3;
 
-use crate::actions::{Choice, THROWS_LIKE_A_BEGINNER};
-use crate::aim::{Aims, BULLET, NEAREST_ENEMY, TO_THE_LEFT, TO_THE_RIGHT, aims, guard_like_a_beginner, living_enemies};
+use crate::actions::Choice;
+use crate::aim::{Aims, BULLET, NEAREST_ENEMY, TO_THE_LEFT, TO_THE_RIGHT, aims, living_enemies};
 use crate::eyes::Eyes;
 use crate::instinct::{LEFT, RIGHT, ahead, length};
 use crate::outcome::fighter_in;
@@ -26,9 +26,7 @@ enum Threat {
 
 // Its mistakes stay: a better fighter here would make the scores of old and new bots incomparable.
 pub fn sparring(game: &Game, eyes: &Eyes, seat: usize) -> (Choice, Aims) {
-    let mut aims = aims(game, seat);
-    guard_like_a_beginner(&mut aims);
-    (choose(game, eyes, seat), aims)
+    (choose(game, eyes, seat), aims(game, seat).like_a_person())
 }
 
 fn choose(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
@@ -71,7 +69,7 @@ fn choose(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         0,
         u8::from(is_wall || is_gap || way[0] > 0.5),
         u8::from(attacks && !blocks),
-        THROWS_LIKE_A_BEGINNER * u8::from(throws),
+        u8::from(throws),
         u8::from(blocks),
         target as u8,
         0,
@@ -84,7 +82,7 @@ fn points_at(game: &Game, seat: usize, distance: f32) -> bool {
     let me = fighter_in(game, seat);
     let Some(held) = &me.held else { return false };
     let barrel = game.stage.scene.bodies[held.body()].pose().rotation.rotate(FORWARD);
-    let [across, up] = aims(game, seat)[NEAREST_ENEMY];
+    let [across, up] = aims(game, seat).toward[NEAREST_ENEMY];
     let turned = (up * -barrel.z - across * barrel.y).atan2(across * -barrel.z + up * barrel.y).abs();
     turned < HALF_A_BODY.atan2(distance).max(SURE_ENOUGH_DEGREES.to_radians())
 }

@@ -82,8 +82,16 @@ Read in the game's code and measured. Lengths are in units of the game.
   flies on along the aim of the block. Blocks need empty hands and can follow each other after 0.3 s.
 - A block covers 40 degrees around the aim, times its power. It loses half of that in a second and 0.3 each time it is let go,
   down to 0.3: after two blocks in a row 12 degrees are left. Without a block 0.3 come back in a second.
-- **What counts is the direction of the attacker's aim or of the bullet,** not where the enemy stands. Up close the two are up to
-  30 degrees apart. A block against that direction (`guard` in `aim.rs`) met 0.93 punches a fight instead of 0.51.
+- **What counts is the direction of the attacker's aim or of the bullet,** in the frame in which the fist arrives, and never where the
+  enemy stands. Whoever punches upward for a higher jump still hits, and a bot turns its aim while the fist is on its way. So a
+  block is aimed anew in every frame (`guard` in `aim.rs`). Of the punches at somebody who blocks 218 instead of 113 were turned
+  back in 100 fights of two trained bots, and 51 instead of 212 hit in full.
+- **A punch whose aim jumps from one side of the block to the other cannot be blocked** (`around_the_block` in `aim.rs`). The fist
+  is pushed along the aim of each frame, so what goes aside cancels out and it still flies straight. The swing has to go around
+  the block the enemy really holds, which wins 74.1 % of 2,000 fights against the same bot without either; one around the own aim
+  67.9. A punch has few frames at low rates, where the swing is worth less: against the same bot without it 54 % at 30
+  frames a second, 58 at 60, 63 at 144, 73 at 240 and 67 at 360.
+- Only bots do these two in every frame (`Aims::has_reflexes`). `sparring`, `rivals` and people in the futures do not.
 - **A frame handles the punch before the block.** Pressed together, both begin: the punch goes out from behind a fresh block. Worth
   it when a punch is coming, 64 instead of 60.5 %. With every punch it wears the block out, 54 %.
 - **Whoever punched first cannot be hurt for 0.3 s by a punch that began later.** The later one is thrown back. So in a brawl
@@ -158,6 +166,7 @@ instead of 26 %. With no weapon there yet, wait high up where the next one falls
 
 | What | Won : lost |
 |---|---|
+| A block that is aimed anew in every frame, at the aim of the attacker | 192 : 45 |
 | Three whole plans beside the single moves | 92 : 25 |
 | Six plans instead of three | 63 : 37 |
 | Others that follow the instinct in every second try | 60 : 36 |
@@ -216,8 +225,8 @@ ahead shows only in a duel: coming for the helpless 116 : 120, running while hel
   6) 67.0 to 67.9 %, against 67.8 %, in 3,000 fights each.
 - The stick down: ducking from a gun with a weapon in the hand 66.6 %, between two punches 66.3 %, falling faster onto what is below
   62.9 %, against 67.8 %.
-- An aim worked out anew in every frame instead of every decision: 68.5 to 68.2 %, and 82.6 to 81.9 for a trained bot, 4,000 fights
-  each. Jumps pressed in every frame: three points fewer.
+- An aim worked out anew in every frame instead of every decision, for punches and shots: 68.5 to 68.2 %, and 82.6 to 81.9 for a
+  trained bot, 4,000 fights each. For a block it is worth more than anything else. Jumps pressed in every frame: three points fewer.
 - One sequence of buttons for the highest jump, searched on 48 maps at four frame rates: 7.1 instead of 6.5 on other maps, too little
   for 24 decisions by heart. A punch before the jump: 6.6.
 - Keeping 8 away in a fight of three as long as two others live: 14.6 instead of 30.8 % won, a third of the deaths in pits.
@@ -232,6 +241,10 @@ ahead shows only in a duel: coming for the helpless 116 : 120, running while hel
 - Punches around the angle a fresh block covers, or none until it is old: 72.8 to 73.8 %, against 74.0 %.
 
 ## Finding a new trick
+
+**Read the condition in the game's code, and count how often it fails.** Half of all damage between two trained bots came from
+punches at somebody who was blocking. The code compares two directions, a log of both said 108 degrees apart in the middle, and
+the rest was two rules of ten lines. They were worth more than everything before.
 
 **Ask what each fighter can do right now.** Most of what made the instinct better is a state of one of the two that it did not look
 at: who can punch, who can block, who is over a pit. Each is a rule of two lines, and 9,000 fights say in minutes what it is worth.
