@@ -9,7 +9,7 @@ use std::io;
 use std::rc::Rc;
 
 use sf_maps::Joint;
-use sf_maps::assets::{Asset, AssetPart, Assets, EditorScene, Placed};
+use sf_maps::assets::{Asset, AssetPart, Assets, BoxInTheWorld, EditorScene, JointInTheWorld, Placed};
 use sf_physics::Form;
 use sf_physics::casts::{self, Hit};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
@@ -117,13 +117,6 @@ pub struct World<O> {
     pub screen: [i32; 2],
     pub random: sf_maps::UnityRandom,
     pub outside: O,
-}
-
-pub fn ticks_of_the_clock() -> i64 {
-    const TICKS_BEFORE_1970: i64 = 621_355_968_000_000_000;
-    const NANOSECONDS_A_TICK: u128 = 100;
-    let since_1970 = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-    TICKS_BEFORE_1970 + (since_1970.as_nanos() / NANOSECONDS_A_TICK) as i64
 }
 
 fn local(position: [f32; 3], [x, y, z, w]: [f32; 4], scale: [f32; 3]) -> Local {
@@ -501,6 +494,30 @@ impl<O: Outside> World<O> {
         self.all_below(root)
     }
 
+    fn first_of_its_copy(&self, thing: Thing) -> Thing {
+        let asset = |thing: Thing| self.own(thing).made_from.map(|index| Thing(index as u32));
+        let in_the_same_copy = |own: &Thing| {
+            let above = self.own(*own).above?;
+            (self.own(asset(*own)?).above? == asset(above)?).then_some(above)
+        };
+        std::iter::successors(Some(thing), in_the_same_copy).last().unwrap_or(thing)
+    }
+
+    fn has_lost_its_colliders(&self, thing: Thing) -> bool {
+        let parts = || self.own(thing).parts.iter().map(|part| &self.parts[part.0 as usize]);
+        let mut colliders = parts().filter(|part| matches!(part.kind, PartKind::Collider { .. })).peekable();
+        colliders.peek().is_some() && colliders.all(|part| part.is_gone)
+    }
+
+    fn joints_of(&self, thing: Thing) -> Vec<JointInTheWorld> {
+        let parts = self.own(thing).parts.iter().map(|part| &self.parts[part.0 as usize].kind);
+        let joints = parts.filter_map(|kind| match kind {
+            PartKind::ConfigurableJoint(own) => Some(own),
+            _ => None,
+        });
+        joints.map(|own| JointInTheWorld { connected_anchor: own.connected_anchor, axis: own.axis }).collect()
+    }
+
     pub fn placed_below(&self, root: Thing) -> Vec<Placed> {
         self.placed_below_all([root]).1
     }
@@ -520,6 +537,12 @@ impl<O: Outside> World<O> {
                 rotation: [x, y, z, w],
                 scale: own.local.scale.to_array(),
                 material: own.material.clone(),
+                made_as_number: self.first_of_its_copy(*thing).0,
+                has_lost_its_colliders: self.has_lost_its_colliders(*thing),
+                box_collider: self
+                    .box_of(*thing)
+                    .map(|(_, own)| BoxInTheWorld { center: own.center.to_array(), size: own.size.to_array() }),
+                joints: self.joints_of(*thing),
             }
         });
         let placed = placed.collect();

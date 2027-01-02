@@ -6,7 +6,7 @@ GameManager.AllButOnePlayersDied	port	crates/game/src/game_manager.rs::Game::all
 GameManager.EnableObjects	port	crates/game/src/game_manager.rs::Game::enable_objects		alike in matches/three-maps-manager
 GameManager.DissarmPlayers	port	crates/game/src/travel.rs::Game::disarm_players		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.KillPlayer	port	crates/game/src/game_manager.rs::Game::kill_player	with count_the_kill and change_the_map_for_everyone	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
-GameManager.LoadMap	port	crates/game/src/travel.rs::Game::load_map_courotine	a map from the level editor is there one frame later than in the game, before anything can meet it	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.LoadMap	port	crates/game/src/travel.rs::Game::load_map_courotine		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.<LoadMap>c__Iterator1.MoveNext	port	crates/game/src/travel.rs::Game::load_map		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.LoadMapCourotine	port	crates/game/src/travel.rs::Game::load_map_courotine		alike in matches/three-maps-manager
 GameManager.OnLevelFinishedLoading	inline	crates/game/src/travel.rs::Game::load_the_scene_asked_for		alike in matches/three-maps-manager

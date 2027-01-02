@@ -5,16 +5,17 @@ kind = "look"
 [[section.group]]
 name = "Screens"
 parts = ["win text", "countdown", "options", "main menu", "picture of the map under the cursor", "map name and author",
-  "win counter"]
-open = ["lobby list", "score", "level editor maps", "workshop maps", "custom map authors", "online win history"]
+  "win counter", "level editor maps"]
+open = ["lobby list", "score", "workshop maps", "custom map authors", "online win history"]
 [section.group.proofs]
 "win text" = "crates/client/src/announcer.rs#fn praise"
 "countdown" = "crates/client/src/announcer.rs#fn digits_of"
 "options" = "crates/client/src/options.rs#pub struct Options"
 "main menu" = "crates/client/src/selection_pages.rs#pub fn update"
-"picture of the map under the cursor" = "test:the_picture_stands_where_the_game_shows_it"
+"picture of the map under the cursor" = "test:a_saved_level_shows_the_picture_in_its_folder"
 "map name and author" = "crates/client/src/announcer.rs#fn assign_new_map"
 "win counter" = "crates/client/src/win_counter_ui.rs#fn toggle_win_counter_visibility"
+"level editor maps" = "crates/level-editor/src/own_levels.rs#pub fn add_to"
 
 [[section.group]]
 name = "What they are made of"

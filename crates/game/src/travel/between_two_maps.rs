@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use sf_characters::Limb;
-use sf_maps::{Curve, GameMap, Key, Source};
+use sf_characters::{Limb, MAP};
+use sf_maps::{BuiltByHand, Curve, GameMap, Key, Source, UnityRandom};
 use sf_protocol::SteamId;
 
 use crate::answers::{Answers, compare, list, yes};
@@ -190,4 +190,52 @@ fn the_text_of_a_failed_connection_takes_one_random_number_a_second_later() {
     assert_eq!(failing.to_bits(), waiting.to_bits());
     let [[failing, _], [_, waiting]] = [numbers(FRAMES_A_SECOND), numbers(0)];
     assert_eq!(failing.to_bits(), waiting.to_bits());
+}
+
+#[test]
+fn a_saved_level_is_there_at_once_in_its_sizes_and_goes_on_moving_while_the_next_map_loads() {
+    const FLOOR: usize = 1;
+    const GUN: usize = 2;
+    const EDITOR_COLLIDER: usize = 3;
+    let mut files = files();
+    let mut own_map = GameMap {
+        scene: OWN_MAP,
+        source: Some(Source::Workshop(KNOWN)),
+        built_by_hand: Some(BuiltByHand {
+            seeds_from_the_clock: true,
+            sizes_after_it_was_made: vec![(FLOOR as u32, [1.0, 2.0, 30.0])],
+            goes_at_once: vec![EDITOR_COLLIDER as u32],
+            moves_to: [0.0, 0.0, -40.0],
+        }),
+        ..files.pack.maps[1].clone()
+    };
+    own_map.tree.nodes[0].position = [0.0; 3];
+    own_map.tree.nodes.push(own_map.tree.nodes[FLOOR].clone());
+    files.pack.maps.push(own_map);
+    let mut game = Game::new(Arc::new(files), 1).expect("the invented files have a start scene");
+    let scene_of_the_game = MapWrapper::of_scene(2);
+    let saved = MapWrapper { map_type: MapType::CustomOnline as u8, map_data: KNOWN.to_le_bytes().to_vec() };
+    let is_held = |game: &Game| {
+        let gun = game.brawl.levels[&MAP].added.bodies[GUN].expect("the gun has a body");
+        game.stage.scene.bodies[gun].is_kinematic
+    };
+
+    game.load_map_courotine(&scene_of_the_game);
+    assert!(!game.brawl.levels.contains_key(&MAP), "the engine loads a scene at the start of the next frame");
+    game.manager.maps.asked_for = None;
+    game.stopped_clock = Some(636_503_616_000_000_123);
+    game.load_map_courotine(&saved);
+    let map = &game.brawl.levels[&MAP];
+    assert_eq!((map.tree.nodes[0].position, map.tree.nodes[FLOOR].scale), ([0.0, 0.0, -40.0], [1.0, 2.0, 30.0]));
+    assert_eq!(game.stage.random.state(), UnityRandom::new(636_503_616_000_000_123_i64 as i32).state());
+
+    game.frame(1.0 / 64.0, &Controls::default());
+    assert!(!game.brawl.levels[&MAP].is_active(EDITOR_COLLIDER));
+
+    game.manager.last_map_number = saved;
+    game.leave_the_map();
+    assert!(!is_held(&game), "the game stops what is outside its main scene, where a saved level is not");
+    game.manager.last_map_number = scene_of_the_game;
+    game.leave_the_map();
+    assert!(is_held(&game));
 }

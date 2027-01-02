@@ -1,14 +1,21 @@
 use std::collections::HashMap;
 
 use glam::{Vec2, Vec3};
-use sf_game::MapSelectionHandler;
 use sf_maps::Result;
 use sf_maps::draw::{Art, Image, PixelFormat, PreviewCanvas};
 
 use crate::board::Board;
 use crate::jpeg;
+use crate::picture::Picture;
 
-const CHANNELS: usize = 3;
+const CHANNELS: usize = 4;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Preview {
+    OfTheGame(u32),
+    Loaded(Picture),
+    Default,
+}
 
 pub struct MapPicture {
     board: Board,
@@ -16,24 +23,23 @@ pub struct MapPicture {
     multiplier: f32,
     image: usize,
     is_shown: bool,
-    new_map: Option<u32>,
+    new: Option<Preview>,
 }
 
 impl MapPicture {
     pub fn new(canvas: PreviewCanvas) -> Self {
         let PreviewCanvas { screen, follower, multiplier, image } = canvas;
         let board = Board::with(screen, &[], HashMap::new());
-        Self { board, follower, multiplier, image, is_shown: false, new_map: None }
+        Self { board, follower, multiplier, image, is_shown: false, new: None }
     }
 
-    pub fn show(&mut self, handler: &MapSelectionHandler, [category, map]: [usize; 2]) {
-        let map = &handler.categories[category].category_maps[map];
-        self.new_map = map.map_index.parse().ok();
-        self.is_shown |= self.new_map.is_some();
+    pub fn show(&mut self, new: Preview) {
+        self.new = Some(new);
+        self.is_shown = true;
     }
 
-    pub fn take_new_map(&mut self) -> Option<u32> {
-        self.new_map.take()
+    pub fn take_new(&mut self) -> Option<Preview> {
+        self.new.take()
     }
 
     pub fn corners(&mut self, followed: Vec3, size: [u32; 2]) -> Option<[Vec2; 4]> {
@@ -70,25 +76,44 @@ fn halved(pixels: &[Pixel], [width, height]: [usize; 2]) -> (Vec<Pixel>, [usize;
     (half, [columns.len(), rows.len()])
 }
 
-fn after_the_jpeg(image: &Image) -> Image {
-    let mut size = [image.width as usize, image.height as usize];
-    let rows: Vec<&[[u8; 4]]> = image.levels[0].as_chunks::<4>().0.chunks(size[0]).rev().collect();
-    let pixels: Vec<Pixel> = rows.concat().into_iter().map(|[red, green, blue, _]| [red, green, blue]).collect();
-    let written = jpeg::written_and_read(&pixels, size[0]);
-    let mut pixels: Vec<Pixel> = written.chunks(size[0]).rev().collect::<Vec<_>>().concat();
+fn with_its_levels(name: String, mut pixels: Vec<Pixel>, mut size: [usize; 2]) -> Image {
+    let [width, height] = size.map(|side| side as u32);
     let mut levels = Vec::new();
     loop {
-        levels.push(pixels.iter().flat_map(|[red, green, blue]| [*red, *green, *blue, 255]).collect());
+        levels.push(pixels.as_flattened().to_vec());
         if size == [1, 1] {
             break;
         }
         (pixels, size) = halved(&pixels, size);
     }
-    Image { name: image.name.clone(), format: PixelFormat::Rgba8, levels, smooth: true, repeats: true, ..*image }
+    Image { name, width, height, format: PixelFormat::Rgba8, levels, smooth: true, repeats: true }
 }
 
-pub fn of(art: &Art, map: u32) -> Result<Option<Image>> {
-    Ok(art.map_image(map)?.as_ref().map(after_the_jpeg))
+fn upside_down(pixels: &[Pixel], width: usize) -> Vec<Pixel> {
+    pixels.chunks(width).rev().collect::<Vec<_>>().concat()
+}
+
+fn after_the_jpeg(image: &Image) -> Image {
+    let size = [image.width as usize, image.height as usize];
+    let pixels = upside_down(image.levels[0].as_chunks().0, size[0]);
+    let pixels: Vec<_> = pixels.into_iter().map(|[red, green, blue, _]| [red, green, blue]).collect();
+    let written = jpeg::written_and_read(&pixels, size[0]).into_iter();
+    let written: Vec<Pixel> = written.map(|[red, green, blue]| [red, green, blue, u8::MAX]).collect();
+    with_its_levels(image.name.clone(), upside_down(&written, size[0]), size)
+}
+
+fn of_a_file(Picture { size, pixels }: &Picture) -> Image {
+    let size = size.map(|side| side as usize);
+    with_its_levels("ScreenShot".to_owned(), upside_down(pixels.as_chunks().0, size[0]), size)
+}
+
+pub fn of(art: &Art, preview: &Preview) -> Result<Option<Image>> {
+    let of_the_game = match preview {
+        Preview::Loaded(picture) => return Ok(Some(of_a_file(picture))),
+        Preview::OfTheGame(map) => art.map_image(*map)?,
+        Preview::Default => None,
+    };
+    of_the_game.map_or_else(|| art.default_map_image(), |image| Ok(Some(after_the_jpeg(&image))))
 }
 
 #[cfg(test)]
@@ -96,7 +121,7 @@ mod tests {
     use glam::{Vec2, Vec3};
     use sf_maps::draw::{Frame, PreviewCanvas, Screen};
 
-    use super::{MapPicture, halved};
+    use super::{CHANNELS, MapPicture, halved};
     use crate::invented_screen::element;
 
     #[test]
@@ -127,7 +152,7 @@ mod tests {
 
     #[test]
     fn a_picture_is_halved_with_the_cut_steps_of_the_engine() {
-        let gray = |own: u8| [own; 3];
+        let gray = |own: u8| [own; CHANNELS];
         let (half, size) = halved(&[1, 2, 7, 8, 4, 5, 9, 9].map(gray), [4, 2]);
         assert_eq!((half, size), (vec![gray(2), gray(8)], [2, 1]));
         let (half, size) = halved(&[0, 100, 200, 40, 50].map(gray), [5, 1]);

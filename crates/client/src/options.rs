@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use sf_game::{NonStaticOptions, OptionsHolder, Preferences, Resolution};
+use sf_game::{NonStaticOptions, OptionsHolder, Preferences, Resolution, WorkshopMapsLoader};
 
 use crate::audio_manager::Volumes;
 
@@ -71,6 +71,10 @@ impl Options {
 
     pub fn folder(&self) -> PathBuf {
         self.path.parent().map_or_else(PathBuf::new, Path::to_path_buf)
+    }
+
+    pub fn levels(&self) -> std::io::Result<WorkshopMapsLoader> {
+        WorkshopMapsLoader::awake(self.folder().join("CustomLevels"), self.folder().join("workshop"))
     }
 
     pub fn load(&mut self) -> Result<Preferences, Box<dyn Error>> {

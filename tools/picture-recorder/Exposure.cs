@@ -13,6 +13,7 @@ namespace PictureRecorder
         private readonly int? _seed;
         private readonly bool _keepsParticles;
         private Random.State _random;
+        private Camera _window;
 
         public Exposure(int? seed, bool keepsParticles, params Camera[] cameras)
         {
@@ -41,12 +42,33 @@ namespace PictureRecorder
             if (_seed.HasValue) Random.InitState(_seed.Value);
         }
 
+        // The engine lays overlays over the window alone, after the last camera.
+        public void ShowInTheWindow()
+        {
+            _window = new GameObject("Window").AddComponent<Camera>();
+            _window.depth = _cameras[_cameras.Length - 1].depth + 1;
+            _window.cullingMask = 0;
+            _window.clearFlags = CameraClearFlags.Nothing;
+            _window.gameObject.AddComponent<Shown>().Picture = _target;
+        }
+
         public void Save(string path)
         {
             if (_seed.HasValue) Random.state = _random;
             foreach (Camera view in _cameras) view.targetTexture = null;
-            File.WriteAllBytes(path, Shot.Read(_target, TextureFormat.RGB24).EncodeToPNG());
+            File.WriteAllBytes(path, Shot.Read(_window ? null : _target, TextureFormat.RGB24).EncodeToPNG());
+            if (_window) Object.Destroy(_window.gameObject);
             Object.Destroy(_target);
+        }
+
+        private sealed class Shown : MonoBehaviour
+        {
+            public RenderTexture Picture;
+
+            private void OnRenderImage(RenderTexture seen, RenderTexture target)
+            {
+                Graphics.Blit(Picture, target);
+            }
         }
     }
 }

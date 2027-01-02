@@ -117,7 +117,7 @@ pub use single_weapon_cell_ui::SingleWeaponCellUI;
 pub use stat_level::StatLevel;
 pub use steam::{LobbyDistanceFilter, LobbyType, Steam, SteamRequest};
 pub use time_handler::TimeHandler;
-pub use time_manager::TimeManager;
+pub use time_manager::{TimeManager, ticks_of_the_clock};
 pub use training::{Action, ActionLimits, TrainingMatch};
 pub use update_index_handler::UpdateIndexHandler;
 pub use weapon_selection_handler::{

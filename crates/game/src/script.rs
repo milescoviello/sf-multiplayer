@@ -5,10 +5,13 @@ use sf_maps::UnityRandom;
 
 use crate::controller_handler::Device;
 use crate::game::{Controls, Game, Passed};
+use crate::map_worlds_enum::MapWorldsEnum;
+use crate::map_wrapper::MapType;
 use crate::time_manager::TimeManager;
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 const BODIES_OF_THE_RECORDER: usize = 400;
+const TICKS_OF_THE_RECORDER: i64 = 636_503_616_000_000_000;
 
 struct Act {
     frame: usize,
@@ -196,9 +199,12 @@ impl Script {
         if self.maps.is_empty() {
             return;
         }
-        let all = game.map_selection_handler.categories.iter_mut().flat_map(|category| &mut category.category_maps);
-        for map in all {
-            map.is_locally_active = self.maps.contains(&map.map_index);
+        for category in &mut game.map_selection_handler.categories {
+            category.is_active |= category.is_named(MapWorldsEnum::CustomLocal.name());
+            for map in &mut category.category_maps {
+                let name = if map.map_type_enum == MapType::CustomLocal { &map.map_name } else { &map.map_index };
+                map.is_locally_active = self.maps.contains(name);
+            }
         }
     }
 
@@ -218,6 +224,7 @@ impl Script {
         if let Some(Recorded { passed, unscaled_time: Some(unscaled_time), .. }) = recorded {
             game.clock.unscaled_time = unscaled_time - f64::from(passed.unscaled_seconds);
         }
+        game.stopped_clock = Some(TICKS_OF_THE_RECORDER + self.frame as i64);
         game.mouse_is_over_the_window = recorded.as_ref().is_none_or(|recorded| recorded.mouse_is_over_the_window);
         let passed = recorded.map_or_else(|| game.passed_in(FRAME_SECONDS), |recorded| recorded.passed);
         let controls = self.controls();

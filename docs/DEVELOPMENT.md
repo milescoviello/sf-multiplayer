@@ -104,13 +104,16 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Matches:** a play with the line `match` starts in the game's own join room and leaves the match to the game: players
   join with `press`, `hurt DAMAGE BY` is a hit by another player, `take` and `fly` do the same as in a play, and the match
   goes on over its maps. `maps NUMBER...`
-  names the scenes it goes over instead of random ones. The recorder waits as long as the game does at 60 frames a
+  names the scenes it goes over instead of random ones. A name there is a saved level: for `NAME.play`, the folder
+  `NAME.levels` beside it holds a folder for each, as the level editor saves them, and both the recorder and the
+  comparison look for them there. The recorder waits as long as the game does at 60 frames a
   second, and writes with `tree` how far the engine is with its search tree when the match begins: when a new one is
   ready decides in which order a cast meets shapes. `mouse over` and `mouse away` say whether the mouse is over the
   window, because Unity then casts a ray of its own before every `Update`, which has a say in that order too. `random` is
   the state of `UnityEngine.Random` at the end of a frame: the next frame starts from it, and the comparison counts the
-  frames that end with the same state here. `menu FRAME Escape` presses that key, and `menu FRAME METHOD` calls a method
-  of the game's `PauseManager`, such as `Options` or `BackToPause`: the clock of a match stands still until the menu is
+  frames that end with the same state here. `menu FRAME Escape` presses that key, `menu FRAME METHOD` calls a method
+  of the game's `PauseManager`, such as `Options` or `BackToPause`, and `menu FRAME PointAt MAP` lays the mouse on a
+  map in the list: the clock of a match stands still until the menu is
   closed again. The matches are in `tools/character-recorder/matches`.
 - **Visits to the level editor:** a play with the line `editor` opens the game's level editor instead, in a window of
   1920x1080 or of `size WIDTH HEIGHT`, with an empty folder of levels. `mouse FRAME X Y` moves the mouse, `press FRAME KEY`
@@ -252,7 +255,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   (`NAME-LEVEL-places-FRAME.tsv`, `NAME-LEVEL-places-FRAME-next.tsv` for a second copy of the map that comes next,
   `NAME-hands-places-FRAME.tsv` for the pieces of weapons in hand), with the noise
   that the match draws and again without particles, unless the match has the line `particles`: those are only good to
-  look at, as they fly by chance. With the `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the
+  look at, as they fly by chance. With the line `overlays` a picture also shows what the engine lays over the window after
+  the last camera, such as the picture of a map in the list. With the `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the
   same frames, and `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME`
   prints one
   `frames/NAME-FRAME EXACT ALL` line per frame for `cargo run -p sf-progress -- note frames`.

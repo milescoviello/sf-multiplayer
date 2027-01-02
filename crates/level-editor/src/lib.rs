@@ -28,6 +28,7 @@ pub mod map_grid;
 pub mod map_size_handler;
 pub mod map_space;
 pub mod opening;
+pub mod own_levels;
 pub mod playtesting_ui;
 pub mod populate_tool_buttons;
 pub mod publishing;

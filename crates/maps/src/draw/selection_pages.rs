@@ -153,10 +153,17 @@ impl Art {
                 self.map_images.insert(file.integer("Index")? as u32, image);
             }
         }
+        let handler = self.handler(main, main, "MapSelectionHandler")?;
+        self.default_map_image =
+            self.files.follow(&handler.at, reference(&handler.settings, "m_DefaultPreviewTexture")?)?;
         Ok(())
     }
 
     pub fn map_image(&self, index: u32) -> Result<Option<Image>> {
         self.map_images.get(&index).map(|at| image::image(&self.files, at.read()?)).transpose()
+    }
+
+    pub fn default_map_image(&self) -> Result<Option<Image>> {
+        self.default_map_image.as_ref().map(|at| image::image(&self.files, at.read()?)).transpose()
     }
 }

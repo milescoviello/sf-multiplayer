@@ -18,14 +18,12 @@ namespace CharacterRecorder
     public class Editor : Play
     {
         private const int Seed = 1;
-        private static readonly DateTime Opened = new DateTime(2018, 1, 1);
         private static readonly string[] Inputs = { "mouse", "wheel", "press", "release", "type" };
         private static Editor _current;
 
         private readonly ILookup<string, string[]> _inputs;
         private readonly HashSet<int> _pictures;
         private readonly string _output;
-        private readonly string _levels;
         private readonly int[] _size;
         private int _opened;
 
@@ -33,7 +31,6 @@ namespace CharacterRecorder
         {
             _current = this;
             _output = Path.ChangeExtension(output, null);
-            _levels = Path.ChangeExtension(file, null) + "-levels";
             string[][] lines = File.ReadAllLines(file).Select(line => line.Split(' ')).ToArray();
             _inputs = lines.Where(words => Inputs.Contains(words[0])).ToLookup(words => words[0]);
             _size = lines.Where(words => words[0] == "size").Select(words => words.Skip(1).Select(int.Parse).ToArray())
@@ -45,12 +42,12 @@ namespace CharacterRecorder
 
         protected override void Prepare()
         {
-            var harmony = new Harmony("sf-multiplayer.editor-recorder");
-            TakeOverTheInputs(harmony);
-            SaveInAFolderOfItsOwn(harmony);
+            TakeOverTheInputs(new Harmony("sf-multiplayer.editor-recorder"));
+            AccessTools.Field(typeof(EditorLoadSave), "m_SavePath").SetValue(null, Recorder.Levels + "/");
             Screen.SetResolution(_size[0], _size[1], false);
             Random.InitState(Seed);
             _opened = Time.frameCount;
+            Recorder.FramesSoFar = () => Now;
             SceneManager.LoadScene("LevelEditor");
         }
 
@@ -66,20 +63,6 @@ namespace CharacterRecorder
             harmony.Patch(typeof(Input).GetMethod("GetKeyDown", new[] { typeof(KeyCode) }), Own("GetKeyDown"));
             harmony.Patch(typeof(EventSystem).GetProperty("isFocused").GetGetMethod(), null, Own("StayFocused"));
             harmony.Patch(typeof(Display).GetMethod("RelativeMouseAt"), Own("RelativeMouseAt"));
-            harmony.Patch(typeof(DateTime).GetProperty("Now").GetGetMethod(), Own("StopTheClock"));
-        }
-
-        private void SaveInAFolderOfItsOwn(Harmony harmony)
-        {
-            Directory.CreateDirectory(_levels);
-            AccessTools.Field(typeof(EditorLoadSave), "m_SavePath").SetValue(null, _levels + "/");
-            foreach (string search in new[] { "LoadAllLocalMaps", "LoadAllLocalCustomLevels" })
-                harmony.Patch(AccessTools.Method(typeof(WorkshopMapsLoader), search), Own("SearchThatFolder"));
-        }
-
-        private static void SearchThatFolder(ref string ___m_LocalSavePath)
-        {
-            ___m_LocalSavePath = _current._levels;
         }
 
         private static HarmonyMethod Own(string name)
@@ -165,13 +148,6 @@ namespace CharacterRecorder
         private static bool RelativeMouseAt(ref Vector3 __result)
         {
             __result = Vector3.zero;
-            return false;
-        }
-
-        // The editor starts its random numbers from the clock.
-        private static bool StopTheClock(ref DateTime __result)
-        {
-            __result = Opened.AddTicks(_current.Now);
             return false;
         }
 

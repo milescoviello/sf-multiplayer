@@ -2,8 +2,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use sf_characters::Input;
-use sf_game::{Controls, Device, Game, MAX_PLAYERS, Passed, Preferences, Script};
+use sf_game::{Controls, Device, Game, MAX_PLAYERS, Passed, Preferences, Script, WorkshopMapsLoader};
 use sf_incontrol::InputDevice;
+use sf_level_editor::own_levels::OwnLevels;
 use sf_maps::draw::Art;
 use sf_world::GameFiles;
 
@@ -21,6 +22,7 @@ pub struct LocalMatch {
     passed: Passed,
     script: Option<Script>,
     bots: Option<Bots>,
+    pub own_levels: Option<OwnLevels>,
 }
 
 fn device_of_the_bot(place: usize) -> Device {
@@ -28,14 +30,24 @@ fn device_of_the_bot(place: usize) -> Device {
 }
 
 impl LocalMatch {
-    pub fn open(art: &mut Art, game_data: &Path) -> Result<Self, Box<dyn std::error::Error>> {
-        let files = Arc::new(GameFiles::read(game_data)?);
-        Self::new(files, Props::of(art)?)
+    pub fn with_levels(
+        loader: WorkshopMapsLoader,
+        art: &mut Art,
+        game_data: &Path,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let mut files = GameFiles::read(game_data)?;
+        let GameFiles { pack, effect_numbers, .. } = &mut files;
+        let own_levels = OwnLevels::add_to(pack, &loader.all_local_levels, effect_numbers, art)?;
+        let game = Game::with_levels(Arc::new(files), fastrand::i32(..), loader)?;
+        Ok(Self { own_levels, ..Self::of(game, Props::of(art)?) })
     }
 
     pub fn new(files: Arc<GameFiles>, props: Props) -> Result<Self, Box<dyn std::error::Error>> {
-        let game = Game::new(files, fastrand::i32(..))?;
-        Ok(Self {
+        Ok(Self::of(Game::new(files, fastrand::i32(..))?, props))
+    }
+
+    fn of(game: Game, props: Props) -> Self {
+        Self {
             view: MatchView::new(props, &game),
             game,
             controller_handler: ControllerHandler::default(),
@@ -43,7 +55,8 @@ impl LocalMatch {
             passed: Passed { seconds: 0.0, unscaled_seconds: 0.0, realtime_seconds: 0.0, pause_time: 1.0 },
             script: None,
             bots: None,
-        })
+            own_levels: None,
+        }
     }
 
     fn remove_player(&mut self, device: Device) {
@@ -74,6 +87,10 @@ impl LocalMatch {
     pub fn follow_a_script(&mut self, script: Script) {
         script.begin(&mut self.game);
         self.script = Some(script);
+    }
+
+    pub fn follows_a_script(&self) -> bool {
+        self.script.is_some()
     }
 
     pub fn script_has_ended(&self) -> bool {

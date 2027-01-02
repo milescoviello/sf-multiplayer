@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use sf_characters::puppet::puppet;
 use sf_lobby::{Lobby, Moment, Settings};
-use sf_maps::{GameMap, MapPack, Weapon};
+use sf_maps::{EffectNumbers, GameMap, MapPack, Weapon};
 use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, Packet, channel};
 use sf_world::GameFiles;
@@ -58,7 +58,7 @@ pub fn files() -> GameFiles {
         weapons: vec![weapon(0, "PISTOL", true), weapon(61, "GOD PISTOL", false)],
         ..MapPack::default()
     };
-    GameFiles { pack, anatomy: puppet() }
+    GameFiles { pack, anatomy: puppet(), effect_numbers: EffectNumbers::default() }
 }
 
 pub fn settings() -> Settings {

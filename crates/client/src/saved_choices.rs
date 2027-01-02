@@ -2,7 +2,7 @@ use std::error::Error;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-use sf_game::Game;
+use sf_game::{Game, MapSelectionHandler, MapSelectionMenu};
 
 use crate::options::config_base;
 
@@ -24,10 +24,12 @@ impl SavedChoices {
     }
 
     /// The first start of the game saves its choices, and only later ones color the rows by them. What is compared with
-    /// the game was recorded on a later one.
-    pub fn of_a_first_start(game: &Game) -> [Self; 2] {
-        let saves = [&game.weapon_selection_handler.saves, &game.map_selection_handler.saves];
-        saves.map(|saves| Self::Memory(saves.clone().unwrap_or_default()))
+    /// the game was recorded on a later one, and no level was saved yet on the first.
+    pub fn of_a_first_start(game: &Game) -> Result<[Self; 2], String> {
+        let (categories, menu) = (&game.files.pack.map_categories, MapSelectionMenu::default());
+        let maps = MapSelectionHandler::start("", categories, menu, &game.level_selection, &[])?;
+        let saves = [game.weapon_selection_handler.saves.clone(), maps.saves];
+        Ok(saves.map(|saves| Self::Memory(saves.unwrap_or_default())))
     }
 
     pub fn load(&self) -> Result<String, Box<dyn Error>> {

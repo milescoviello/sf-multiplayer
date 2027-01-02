@@ -1,0 +1,32 @@
+match
+steps 1500
+pictures 240 420 640 1000 1300
+maps one-of-each plain-ground
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 aim 1 0.3
+at 100 1 aim -1 0
+at 200 0 hurt 500 1
+at 480 0 move 1 0
+at 500 1 move -1 0
+at 520 0 press jump
+at 524 0 release jump
+at 560 0 move 0 0
+at 600 0 press punch
+at 604 0 release punch
+at 620 1 move 0 0
+at 660 1 press jump
+at 664 1 release jump
+at 700 1 move 1 0
+at 760 1 move 0 0
+at 800 1 hurt 500 0
+at 1120 0 move 1 0
+at 1160 0 press jump
+at 1164 0 release jump
+at 1200 1 press punch
+at 1204 1 release punch
+at 1260 0 move 0 0

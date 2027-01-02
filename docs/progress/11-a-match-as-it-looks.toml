@@ -165,6 +165,18 @@ parts = ["the bushes come in with the map", "bushes that somebody runs through",
   "frames/bushes-420", "frames/bushes-440", "frames/bushes-460", "frames/bushes-480", "frames/bushes-500"]
 
 [[section.group]]
+name = "Frames of a match on levels from the level editor"
+parts = ["the flight to a saved level", "a saved level", "the next saved level"]
+[section.group.proofs]
+"the flight to a saved level" = "crates/client/src/window.rs#fn go_through_a_match"
+"a saved level" = "crates/client/src/window.rs#fn go_through_a_match"
+"the next saved level" = "crates/client/src/window.rs#fn go_through_a_match"
+[section.group.compared_in]
+"the flight to a saved level" = ["frames/saved-levels-240"]
+"a saved level" = ["frames/saved-levels-420", "frames/saved-levels-640"]
+"the next saved level" = ["frames/saved-levels-1000", "frames/saved-levels-1300"]
+
+[[section.group]]
 name = "Frames of the level editor"
 parts = ["the level with its tools", "the themes", "the greeting and the help", "saving and loading a level",
   "a long list of levels", "things to place", "weapons to place", "a window of another shape"]

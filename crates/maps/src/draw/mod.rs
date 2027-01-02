@@ -22,6 +22,7 @@ mod shader;
 mod shader_utilities;
 mod shots;
 mod sprite;
+mod to_play;
 mod voice;
 mod weapons;
 mod wind_zone;
@@ -63,6 +64,7 @@ pub use shots::{
     ShotEvent, ShotEventAction, ShotEvents,
 };
 pub use sprite::Sprite;
+pub use to_play::MadeTree;
 pub(crate) use voice::{AUDIO_SOURCE, AudioSource};
 pub use voice::{Laser, OneShots, Songs, Voice};
 pub use wind_zone::WindZone;
@@ -269,6 +271,7 @@ pub struct Art {
     sprites: Shelf<Sprite>,
     fonts: Shelf<Font>,
     map_images: HashMap<u32, Pointer>,
+    default_map_image: Option<Pointer>,
 }
 
 impl Art {
@@ -284,6 +287,7 @@ impl Art {
             sprites: Shelf::default(),
             fonts: Shelf::default(),
             map_images: HashMap::new(),
+            default_map_image: None,
         })
     }
 

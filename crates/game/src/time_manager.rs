@@ -1,3 +1,10 @@
+pub fn ticks_of_the_clock() -> i64 {
+    const TICKS_BEFORE_1970: i64 = 621_355_968_000_000_000;
+    const NANOSECONDS_A_TICK: u128 = 100;
+    let since_1970 = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    TICKS_BEFORE_1970 + (since_1970.as_nanos() / NANOSECONDS_A_TICK) as i64
+}
+
 /// Smoothing depends on the last digits of what is left of a step, so the clock adds up the way the engine's does.
 #[derive(Clone, Copy, Debug)]
 pub struct TimeManager {

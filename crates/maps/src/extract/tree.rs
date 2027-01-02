@@ -7,8 +7,8 @@ use super::scripts;
 use crate::animation::{ANIMATOR, animator};
 use crate::draw::AudioSource;
 use crate::model::{
-    AnimationType, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion,
-    Faces, Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, ShakeOnImpact, Snake, Spawn, SpawnObject,
+    AnimationType, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, EffectNumbers,
+    Explosion, Faces, Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, ShakeOnImpact, Snake, Spawn, SpawnObject,
     StateAnimation, Synced, Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
@@ -36,6 +36,16 @@ impl<'a> TreeReader<'a> {
             effect_ids: HashMap::new(),
             keep_all: false,
         }
+    }
+
+    pub fn that_knows(files: &'a GameFiles, spawnables: &'a HashMap<String, u16>, numbers: &EffectNumbers) -> Self {
+        let known = numbers.0.iter().map(|(file, path, number)| ((file.as_str().into(), *path), *number));
+        Self { effect_ids: known.collect(), ..Self::new(files, spawnables) }
+    }
+
+    pub fn numbers_of_the_effects(&self) -> EffectNumbers {
+        let known = self.effect_ids.iter().map(|((file, path), number)| (file.to_string(), *path, *number));
+        EffectNumbers(known.collect())
     }
 
     pub fn tree(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<Tree> {
@@ -502,7 +512,7 @@ impl<'a> TreeReader<'a> {
         self.effect_ids.insert(key.clone(), None);
         let hierarchy = Hierarchy::prefab(self.files, &object)?;
         let (tree, places_in_file) = self.tree_and_places(&hierarchy.nodes[0].object.name, &hierarchy)?;
-        let id = self.effects.len() as EffectId;
+        let id = self.effect_ids.values().flatten().count() as EffectId;
         self.effects.push(tree);
         self.effect_prefabs.push((object, places_in_file));
         self.effect_ids.insert(key, Some(id));

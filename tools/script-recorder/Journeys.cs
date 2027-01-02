@@ -75,12 +75,11 @@ static class Journeys
         return true;
     }
 
-    /// The game makes it at once, a frame before ours. Nothing moves, looks for a map or draws one in between.
     static bool LoadCustomLevel(LevelSelection levels, MapWrapper map, Action<float> changesTheSize)
     {
         if (map.MapData[0] != Known) return false;
+        Make("map" + Known);
         changesTheSize(20f);
-        asked = Known;
         return true;
     }
 
@@ -211,7 +210,6 @@ static class Journeys
         int scene = asked;
         asked = 0;
         Make("map" + scene);
-        if (scene == Known) return;
         told.Say("map", scene, "is there");
         Answers.Get<UnityAction<Scene, LoadSceneMode>>(typeof(SceneManager), "sceneLoaded")(default, LoadSceneMode.Additive);
         Answers.Set(typeof(SceneManager), "sceneLoaded", null);

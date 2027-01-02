@@ -1,8 +1,8 @@
 use sf_characters::puppet::puppet;
 use sf_maps::animation::{Animator, AnimatorState, Clip, Moves, Stretch, Track, Transition};
 use sf_maps::{
-    AnimationType, Body, BoxOfTheRoom, Collider, Curve, GameMap, Key, Levels, MapPack, Node, NodeId, Part,
-    PhysicsSettings, Shape, StartScene, StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree,
+    AnimationType, Body, BoxOfTheRoom, Collider, Curve, EffectNumbers, GameMap, Key, Levels, MapPack, Node, NodeId,
+    Part, PhysicsSettings, Shape, StartScene, StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree,
     Weapon, WeaponTiers,
 };
 use sf_world::GameFiles;
@@ -203,5 +203,5 @@ pub fn files() -> GameFiles {
     };
     let gun = Tree { name: "Gun".into(), nodes: vec![node("Gun", None, [0.0; 3], [1.0; 3], gun(60.0))] };
     let anatomy = puppet().with_drops(vec![Some(gun)]);
-    GameFiles { pack, anatomy }
+    GameFiles { pack, anatomy, effect_numbers: EffectNumbers::default() }
 }

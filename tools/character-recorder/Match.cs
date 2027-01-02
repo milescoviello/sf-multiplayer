@@ -28,6 +28,7 @@ namespace CharacterRecorder
         private readonly ILookup<int, string> _menu;
         private readonly string _output;
         private readonly bool _keepsParticles;
+        private readonly bool _showsOverlays;
         private int _frames;
         private bool _mouseIsOverTheWindow = true;
 
@@ -36,10 +37,11 @@ namespace CharacterRecorder
             _current = this;
             _output = Path.ChangeExtension(output, null);
             string[][] lines = File.ReadAllLines(file).Select(line => line.Split(' ')).ToArray();
-            _menu = lines.Where(words => words[0] == "menu").ToLookup(words => int.Parse(words[1]), words => words[2]);
+            _menu = lines.Where(words => words[0] == "menu").ToLookup(words => int.Parse(words[1]), words => string.Join(" ", words.Skip(2).ToArray()));
             foreach (string[] words in lines)
             {
                 if (words[0] == "particles") _keepsParticles = true;
+                if (words[0] == "overlays") _showsOverlays = true;
                 if (words[0] == "maps") _maps.UnionWith(words.Skip(1));
                 if (words[0] == "pictures") foreach (string frame in words.Skip(1)) _pictures.Add(int.Parse(frame));
             }
@@ -51,6 +53,20 @@ namespace CharacterRecorder
             harmony.Patch(typeof(WaitForSecondsRealtime).GetProperty("keepWaiting").GetGetMethod(), Own("KeepWaiting"));
             harmony.Patch(typeof(Input).GetMethod("GetKeyDown", new[] { typeof(KeyCode) }), null, Own("PressEscape"));
             harmony.Patch(AccessTools.Method(typeof(PauseManager), "Update"), null, Own("UseTheMenu"));
+            harmony.Patch(AccessTools.Method("Steamworks.SteamFriends:GetPersonaName"), Own("NameThePlayer"));
+        }
+
+        // The author of a saved level is the player. Without Steam the question fails, and the level never comes.
+        private static bool NameThePlayer(ref string __result)
+        {
+            __result = "";
+            return false;
+        }
+
+        private static string NameOf(MapWrapper map)
+        {
+            if (map.MapType == (byte)MapType.Landfall) return BitConverter.ToInt32(map.MapData, 0).ToString();
+            using (var path = new BinaryReader(new MemoryStream(map.MapData))) return Path.GetFileName(path.ReadString());
         }
 
         private static HarmonyMethod Own(string name)
@@ -76,7 +92,16 @@ namespace CharacterRecorder
 
         private static void UseTheMenu(PauseManager __instance)
         {
-            foreach (string call in DoneInTheMenu().Where(call => call != "Escape")) __instance.SendMessage(call);
+            foreach (string call in DoneInTheMenu().Where(call => call != "Escape"))
+            {
+                if (call.StartsWith("PointAt ")) CellOf(call.Substring("PointAt ".Length)).OnPointerEnter(null);
+                else __instance.SendMessage(call);
+            }
+        }
+
+        private static SingleWeaponCellUI CellOf(string map)
+        {
+            return Resources.FindObjectsOfTypeAll<SingleWeaponCellUI>().First(cell => cell.MapName == map);
         }
 
         private static bool KeepWaiting(WaitForSecondsRealtime __instance, ref bool __result)
@@ -114,6 +139,7 @@ namespace CharacterRecorder
         {
             Screen.SetResolution(Shot.Width, Shot.Height, false);
             Random.InitState(Seed);
+            Recorder.FramesSoFar = () => _frames;
             if (_maps.Count > 0) ChooseTheMaps();
             NoteTheClock();
             NoteTheTree();
@@ -130,6 +156,10 @@ namespace CharacterRecorder
             {
                 foreach (SingleMapUI map in handler.GetMaps(world, true)) map.IsLocallyActive = _maps.Contains(map.MapIndex);
             }
+            var find = AccessTools.Method(typeof(MapSelectionHandler), "FindCategoryByName");
+            var saved = (MapSelectionHandler.MapCategoryUI)find.Invoke(handler, new object[] { MapWorldsEnum.CustomLocal.ToString() });
+            saved.IsActive = true;
+            foreach (SingleMapUI map in saved.CategoryMaps) map.IsLocallyActive = _maps.Contains(map.MapName);
         }
 
         // Scripts only get the time as a float, too coarse to tell where the engine shows a smoothed object.
@@ -197,6 +227,7 @@ namespace CharacterRecorder
                 NoteTheUnscaledTime();
                 NoteTheMouse();
                 Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(null, _keepsParticles, Cameras()) : null;
+                if (_showsOverlays) exposure?.ShowInTheWindow();
                 yield return new WaitForEndOfFrame();
                 NoteTheMatch();
                 NoteTheGenerator();
@@ -271,7 +302,7 @@ namespace CharacterRecorder
             NoteThePlayers();
             NoteThings();
             GameManager manager = GameManager.Instance;
-            var map = BitConverter.ToInt32(manager.lastMapNumber.MapData, 0);
+            string map = NameOf(manager.lastMapNumber);
             Out.WriteLine("match " + Bits.Of(TimeHandler.managerTime) + " " + Bits.Of(Time.timeScale)
                 + " " + (GameManager.inFight ? 1 : 0) + " " + (GameManager.stillInMenu ? 1 : 0) + " " + map + " " + Bits.Of(manager.matchTime)
                 + " " + Bits.Of((float)Counter.GetValue(manager)) + " " + Bits.Of(manager.mapAnimation.transform.position.z)
