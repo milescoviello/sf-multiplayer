@@ -43,6 +43,7 @@ pub struct Urge {
     pub may_throw: bool,
     pub trigger: Trigger,
     pub guards_against: Option<u8>,
+    pub hurts_across: [bool; HEADS[0]],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -61,7 +62,12 @@ impl Urge {
     }
 
     pub fn within_the_rules(&self, Choice(mut acts): Choice) -> Choice {
-        let [punches, throws, blocks, aims_at] = [3, 4, 5, 6];
+        let [across, punches, throws, blocks, aims_at] = [0, 3, 4, 5, 6];
+        let hurts = |way: &u8| self.hurts_across[usize::from(*way)];
+        if hurts(&acts[across]) {
+            let ways = [self.instinct.0[across], 0, 1, 2];
+            acts[across] = ways.into_iter().find(|way| !hurts(way)).unwrap_or(acts[across]);
+        }
         acts[throws] = acts[throws].min(u8::from(self.may_throw));
         match self.trigger {
             Trigger::Free => {}
@@ -75,7 +81,8 @@ impl Urge {
     }
 }
 
-pub fn usual_shares(Urge { before, instinct, may_throw, trigger, guards_against }: Urge) -> [f32; LOGITS] {
+pub fn usual_shares(urge: Urge) -> [f32; LOGITS] {
+    let Urge { before, instinct, may_throw, trigger, guards_against, hurts_across } = urge;
     let heads: [&[f32]; HEADS.len()] = [&ACROSS, &UP_AND_DOWN, &JUMPS, &PUNCHES, &THROWS, &BLOCKS, &TARGET, &OFFSET];
     let mut shares = [0.0; LOGITS];
     let mut at = 0;
@@ -88,6 +95,12 @@ pub fn usual_shares(Urge { before, instinct, may_throw, trigger, guards_against 
             shares[at] = follows * is(instinct) + (1.0 - follows) * (share * (1.0 - stays) + stays * is(before));
             at += 1;
         }
+    }
+    let ways = &mut shares[..HEADS[0]];
+    ways.iter_mut().zip(hurts_across).filter(|(_, hurts)| *hurts).for_each(|(share, _)| *share = 0.0);
+    let left: f32 = ways.iter().sum();
+    for share in ways {
+        *share /= left;
     }
     if !may_throw {
         shares[THROW..THROW + 2].copy_from_slice(&[1.0, 0.0]);
@@ -326,6 +339,19 @@ mod tests {
         let mut logits = usual_shares(Urge::default()).map(|share| share.max(f32::MIN_POSITIVE).ln());
         logits[THROW + 1] += 40.0;
         assert!((0..1000).all(|_| draw(&logits, &mut random).0.0[4] == 0));
+    }
+
+    #[test]
+    fn nobody_runs_where_it_hurts_whatever_the_network_wants() {
+        let mut random = fastrand::Rng::with_seed(4);
+        let runs = |across: u8| Choice([across, 0, 0, 0, 0, 0, 0, 0]);
+        let urge = Urge { instinct: runs(1), hurts_across: [false, false, true], ..Urge::default() };
+        let mut logits = usual_shares(urge).map(|share| share.max(f32::MIN_POSITIVE).ln());
+        logits[2] += 40.0;
+        assert!((0..1000).all(|_| draw(&logits, &mut random).0.0[0] != 2));
+        assert_eq!([0, 1, 2].map(|way| urge.within_the_rules(runs(way)).0[0]), [0, 1, 1]);
+        let all_but_standing = Urge { hurts_across: [false, true, true], ..urge };
+        assert_eq!(all_but_standing.within_the_rules(runs(2)), runs(0));
     }
 
     #[test]

@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: bots no longer run into lasers
+
+- Whatever a bot is up to, it does not run where a laser or another danger is about to hit it, as long as another way is safe. On the
+  maps with lasers it dies about half as often without an enemy.
+
 ## 2027-01-02: bots keep out of lasers that pause
 
 - On one map the lasers go off for a second and come back. Bots ran through and burnt in every third fight there. They keep away from

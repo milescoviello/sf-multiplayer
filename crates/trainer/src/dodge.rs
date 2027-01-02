@@ -69,16 +69,36 @@ fn hurts(danger: &Solid, body: Vec3, seconds: f32) -> bool {
     })
 }
 
-pub fn dodge(game: &Game, view: &View, seat: usize, Choice(mut acts): Choice) -> Choice {
-    const NEAR: f32 = 8.0;
+fn dangers_around(view: &View, seat: usize, at: Vec3) -> impl Iterator<Item = &Solid> {
     const DEEPEST_FALL: f32 = 8.0;
-    let runner = Runner::of(game, view, seat);
     // Whoever lets go in the middle of a leap over a pit of spikes lands in it: 91 of 107 fights on one map.
     let below = view.rays[seat][RAYS_AROUND / 2];
     let lands_safely = !below.is_deadly && below.distance < DEEPEST_FALL;
-    let counts = |danger: &&Solid| danger.is_on && (lands_safely || danger.moves());
-    let is_near = |danger: &&Solid| (danger.nearest_to(runner.at) - runner.at).magnitude() < NEAR;
-    let dangers: Vec<&Solid> = view.dangers.iter().filter(counts).chain(&view.thrown).filter(is_near).collect();
+    view.dangers.iter().filter(move |danger| danger.is_on && (lands_safely || danger.moves()) && is_near(danger, at))
+}
+
+fn is_near(danger: &Solid, at: Vec3) -> bool {
+    const NEAR: f32 = 8.0;
+    (danger.nearest_to(at) - at).magnitude() < NEAR
+}
+
+// The network ran on into lasers before which the instinct had stopped. As a rule it cannot break, on five maps with lasers 91.1
+// instead of 86.4 % of 1,194 fights are won, and 4.3 instead of 8.0 % end there without an enemy.
+pub fn ways_that_hurt(game: &Game, view: &View, seat: usize) -> [bool; 3] {
+    let runner = Runner::of(game, view, seat);
+    let dangers: Vec<&Solid> = dangers_around(view, seat, runner.at).collect();
+    if dangers.is_empty() {
+        return [false; 3];
+    }
+    let hurts = [0, LEFT, RIGHT].map(|across| [0, 1].map(|jumps| runner.seconds_until_harm(&dangers, [across, jumps])));
+    let hurts = hurts.map(|[running, jumping]| running.max(jumping) <= LOOKS_AHEAD_SECONDS);
+    if hurts.contains(&false) { hurts } else { [false; 3] }
+}
+
+pub fn dodge(game: &Game, view: &View, seat: usize, Choice(mut acts): Choice) -> Choice {
+    let runner = Runner::of(game, view, seat);
+    let thrown = view.thrown.iter().filter(|thrown| is_near(thrown, runner.at));
+    let dangers: Vec<&Solid> = dangers_around(view, seat, runner.at).chain(thrown).collect();
     let wish = [acts[ACROSS], acts[JUMPS]];
     let harm = |way: [u8; 2]| runner.seconds_until_harm(&dangers, way);
     if dangers.is_empty() || harm(wish) > LOOKS_AHEAD_SECONDS {
@@ -113,7 +133,7 @@ mod tests {
     use sf_physics::Form;
     use sf_physics::math::{Quat, Transform, Vec3, vec3};
 
-    use super::dodge;
+    use super::{dodge, ways_that_hurt};
     use crate::actions::Choice;
     use crate::instinct::LEFT;
     use crate::starts::Starts;
@@ -148,6 +168,17 @@ mod tests {
         assert!(acts[0] != LEFT && acts[3] == 0, "{acts:?}");
         view.dangers[0].is_on = false;
         assert_eq!(dodge(&game, &view, 0, runs), runs);
+    }
+
+    #[test]
+    fn a_way_into_a_beam_hurts_and_when_all_do_none_is_forbidden() {
+        let (game, mut view) = a_fight();
+        let from = hip(&game, 0).0;
+        assert_eq!(ways_that_hurt(&game, &view, 0), [false; 3]);
+        view.dangers = vec![beam(from + vec3(0.0, 0.0, 2.5), None)];
+        assert_eq!(ways_that_hurt(&game, &view, 0), [false, true, false]);
+        view.dangers = vec![beam(from, None)];
+        assert_eq!(ways_that_hurt(&game, &view, 0), [false; 3]);
     }
 
     #[test]
