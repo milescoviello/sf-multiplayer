@@ -3,7 +3,7 @@ use sf_characters::SetColorWhenDamaged;
 use sf_maps::draw::{Art, Mesh, Scene};
 
 use super::pieces::{Part, paint};
-use super::ribbons::flat;
+use super::ribbons::vertices_of;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex, in_a_byte};
 use super::uploads::Uploaded;
 use super::{Draw, Drawing, Gpu, RuntimeNumbers, sprite_properties_hash};
@@ -19,6 +19,7 @@ const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
 pub struct Player {
     pub limbs: Limbs,
     pub head: Vec3,
+    pub size_of_the_head: f32,
     pub color: [f32; 4],
     pub color_of_the_head: [f32; 4],
     pub material: usize,
@@ -123,12 +124,11 @@ impl Figures {
                 _ => (&own, player.color),
             };
             let places = drawing.upload(&[instance(Affine3A::IDENTITY, faded(color))]);
-            let middle = Vec3::new(0.0, outline.middle.y, outline.middle.x);
             draws.push(Draw {
-                data: self.numbers.data((ink.material, ink.queue), layer, middle),
+                data: self.numbers.data((ink.material, ink.queue), layer, outline.middle),
                 surface: Surface { shading: ink.shading, mirrored: false },
                 image: self.plain.clone(),
-                vertices: drawing.upload(&flat(&outline)),
+                vertices: drawing.upload(&vertices_of(&outline)),
                 indices: drawing.upload(&outline.triangles),
                 part: Part { indices: 0..outline.triangles.len() as u32 * 3, base_vertex: 0 },
                 places,
@@ -139,6 +139,7 @@ impl Figures {
 
     fn head(&self, drawing: &mut Drawing<'_>, player: &Player) -> Option<Draw> {
         let (shape, world) = self.head.as_ref().zip(self.figure.head_at(player.head))?;
+        let world = world * Affine3A::from_scale(Vec3::splat(player.size_of_the_head));
         let own = SetColorWhenDamaged { is_red: player.is_hurt };
         let [red, green, blue, alpha] = own.sprite_color(player.color_of_the_head);
         let color = [red, green, blue, alpha * player.fade_sprite.alpha].map(in_a_byte);

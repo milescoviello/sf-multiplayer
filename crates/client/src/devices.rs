@@ -44,6 +44,7 @@ pub struct Made {
     pub thing: Thing,
     pub root: Object,
     pub bodies: Vec<Option<Object>>,
+    pub lines_through: Option<Vec<Option<Vec3>>>,
     pub is_hurting: bool,
     pub size: f32,
     pub hole: Option<f32>,
@@ -66,6 +67,7 @@ impl Made {
             thing,
             root,
             bodies: vec![],
+            lines_through: None,
             is_hurting: false,
             size: 1.0,
             hole: None,
@@ -119,6 +121,7 @@ struct Shown {
     is_on: Option<Vec<bool>>,
     saw: Option<Saw>,
     world: Vec<Affine3A>,
+    lines_through: HashMap<usize, Vec3>,
     seen: Seen,
     is_hurting: bool,
     age: f32,
@@ -381,6 +384,7 @@ impl Devices {
                 saw: None,
                 seen: kind.sight.begin(&world, self.gravity, &mut self.random),
                 world: vec![],
+                lines_through: HashMap::new(),
                 is_hurting: false,
                 age: 0.0,
                 switched_on: vec![],
@@ -425,6 +429,8 @@ impl Devices {
             }
             shown.seen.step(&kind.sight, &world, seconds, obstacles);
             (shown.world, shown.is_hurting) = (world, made.is_hurting);
+            let through = made.lines_through.iter().flatten().zip(&kind.bodies);
+            shown.lines_through = through.filter_map(|(place, node)| Some((*node, (*place)?))).collect();
             for lit in lit.iter().filter(|lit| lit.device == made.id) {
                 let place = Affine3A::from_rotation_translation(facing(lit.toward), lit.at);
                 for spray in kind.sprays.get(lit.beam).into_iter().flatten() {
@@ -489,7 +495,8 @@ impl Devices {
         self.each().flat_map(|(kind, shown)| {
             let lines = kind.lines.iter().filter(|(node, _)| kind.is_shown(*node, shown));
             let lines = lines.map(|(_, look)| {
-                let at = |node: usize| shown.world[node].translation.into();
+                let now = |node: usize| shown.world[node].translation.into();
+                let at = |node: usize| shown.lines_through.get(&node).copied().unwrap_or_else(|| now(node));
                 let LineRenderer { positions: points, shared_material: material } =
                     SetLinePositions::from(look).update(look.material, shown.is_hurting, at);
                 let LineLook { corner_vertices, cap_vertices, width, .. } = *look;
@@ -503,9 +510,9 @@ impl Devices {
 #[cfg(test)]
 mod tests {
     use sf_characters::Source;
-    use sf_maps::CallAction;
-    use sf_maps::draw::{Amount, Node, OneShots, ParticleSystem, Particles, Scene, Voice};
+    use sf_maps::draw::{Amount, LineLook, Node, OneShots, ParticleSystem, Particles, Scene, Voice};
     use sf_maps::sound::{Bus, SoundId};
+    use sf_maps::{CallAction, Curve};
     use sf_physics::math::{Transform, Vec3, vec3};
     use sf_physics::unity::Object;
     use sf_stage::Happening;
@@ -674,6 +681,33 @@ mod tests {
         let skin = body.holding(at(vec3(0.0, -0.103, -1.175)).own());
         let follower = root.holding(at(root.inverse_point(body.place().position)).own());
         assert_eq!(devices.shown[&1].world[1..], [body, skin, follower].map(|object| matrix_of(&object)));
+    }
+
+    #[test]
+    fn the_line_of_a_snake_lags_behind_its_pieces_while_it_shrinks() {
+        let heavy = Node { mass: Some(1.0), ..node(Some(0), true) };
+        let skin = LineLook {
+            material: None,
+            hurt_material: None,
+            points: vec![],
+            through: vec![1],
+            width: 0.3,
+            width_along: Curve::default(),
+            corner_vertices: 0,
+            cap_vertices: 0,
+            layer: 0,
+            order: 0,
+        };
+        let scene = Scene { nodes: vec![node(None, true), heavy], lines: vec![(0, skin)], ..Scene::default() };
+        let thing = Thing::Made(Source::Effect(0));
+        let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
+        let root = at(vec3(0.0, 0.0, 0.0));
+        let made = Made { bodies: vec![Some(at(vec3(0.0, 0.0, -9.0)))], ..Made::new(1, thing, root) };
+        for (lines_through, expected) in [(None, -9.0), (Some(vec![Some(glam::vec3(0.0, 0.0, -10.0))]), -10.0)] {
+            devices.follow(&[Made { lines_through, ..made.clone() }], &[], 0.1, &Obstacles::default());
+            assert_eq!(devices.ribbons().next().expect("a line").points, [glam::vec3(0.0, 0.0, expected)]);
+            assert_eq!(devices.shown[&1].world[1].translation.z, -9.0);
+        }
     }
 
     #[test]

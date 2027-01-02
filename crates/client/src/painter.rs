@@ -375,6 +375,8 @@ impl Painter {
             materials.extend(scene.trails.iter().filter_map(|(_, trail)| trail.material));
             materials.extend(scene.lines.iter().flat_map(|(_, line)| [line.material, line.hurt_material]).flatten());
         }
+        let lines = weaponry.dropped.iter().flatten().flat_map(|scene| &scene.lines);
+        materials.extend(lines.filter_map(|(_, line)| line.material));
         looks.extend(effects.iter().flat_map(|scene| &scene.particles).map(|particles| &particles.look));
         looks.extend(weaponry.camera_rig.particles.iter().map(|particles| &particles.look));
         let props = Props::new(&self.gpu, &mut self.surfaces, art, &models);

@@ -299,6 +299,7 @@ impl Game {
         }
         self.time.manager_time = 1.0;
         self.brawl.shrink_what_goes_with_the_level(&mut self.stage);
+        self.happened.push(Happening::WhatGoesWithTheLevelShrinks);
         let Some(start) = &self.files.pack.start else { return };
         if let Some(scene) = self.brawl.levels.get_mut(&START) {
             for node in &start.under_the_manager {

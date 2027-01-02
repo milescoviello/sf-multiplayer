@@ -19,7 +19,7 @@ pub struct WeaponEvents {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct CalledPart {
+pub struct CalledPart {
     part: usize,
     is_active: bool,
     scale: Vec3,
@@ -68,12 +68,7 @@ impl WeaponEvents {
         let mut called: Vec<usize> = swing_event.iter().chain(&ready_to_shoot_event).map(|call| call.part()).collect();
         called.sort_unstable();
         called.dedup();
-        let called = called.into_iter().map(|part| {
-            let CharacterPart { active, scale, scripts, .. } = &parts[part];
-            let animation = scripts.iter().find(|script| script.script.name.as_ref() == "CodeAnimation");
-            let animation = animation.map(|script| code_animation(&script.values)).transpose()?;
-            Ok(CalledPart { part, is_active: *active, scale: Vec3::from_array(*scale), animation })
-        });
+        let called = called.into_iter().map(|part| CalledPart::read(parts, part));
         Ok(Self { swing_event, ready_to_shoot_event, parts: called.collect::<Result<_>>()? })
     }
 
@@ -82,24 +77,38 @@ impl WeaponEvents {
     }
 
     pub(crate) fn parts(&self) -> Vec<WeaponPart> {
-        let part = |CalledPart { part, is_active, scale, animation }: &CalledPart| {
-            let (has_started, is_awake) = (false, false);
-            let mut own = WeaponPart {
-                part: *part,
-                is_active: *is_active,
-                scale: *scale,
-                has_started,
-                is_awake,
-                animation: None,
-            };
-            own.animation = animation.as_ref().map(|animation| CodeAnimation::awake(animation, [1.0, 0.0], &mut own));
-            own
-        };
-        self.parts.iter().map(part).collect()
+        self.parts.iter().map(WeaponPart::new).collect()
+    }
+}
+
+impl CalledPart {
+    fn read(parts: &[CharacterPart], part: usize) -> Result<Self> {
+        let CharacterPart { active, scale, scripts, .. } = &parts[part];
+        let animation = scripts.iter().find(|script| script.script.name.as_ref() == "CodeAnimation");
+        let animation = animation.map(|script| code_animation(&script.values)).transpose()?;
+        Ok(Self { part, is_active: *active, scale: Vec3::from_array(*scale), animation })
+    }
+
+    pub(crate) fn animated(parts: &[CharacterPart], of: impl Iterator<Item = usize>) -> Result<Vec<Self>> {
+        let read = of.map(|part| Self::read(parts, part));
+        read.filter(|own| own.as_ref().map_or(true, |own| own.animation.is_some())).collect()
     }
 }
 
 impl WeaponPart {
+    pub(crate) fn new(CalledPart { part, is_active, scale, animation }: &CalledPart) -> Self {
+        let (has_started, is_awake) = (false, false);
+        let mut own =
+            Self { part: *part, is_active: *is_active, scale: *scale, has_started, is_awake, animation: None };
+        own.animation = animation.as_ref().map(|animation| CodeAnimation::awake(animation, [1.0, 0.0], &mut own));
+        own
+    }
+
+    pub(crate) fn on_enable(&mut self, frame: Frame, random: &mut UnityRandom) {
+        self.awake(random);
+        self.animate(|animation, own| animation.on_enable(frame, own));
+    }
+
     pub(crate) fn invoke(parts: &mut [Self], event: &[WeaponCall], frame: Frame, random: &mut UnityRandom) {
         for call in event {
             let Some(own) = parts.iter_mut().find(|own| own.part == call.part()) else { continue };
@@ -182,6 +191,42 @@ mod tests {
     use sf_stage::Frame;
 
     use super::{CalledPart, WeaponCall, WeaponEvents, WeaponPart};
+
+    #[test]
+    fn a_spike_grows_and_shrinks_in_a_time_of_its_own() {
+        let key = |time: f32, value: f32| Key { time, value, slope_in: 1.0, slope_out: 1.0 };
+        let breathes = sf_maps::CodeAnimation {
+            animates: AnimationType::Scale,
+            looping: true,
+            play_on_awake: true,
+            disables_object: false,
+            in_real_time: false,
+            axes: [true; 3],
+            curve: Curve { keys: vec![key(0.0, 0.0), key(1.0, 1.0)] },
+            duration: 0.5,
+            random_duration: 0.5,
+            multiplier: 1.0,
+            first_delay: 0.0,
+            loops: 0,
+            on_end: vec![],
+            synced: false,
+        };
+        let spike = CalledPart { part: 3, is_active: true, scale: vec3(2.0, 2.0, 2.0), animation: Some(breathes) };
+        let (mut own, mut random) = (WeaponPart::new(&spike), UnityRandom::new(5));
+        let frame = Frame::of(0.1);
+        own.on_enable(frame, &mut random);
+        let duration = 0.5 + UnityRandom::new(5).between(0.0, 0.5);
+        assert!((own.scale.x - 2.0 * 0.1 / duration).abs() < 1e-5, "{}", own.scale.x);
+        own.end_of_frame(frame);
+        let grown = own.scale.x;
+        assert!((grown - 2.0 * 0.2 / duration).abs() < 1e-5, "{grown}");
+        own.on_disable();
+        own.end_of_frame(frame);
+        assert_eq!(own.scale, spike.scale, "what is put away takes its own size again");
+        let drawn = random.state();
+        own.on_enable(frame, &mut random);
+        assert_eq!(random.state(), drawn, "the duration is drawn only once");
+    }
 
     #[test]
     fn a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready() {

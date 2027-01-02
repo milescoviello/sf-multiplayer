@@ -8,7 +8,7 @@ mod saw;
 use std::collections::BTreeMap;
 
 use sf_maps::UnityRandom;
-use sf_physics::math::Vec3;
+use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::Object;
 use sf_physics::{Balance, BodyId, Push, Scene};
 use sf_stage::{Added, Frame, Stage};
@@ -140,6 +140,7 @@ pub struct Fighter {
     pub(crate) frame: Frame,
     pub random_at_its_death: Option<UnityRandom>,
     pub held: Option<Held>,
+    pub hand_before_the_grab: Option<Transform>,
     pub(crate) is_held_still: bool,
     pub(crate) put_away: BTreeMap<usize, Held>,
     pub(crate) own_layer: u8,
@@ -156,7 +157,7 @@ pub struct Fighter {
     pub(crate) body_parts: Vec<BodyPart>,
     pub events: Vec<Event>,
     pub shakes: Vec<Vec3>,
-    pub(crate) holder: Object,
+    pub holder: Object,
 }
 
 pub(crate) fn weigh(scene: &mut Scene, body: BodyId) {
@@ -195,6 +196,7 @@ impl Fighter {
             frame: Frame::of(0.0),
             random_at_its_death: None,
             held: None,
+            hand_before_the_grab: None,
             is_held_still: false,
             put_away: BTreeMap::new(),
             own_layer: layer,
@@ -255,6 +257,7 @@ impl Fighter {
     ) {
         let Frame { seconds, .. } = frame;
         self.frame = frame;
+        self.hand_before_the_grab = None;
         if let Some(held) = &mut self.held {
             held.has_just_come_on = false;
             Weapon::begin_a_frame(held, anatomy, seconds);
@@ -306,7 +309,10 @@ impl Fighter {
 
     pub(super) fn end_of_frame(&mut self) {
         let frame = self.frame;
-        self.held.iter_mut().flat_map(|held| &mut held.parts).for_each(|part| part.end_of_frame(frame));
+        if let Some(held) = &mut self.held {
+            let spikes = held.saw.iter_mut().flat_map(|saw| &mut saw.spikes);
+            held.parts.iter_mut().chain(spikes).for_each(|part| part.end_of_frame(frame));
+        }
     }
 
     /// Unity updates what is switched on during the updates of a frame only from the next frame on.

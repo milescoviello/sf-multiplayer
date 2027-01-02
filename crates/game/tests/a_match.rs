@@ -65,6 +65,7 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     assert_eq!(
         run(&mut game, 30),
         [
+            Happening::WhatGoesWithTheLevelShrinks,
             Happening::MapSizeChanges { scale: 1.0 },
             Happening::MapIsThere { scene: 1 },
             Happening::OldMapLeaves,

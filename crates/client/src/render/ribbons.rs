@@ -19,9 +19,9 @@ pub struct Ribbons {
     numbers: RuntimeNumbers,
 }
 
-pub fn flat(outline: &Outline) -> Vec<Vertex> {
-    let corner = |(corner, place): (&Vec2, &Vec2)| Vertex {
-        position: [0.0, corner.y, corner.x],
+pub fn vertices_of(outline: &Outline) -> Vec<Vertex> {
+    let corner = |(corner, place): (&Vec3, &Vec2)| Vertex {
+        position: corner.to_array(),
         normal: [-1.0, 0.0, 0.0],
         color: [255; 4],
         uv: place.to_array(),
@@ -67,15 +67,14 @@ impl Ribbon {
         let rows = Mat4::IDENTITY.transpose().to_cols_array_2d();
         let rows = [rows[0], rows[1], rows[2]];
         let place = Instance { rows, color, emission, uv_scale_offset, metallic_cutoff_smoothness, is_batched: 0 };
-        let middle = Vec3::new(0.0, outline.middle.y, outline.middle.x);
         Some(Draw {
             data: self.material.map_or_else(
-                || RenderObjectData::without_a_material(queue, middle),
-                |material| numbers.data((material, queue), (0, 0), middle),
+                || RenderObjectData::without_a_material(queue, outline.middle),
+                |material| numbers.data((material, queue), (0, 0), outline.middle),
             ),
             surface: Surface { shading, mirrored: false },
             image: self.image.clone(),
-            vertices: drawing.upload(&flat(outline)),
+            vertices: drawing.upload(&vertices_of(outline)),
             indices: drawing.upload(&outline.triangles),
             part: Part { indices: 0..outline.triangles.len() as u32 * 3, base_vertex: 0 },
             places: drawing.upload(&[place]),

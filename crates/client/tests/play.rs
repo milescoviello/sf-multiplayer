@@ -12,6 +12,7 @@ use sf_client::devices::Devices;
 use sf_client::fight::{Fight, drawn};
 use sf_client::gestures::Gestures;
 use sf_client::inputs::Inputs;
+use sf_client::lines_of_weapons::LinesOfWeapons;
 use sf_client::link::{Link, Role, user_with_account};
 use sf_client::match_view::MapTurn;
 use sf_client::noises::{Noise, Sounding};
@@ -82,6 +83,7 @@ fn props() -> Props {
         materials: vec![0],
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(std::iter::empty(), 0, GRAVITY),
+        lines_of_weapons: LinesOfWeapons::new(&[], &[]),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
         announcer: None,
         talk: None,

@@ -6,7 +6,7 @@ kind = "look"
 name = "Frames of a recorded match"
 parts = ["the start room with two players", "a jump while the camera shakes", "a punch", "a hit and the winner's words",
   "the flight to the next map", "a map that slides in", "a map with its name", "a weapon that lies on a map",
-  "the second map"]
+  "the text of the join room as it is blown away", "the second map"]
 [section.group.proofs]
 "the start room with two players" = "crates/client/src/window.rs#fn go_through_a_match"
 "a jump while the camera shakes" = "crates/client/src/window.rs#fn go_through_a_match"
@@ -16,6 +16,7 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 "a map that slides in" = "crates/client/src/window.rs#fn go_through_a_match"
 "a map with its name" = "crates/client/src/window.rs#fn go_through_a_match"
 "a weapon that lies on a map" = "crates/client/src/window.rs#fn go_through_a_match"
+"the text of the join room as it is blown away" = "crates/client/src/online_room.rs#fn follow"
 "the second map" = "crates/client/src/window.rs#fn go_through_a_match"
 [section.group.compared_in]
 "the start room with two players" = ["frames/three-maps-60"]
@@ -26,7 +27,54 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 "a map that slides in" = ["frames/three-maps-340"]
 "a map with its name" = ["frames/three-maps-385", "frames/three-maps-420"]
 "a weapon that lies on a map" = ["frames/three-maps-700"]
+"the text of the join room as it is blown away" = ["frames/three-maps-236", "frames/three-maps-238", "frames/three-maps-240",
+  "frames/three-maps-242", "frames/three-maps-244", "frames/three-maps-246", "frames/three-maps-248"]
 "the second map" = ["frames/three-maps-1000"]
+
+[[section.group]]
+name = "Frames of every weapon in the hand, as it shoots and where it falls"
+parts = [
+  "the weapons 0 to 3", "the weapons 4 to 7", "the weapons 8 to 11", "the weapons 12 to 15", "the weapons 16 to 19",
+  "the weapons 20 to 23", "the weapons 24 to 27", "the weapons 28 to 31", "the weapons 32 to 35",
+  "the weapons 36 to 39", "the weapons 40 to 43", "the weapons 44 to 47", "the weapons 48 to 51",
+  "the weapons 52 to 55", "the weapons 56 to 59", "the weapons 60 to 63", "the weapon 64",
+]
+[section.group.proofs]
+"the weapons 0 to 3" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 4 to 7" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 8 to 11" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 12 to 15" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 16 to 19" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 20 to 23" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 24 to 27" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 28 to 31" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 32 to 35" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 36 to 39" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 40 to 43" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 44 to 47" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 48 to 51" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 52 to 55" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 56 to 59" = "crates/client/src/fight.rs#fn in_hands"
+"the weapons 60 to 63" = "crates/client/src/fight.rs#fn in_hands"
+"the weapon 64" = "crates/client/src/fight.rs#fn in_hands"
+[section.group.compared_in]
+"the weapons 0 to 3" = ["frames/every-weapon-00-to-03-*"]
+"the weapons 4 to 7" = ["frames/every-weapon-04-to-07-*"]
+"the weapons 8 to 11" = ["frames/every-weapon-08-to-11-*"]
+"the weapons 12 to 15" = ["frames/every-weapon-12-to-15-*"]
+"the weapons 16 to 19" = ["frames/every-weapon-16-to-19-*"]
+"the weapons 20 to 23" = ["frames/every-weapon-20-to-23-*"]
+"the weapons 24 to 27" = ["frames/every-weapon-24-to-27-*"]
+"the weapons 28 to 31" = ["frames/every-weapon-28-to-31-*"]
+"the weapons 32 to 35" = ["frames/every-weapon-32-to-35-*"]
+"the weapons 36 to 39" = ["frames/every-weapon-36-to-39-*"]
+"the weapons 40 to 43" = ["frames/every-weapon-40-to-43-*"]
+"the weapons 44 to 47" = ["frames/every-weapon-44-to-47-*"]
+"the weapons 48 to 51" = ["frames/every-weapon-48-to-51-*"]
+"the weapons 52 to 55" = ["frames/every-weapon-52-to-55-*"]
+"the weapons 56 to 59" = ["frames/every-weapon-56-to-59-*"]
+"the weapons 60 to 63" = ["frames/every-weapon-60-to-63-*"]
+"the weapon 64" = ["frames/every-weapon-64-*"]
 
 [[section.group]]
 name = "Frames of the menu"

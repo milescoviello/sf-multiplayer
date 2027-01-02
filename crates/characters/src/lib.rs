@@ -193,7 +193,7 @@ pub use step_controller::StepController;
 pub use thrown_weapon::{Hit, Outcome, Struck, ThrownWeapon};
 pub use value_animation::{ValueAnimation, ValueCurve};
 pub use weapon::{NetworkShot, Weapon};
-pub use weapon_events::{WeaponEvents, WeaponPart};
+pub use weapon_events::{CalledPart, WeaponEvents, WeaponPart};
 pub use weapon_pick_up::{PickedUp, WeaponPickUp};
 pub use wings::Wings;
 pub use zones::{Effect, Reach, Trigger, Zone};

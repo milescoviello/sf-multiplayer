@@ -850,6 +850,28 @@ mod tests {
     }
 
     #[test]
+    fn where_the_hand_was_is_known_only_in_the_frame_in_which_it_goes_to_its_weapon() {
+        let (mut brawl, mut stage) = with_a_gun();
+        brawl.fighters[0].fighting.grabs.clear();
+        let hand = brawl.fighters[0].body(Limb::RightHand);
+        let out_of_reach = Transform { position: vec3(0.0, 0.0, 50.0), rotation: Quat::IDENTITY };
+        stage.scene.place(hand, &out_of_reach);
+        brawl.hand_over(&mut stage, 0, SWORD);
+        let moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
+        brawl.every_frame(&mut stage, moment);
+        assert!(brawl.fighters[0].hand_before_the_grab.is_none(), "the hand still reaches");
+        let sword = brawl.fighters[0].held.as_ref().expect("the sword").body();
+        let mut beside = stage.scene.bodies[sword].pose();
+        beside.position.z += 0.25;
+        stage.scene.place(hand, &beside);
+        brawl.every_frame(&mut stage, moment);
+        assert_eq!(brawl.fighters[0].hand_before_the_grab.map(|before| before.position), Some(beside.position));
+        assert_ne!(stage.scene.place_of_the_object(hand).position, beside.position);
+        brawl.every_frame(&mut stage, moment);
+        assert!(brawl.fighters[0].hand_before_the_grab.is_none());
+    }
+
+    #[test]
     fn a_gun_that_is_held_still_stays_where_slow_motion_showed_it_last() {
         let (mut brawl, mut stage) = with_a_gun();
         let anatomy = brawl.anatomy.clone();

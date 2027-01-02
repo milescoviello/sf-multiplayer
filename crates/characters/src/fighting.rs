@@ -418,11 +418,16 @@ impl Fighting {
         began: &Range<u64>,
     ) {
         let mut grabs = std::mem::take(&mut fighter.fighting.grabs);
+        let (waiting, hand) = (grabs.len(), fighter.body(Limb::RightHand));
+        let before = (waiting > 0).then(|| stage.scene.place_of_the_object(hand));
         grabs.retain_mut(|grab| {
             !began.contains(&grab.began)
                 || std::mem::take(&mut grab.waits_for_the_next_frame)
                 || Self::grab_weapon(fighter, anatomy, stage, seconds)
         });
+        if grabs.len() < waiting {
+            fighter.hand_before_the_grab = before;
+        }
         fighter.fighting.grabs = grabs;
     }
 

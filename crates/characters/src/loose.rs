@@ -86,6 +86,10 @@ impl Empty {
         Vec3::from_array(self.tree.nodes[0].scale)
     }
 
+    pub fn scale_before_it_shrank(&self) -> Option<Vec3> {
+        self.shrinks.as_ref().and_then(ShrinkOverTime::scale_before)
+    }
+
     pub fn bodies(&self) -> impl Iterator<Item = (&str, BodyId)> {
         named(&self.tree, &self.added)
     }
@@ -117,6 +121,10 @@ impl Loose {
 
     pub fn scale(&self) -> Vec3 {
         Vec3::from_array(self.tree.nodes[0].scale)
+    }
+
+    pub fn scale_before_it_shrank(&self) -> Option<Vec3> {
+        self.shrinks.as_ref().and_then(ShrinkOverTime::scale_before)
     }
 
     pub fn rotor(&self) -> Option<Local> {

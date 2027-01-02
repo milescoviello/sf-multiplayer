@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: weapons, snakes and the text of the join room look right
+
+- A bow on the ground keeps its string, and the spikes of the Halloween saw move.
+- Snakes and bows stay in one piece while they shrink at the end of a round. The body of a snake slid away from its head.
+- The copies a player leaves when it blinks fade from the first frame on, and their heads shrink when the round ends.
+- Trails of shots are no longer covered by the hand that fired them, and an arm does not jump ahead for a frame when the
+  hand goes to a weapon.
+- When the first map comes, the text "press every button to join" shoots off to the side. It vanished at once before.
+
 ## 2027-01-02: mouse and keyboard in the menus of the level editor
 
 - In the level editor of the client without Unity a click puts the caret into the name of the level, a drag selects, also
