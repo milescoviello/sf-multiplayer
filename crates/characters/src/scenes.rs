@@ -108,7 +108,9 @@ impl Brawl {
                 Thing::Device(id) => self.devices.get_mut(&id).map(|device| &mut device.level),
                 Thing::Level(id) => self.levels.get_mut(&id),
             };
-            level.into_iter().for_each(|level| level.remove_what_leaves(stage));
+            if let Some(level) = level {
+                level.remove_what_leaves(stage);
+            }
         }
     }
 

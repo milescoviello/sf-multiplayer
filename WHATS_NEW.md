@@ -13,6 +13,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Who leans on a pillar of lava slides as in the game while the lava under it grows.
 - The camera shakes the same to the last digit when a weapon and the crate it hits both shake it.
 - Weapons that are left when a map ends vanish in the order of the game, so the crates of the next map fall the same way.
+- A windmill keeps its turn to the last digit while its map slides away.
 
 ## 2027-01-01: the level editor opens in the client
 

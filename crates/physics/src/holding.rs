@@ -157,6 +157,11 @@ impl Scene {
         self.bodies[body].sleep.asleep && !self.settling.contains_key(&body)
     }
 
+    /// The engine counts a held body as asleep again after the first step in which nothing moved or woke it.
+    pub(crate) fn was_left_alone(&self, body: BodyId) -> bool {
+        self.bodies[body].is_kinematic && self.settling.get(&body) != Some(&SETTLES_FOR_STEPS)
+    }
+
     /// The engine also wakes a held body when a script sets its speed.
     pub fn set_velocity(&mut self, body: BodyId, velocity: Vec3) {
         self.bodies[body].velocity = velocity;

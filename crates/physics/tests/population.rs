@@ -842,6 +842,27 @@ fn a_held_body_pushes_with_its_own_speed() {
 }
 
 #[test]
+fn a_held_body_that_was_led_is_left_alone_in_the_next_step() {
+    let off_center = Balance::of(20.0, [(&Form::Box { half: HALF }, at(0.3, 0.2))]);
+    for sixteenths in 1_u8..16 {
+        let (sin, cos) = (f32::from(sixteenths) * std::f32::consts::PI / 16.0).sin_cos();
+        let (turned, up) = (Quat { x: sin * 0.6, y: sin * 0.8, z: 0.0, w: cos }, vec3(0.0, -4.5, 7.3));
+        let mut scene = Scene::new(Settings::default());
+        let wheel = crate_at(&mut scene, 0.0, 0.0);
+        scene.bodies[wheel].set_balance(&off_center);
+        scene.bodies[wheel].locks.movement = [true, false, false];
+        scene.place(wheel, &Transform { position: up, rotation: pose_rotation(turned) });
+        scene.set_kinematic(wheel, true);
+        scene.lead(wheel, up * 1.37);
+        let places = [(); 2].map(|()| {
+            run(&mut scene, 1);
+            scene.bodies[wheel].pose()
+        });
+        assert_eq!(places[0], places[1], "{sixteenths}");
+    }
+}
+
+#[test]
 fn a_held_body_stays_on_its_locked_axes_when_it_is_led() {
     let mut scene = Scene::new(Settings::default());
     let own = crate_at(&mut scene, 0.0, 0.5);
