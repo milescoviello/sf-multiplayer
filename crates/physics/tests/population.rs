@@ -266,17 +266,18 @@ fn a_pair_starts_with_the_older_body_whichever_shape_came_first() {
 #[test]
 fn the_highest_number_is_counted_back_and_not_kept_as_a_free_one() {
     let mut scene = Scene::new(Settings::default());
-    let [highest, _stays, lowest] = [(); 3].map(|()| scene.take_a_number());
-    scene.give_numbers_back([lowest, highest]);
+    let [highest, _stays, lowest] = [(); 3].map(|()| scene.add_a_passing_body());
+    let number = lowest.number;
+    [lowest, highest].into_iter().for_each(|body| scene.remove_a_passing_body(body));
     run(&mut scene, 1);
-    assert_eq!([(); 2].map(|()| scene.take_a_number()), [lowest, lowest - 1]);
+    assert_eq!([(); 2].map(|()| scene.add_a_passing_body().number), [number, number - 1]);
 }
 
 #[test]
 fn a_pair_starts_with_the_body_whose_number_is_higher_also_when_both_come_back() {
     let mut scene = Scene::new(Settings::default());
-    let [one, other, _stays_in_use] = [(); 3].map(|()| scene.take_a_number());
-    scene.give_numbers_back([one, other]);
+    let [one, other, _stays_in_use] = [(); 3].map(|()| scene.add_a_passing_body());
+    [one, other].into_iter().for_each(|body| scene.remove_a_passing_body(body));
     run(&mut scene, 1);
     let starts_with_the_lower_crate = |scene: &mut Scene| {
         let [lower, upper] = [0.0, 0.99].map(|y| crate_at(scene, 0.0, y));
@@ -323,9 +324,10 @@ fn bodies_elsewhere_keep_a_number_each_and_give_that_of_their_collider_back() {
     scene.number_from_zero();
     scene.count_bodies_elsewhere(2);
     scene.number_the_bodies_elsewhere();
-    let before = scene.take_a_number();
+    let before = scene.add_a_passing_body().number;
     run(&mut scene, 1);
-    assert_eq!([before, scene.take_a_number(), scene.take_a_number(), scene.take_a_number()], [4, 2, 0, 5]);
+    assert_eq!(before, 4);
+    assert_eq!([(); 3].map(|()| scene.add_a_passing_body().number), [2, 0, 5]);
 }
 
 #[test]

@@ -12,6 +12,12 @@ pub type ShapeId = usize;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct JointId(pub(crate) usize);
 
+#[derive(Debug)]
+pub struct PassingBody {
+    node: usize,
+    pub number: usize,
+}
+
 /// A body that comes later takes the number of one that is gone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BodyReference {
@@ -52,18 +58,14 @@ impl Scene {
         self.reach.continuous.insert(body);
     }
 
-    pub fn take_a_number(&mut self) -> usize {
-        self.numbers.take()
+    pub fn add_a_passing_body(&mut self) -> PassingBody {
+        PassingBody { node: self.groups.take_a_passing_place(), number: self.numbers.take() }
     }
 
-    /// The engine frees the place of a body only in the next step, also when the body is gone before that.
-    pub fn number_of_a_passing_body(&mut self) -> usize {
-        self.groups.take_a_place_until_the_next_step();
-        self.take_a_number()
-    }
-
-    pub fn give_numbers_back(&mut self, numbers: impl IntoIterator<Item = usize>) {
-        self.leaving_numbers.extend(numbers);
+    /// The engine frees the place and the number of a body only in the next step, in the order in which the bodies went.
+    pub fn remove_a_passing_body(&mut self, PassingBody { node, number }: PassingBody) {
+        self.groups.leave_a_passing_place(node);
+        self.leaving_numbers.push(number);
     }
 
     pub fn put_the_numbers_off(&mut self, shapes: impl DoubleEndedIterator<Item = ShapeId>) {
