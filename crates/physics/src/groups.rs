@@ -153,7 +153,7 @@ pub struct Groups {
     nodes: Ids,
     nodes_until: usize,
     node_of: Vec<usize>,
-    passing_nodes: Vec<usize>,
+    passing_nodes: Vec<(usize, usize)>,
     by_id: BTreeMap<usize, Group>,
     listed_last: BTreeSet<usize>,
     fell_apart: BTreeSet<usize>,
@@ -220,8 +220,8 @@ impl Groups {
         self.take_a_node()
     }
 
-    pub fn leave_a_passing_place(&mut self, node: usize) {
-        self.passing_nodes.push(node);
+    pub fn leave_a_passing_place(&mut self, node: usize, bodies_gone_before: usize) {
+        self.passing_nodes.push((bodies_gone_before, node));
     }
 
     fn take_a_node(&mut self) -> usize {
@@ -270,8 +270,13 @@ impl Groups {
     pub fn remove_bodies(&mut self, bodies: &[usize]) {
         let passing = std::mem::take(&mut self.passing_nodes);
         self.taken -= bodies.len() + passing.len();
-        let leaving = bodies.iter().map(|body| self.node_of[*body]);
-        leaving.chain(passing).for_each(|node| self.nodes.give_back(node));
+        let passing = passing.into_iter().map(|(before, node)| ((before, false), node));
+        let own = bodies.iter().enumerate().map(|(turn, body)| ((turn, true), self.node_of[*body]));
+        let mut leaving: Vec<((usize, bool), usize)> = passing.chain(own).collect();
+        leaving.sort_by_key(|(turn, _)| *turn);
+        for (_, node) in leaving {
+            self.nodes.give_back(node);
+        }
         let mut empty = BTreeSet::new();
         self.unplaced.retain(|body| !bodies.contains(body));
         for body in bodies {
@@ -767,6 +772,19 @@ mod tests {
         groups.add_body(1);
         groups.connect(&[]);
         assert_eq!(groups.of_body, [0, 1, 2]);
+    }
+
+    #[test]
+    fn places_come_back_in_the_order_in_which_bodies_and_copies_left() {
+        let mut groups = groups(2, &[]);
+        let [first, second, third] = [(); 3].map(|()| groups.take_a_passing_place());
+        for (place, bodies_gone_before) in [(first, 0), (second, 1), (third, 2)] {
+            groups.leave_a_passing_place(place, bodies_gone_before);
+        }
+        let of_bodies = [groups.node_of[0], groups.node_of[1]];
+        groups.remove_bodies(&[0, 1]);
+        let again = [(); 5].map(|()| groups.take_a_passing_place());
+        assert_eq!(again, [third, of_bodies[1], second, of_bodies[0], first]);
     }
 
     #[test]

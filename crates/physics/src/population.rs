@@ -74,7 +74,7 @@ impl Scene {
 
     /// The engine frees the place and the number of a body only in the next step, in the order in which the bodies went.
     pub fn remove_a_passing_body(&mut self, PassingBody { node, number }: PassingBody) {
-        self.groups.leave_a_passing_place(node);
+        self.groups.leave_a_passing_place(node, self.leaving_bodies.len());
         self.leaving_numbers.push(number);
     }
 
