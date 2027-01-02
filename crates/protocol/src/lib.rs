@@ -3,6 +3,7 @@ pub mod control;
 pub mod msg;
 pub mod p2p;
 pub mod packet;
+pub mod reliable;
 pub mod steam_id;
 pub mod wire;
 

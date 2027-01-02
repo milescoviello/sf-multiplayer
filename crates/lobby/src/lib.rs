@@ -16,6 +16,7 @@ mod sending;
 mod sessions;
 mod settings;
 mod snapshot;
+mod streams;
 mod weapons;
 
 pub use lobby::{Datagram, Lobby, Moment};

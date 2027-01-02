@@ -36,6 +36,11 @@ use sf_world::GameFiles;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode as Pressed;
 
+#[path = "play/line.rs"]
+mod line;
+
+use line::Line;
+
 const GRAVITY: f32 = -20.0;
 const FRAME: f32 = 1.0 / 60.0;
 const TIMES_REAL_TIME: f32 = 3.0;
@@ -215,6 +220,64 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
         }
         std::thread::sleep(Duration::from_secs_f32(FRAME));
     }
+}
+
+#[derive(Debug, Default, PartialEq)]
+struct Seen {
+    maps: Vec<u32>,
+    deaths: [u32; 2],
+    is_dead: [bool; 2],
+}
+
+impl Seen {
+    fn look(&mut self, client: &Client, turn: Option<MapTurn>) {
+        self.maps.extend(turn.and_then(|turn| if let MapTurn::Load(level) = turn { Some(level) } else { None }));
+        for slot in [0, 1] {
+            let is_dead = Fight::of(&client.game).fighter(slot as u8).is_some_and(|fighter| fighter.info.is_dead);
+            self.deaths[slot] += u32::from(is_dead && !self.is_dead[slot]);
+            self.is_dead[slot] = is_dead;
+        }
+    }
+}
+
+#[test]
+fn two_players_on_bad_lines_see_the_same_deaths_and_go_over_the_same_maps() {
+    const ROUNDS: usize = 4;
+    const FRAMES_NOBODY_IS_HURT_AFTER_A_SPAWN: usize = 60;
+    const FAR: Line =
+        Line { delay: Duration::from_millis(50), jitter: Duration::from_millis(20), lost_percent: 5.0, seed: 22 };
+    const NEAR: Line = Line { delay: Duration::from_millis(5), jitter: Duration::from_millis(5), seed: 11, ..FAR };
+    let running = Running::new("players = 2, record = false");
+    let server = running.server.address().expect("a bound port");
+    let mut players = Vec::new();
+    for (line, account) in [(NEAR, 1001), (FAR, 1002)] {
+        let address = line.to(server).expect("a line");
+        players.push(running.join_at(address, "MAIN", account, Role::Plays));
+        let seats = players.len() as u8;
+        wait_until(&mut players, |players| {
+            players.iter().all(|player| (0..seats).all(|slot| Fight::of(&player.game).neck(slot).is_some()))
+        });
+    }
+    let mut seen = [Seen::default(), Seen::default()];
+    for round in 0..ROUNDS {
+        let loser = round % 2;
+        (0..FRAMES_NOBODY_IS_HURT_AFTER_A_SPAWN).for_each(|_| step_all(&mut players));
+        let end = Instant::now() + LONGER_THAN_A_BUSY_MACHINE_TAKES;
+        while seen.iter().any(|own| own.maps.len() <= round) || !players.iter().all(|player| player.is_fight_on()) {
+            assert!(Instant::now() < end, "round {round} never ended: {seen:?}");
+            if seen[loser].maps.len() == round && !seen[loser].is_dead[loser] {
+                let player = players[loser].game.controller_handler.player_with_id(loser).expect("a player").fighter;
+                players[loser].game.hurt(player, 500.0, None);
+            }
+            for (player, seen) in players.iter_mut().zip(&mut seen) {
+                let turn = player.step(FRAME).expect("a working socket");
+                seen.look(player, turn);
+            }
+            std::thread::sleep(Duration::from_secs_f32(FRAME / TIMES_REAL_TIME));
+        }
+    }
+    assert_eq!(seen[0], seen[1]);
+    assert_eq!(seen[0].deaths, [2, 2]);
 }
 
 fn step_all(clients: &mut [Client]) {

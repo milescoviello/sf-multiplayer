@@ -26,8 +26,8 @@ open = ["invites"]
 
 [[section.group]]
 name = "Connection"
-parts = ["leaving and reconnecting", "watching a match"]
-open = ["two players in sync on fast and slow connections"]
+parts = ["leaving and reconnecting", "watching a match", "two players in sync on fast and slow connections"]
 [section.group.proofs]
 "leaving and reconnecting" = "test:coming_back_takes_the_same_seat"
 "watching a match" = "test:a_client_that_only_watches_leaves_the_player_seats_free"
+"two players in sync on fast and slow connections" = "test:two_players_on_bad_lines_see_the_same_deaths_and_go_over_the_same_maps"

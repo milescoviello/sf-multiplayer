@@ -17,6 +17,7 @@ use crate::rounds::Round;
 use crate::sessions::Strangers;
 use crate::settings::Settings;
 use crate::snapshot::SnapshotClock;
+use crate::streams::Streams;
 use crate::weapons::{DropTimer, WeaponBag};
 
 pub const OPERATOR: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED), 0);
@@ -44,6 +45,7 @@ pub struct Lobby {
     pub(crate) unix: u32,
     pub(crate) clients: Clients,
     pub(crate) outgoing: Vec<Datagram>,
+    pub(crate) streams: Streams,
     pub(crate) round: Round,
     pub(crate) rotation: Rotation,
     pub(crate) score: Score,
@@ -73,6 +75,7 @@ impl Lobby {
             unix: 0,
             clients: Clients::default(),
             outgoing: vec![],
+            streams: Streams::default(),
             round: Round::default(),
             rotation: Rotation::new(&settings, &files.pack)?,
             score: Score::default(),
@@ -143,10 +146,20 @@ impl Lobby {
         self.tick_equalizer();
         self.tick_weapon_drops();
         self.tick_world();
+        self.tick_streams();
     }
 
     pub fn receive(&mut self, moment: Moment, from: SocketAddr, datagram: &[u8]) {
         self.at(moment);
+        let Some(packet) = Packet::parse(datagram) else { return };
+        match packet.kind {
+            MsgType::RELIABLE => self.receive_in_order(from, packet.body),
+            MsgType::RELIABLE_HEARD => self.streams.was_heard(self.now, from, packet.body),
+            _ => self.receive_one(from, datagram),
+        }
+    }
+
+    pub(crate) fn receive_one(&mut self, from: SocketAddr, datagram: &[u8]) {
         let Some(packet) = Packet::parse(datagram) else { return };
         if self.guards.exceeds_limits(self.now, from, packet.kind) && self.settings.enforce_checks {
             return;
@@ -255,6 +268,7 @@ impl Lobby {
         let oldest = self.now - CLIENT_TIMEOUT;
         self.guards.forget_before(oldest);
         let gone = self.clients.take_where(|client| client.last_seen < oldest);
+        self.streams.forget_strangers_before(oldest, |address| self.clients.at(address).is_some());
         self.departed(gone);
     }
 

@@ -70,6 +70,8 @@ message_types! {
     SESSION_TOKEN = 50,
     GAME_HELLO = 51,
     SESSION_UNKNOWN = 52,
+    RELIABLE = 53,
+    RELIABLE_HEARD = 54,
     LERP_PLAYER = 56,
     COLOR_CHANGED = 57,
 }
@@ -77,6 +79,22 @@ message_types! {
 impl MsgType {
     /// The stock game reuses the snapshot's number on the game socket, client to server only.
     pub const CLIENT_LEFT: Self = Self::WORLD_STATE_SNAPSHOT;
+
+    /// What the game sends as unreliable, and what the server says again all the time.
+    pub fn may_be_lost(self) -> bool {
+        matches!(
+            self,
+            Self::PING
+                | Self::PING_RESPONSE
+                | Self::PLAYER_UPDATE
+                | Self::OBJECT_UPDATE
+                | Self::MAP_INFO_SYNC
+                | Self::WORLD_STATE_SNAPSHOT
+                | Self::PLAYER_PINGS
+                | Self::SESSION_TOKEN
+                | Self::SESSION_UNKNOWN
+        )
+    }
 
     pub fn is_plugin_socket(self) -> bool {
         matches!(

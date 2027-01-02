@@ -1,5 +1,5 @@
 use std::error::Error;
-use std::net::{SocketAddr, UdpSocket};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -18,46 +18,14 @@ use sf_world::GameFiles;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
+#[path = "../tests/play/line.rs"]
+mod line;
+
+use line::Line;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const FRAME: Duration = Duration::from_micros(16_667);
-
-#[derive(Clone, Copy)]
-struct Line {
-    delay: Duration,
-    jitter: Duration,
-    lost_percent: f32,
-    seed: u64,
-}
-
-impl Line {
-    fn to(self, server: SocketAddr) -> Result<SocketAddr> {
-        const LARGEST_DATAGRAM: usize = 65_536;
-        let socket = UdpSocket::bind("127.0.0.1:0")?;
-        socket.set_read_timeout(Some(Duration::from_millis(1)))?;
-        let address = socket.local_addr()?;
-        thread::spawn(move || {
-            let mut random = fastrand::Rng::with_seed(self.seed);
-            let mut buffer = vec![0; LARGEST_DATAGRAM];
-            let (mut client, mut on_the_way) = (None, Vec::new());
-            loop {
-                if let Ok((count, from)) = socket.recv_from(&mut buffer) {
-                    client = if from == server { client } else { Some(from) };
-                    let to = if from == server { client } else { Some(server) };
-                    if let Some(to) = to.filter(|_| random.f32() * 100.0 >= self.lost_percent) {
-                        let arrives_at = Instant::now() + self.delay + self.jitter.mul_f32(random.f32());
-                        on_the_way.push((arrives_at, to, buffer[..count].to_vec()));
-                    }
-                }
-                let now = Instant::now();
-                for (_, to, datagram) in on_the_way.extract_if(.., |(arrives_at, ..)| *arrives_at <= now) {
-                    let _ = socket.send_to(&datagram, to);
-                }
-            }
-        });
-        Ok(address)
-    }
-}
 
 struct Player {
     online: Online,
