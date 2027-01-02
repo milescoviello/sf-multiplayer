@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: bots keep out of lasers that pause
+
+- On one map the lasers go off for a second and come back. Bots ran through and burnt in every third fight there. They keep away from
+  them now and win 97 instead of 62 % on that map.
+
 ## 2027-01-02: nearly every recorded fight is the game's to the last digit
 
 - 20 of the 23 recorded fights with weapons on the maps of all ten worlds are the same in every bit. One more differs only in its

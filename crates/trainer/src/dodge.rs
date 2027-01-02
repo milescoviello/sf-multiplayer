@@ -151,6 +151,17 @@ mod tests {
     }
 
     #[test]
+    fn a_beam_that_goes_off_for_a_moment_still_counts_and_one_that_was_never_on_does_not() {
+        let (game, mut view) = a_fight();
+        view.dangers = vec![beam(hip(&game, 0).0 + vec3(0.0, 0.0, 2.5), None); 2];
+        view.dangers[1].is_on = false;
+        let mut later = view.clone();
+        later.dangers[0].is_on = false;
+        later.follow(&view, 0.03);
+        assert_eq!([later.dangers[0].is_on, later.dangers[1].is_on], [true, false]);
+    }
+
+    #[test]
     fn whoever_stands_goes_out_of_the_way_of_a_beam_that_sweeps_but_not_of_one_that_stands() {
         let (game, mut view) = a_fight();
         let from = hip(&game, 0).0;
