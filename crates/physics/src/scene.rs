@@ -189,6 +189,8 @@ pub struct Scene {
     pub(crate) fixed_numbers: BTreeMap<usize, usize>,
     pub(crate) leaving_numbers: Vec<usize>,
     pub(crate) shape_ids: Ids,
+    pub(crate) shape_numbers: Vec<usize>,
+    pub(crate) free_shape_numbers: Ids,
     pub(crate) shapes_made: usize,
     pub(crate) shapes_made_as: Vec<usize>,
     pub(crate) reach: Reach,
@@ -203,6 +205,7 @@ pub struct Scene {
     pub(crate) are_shapes_here: Vec<bool>,
     pub(crate) leaving_bodies: Vec<BodyId>,
     pub(crate) leaving_shapes: Vec<ShapeId>,
+    pub(crate) leaving_shape_numbers: Vec<usize>,
     pub(crate) lost: Vec<Hold>,
     parted: Vec<[BodyId; 2]>,
     pub(crate) met_early: Vec<Early>,
@@ -253,6 +256,8 @@ impl Scene {
             fixed_numbers: BTreeMap::new(),
             leaving_numbers: vec![],
             shape_ids: Ids::default(),
+            shape_numbers: vec![],
+            free_shape_numbers: Ids::default(),
             shapes_made: 0,
             shapes_made_as: vec![],
             reach: Reach::default(),
@@ -267,6 +272,7 @@ impl Scene {
             are_shapes_here: vec![],
             leaving_bodies: vec![],
             leaving_shapes: vec![],
+            leaving_shape_numbers: vec![],
             lost: vec![],
             parted: vec![],
             met_early: vec![],
@@ -304,7 +310,7 @@ impl Scene {
         let hanging = self.hanging();
         let held = self.locked_centers();
         let misplaced = self.places_from_the_center_before();
-        self.new_shapes.sort_unstable();
+        self.new_shapes.sort_unstable_by_key(|shape| self.shape_numbers[*shape]);
         let created = std::mem::take(&mut self.new_shapes);
         let early = std::mem::take(&mut self.met_early);
         self.number_who_was_woken();

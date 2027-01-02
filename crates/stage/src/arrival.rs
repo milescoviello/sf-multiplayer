@@ -1,8 +1,9 @@
-use sf_maps::{Node, Part, Tree};
+use sf_maps::{Collider, Node, Part, Tree};
 use sf_physics::math::{Quat, Vec3};
 use sf_physics::unity::Object;
 use sf_physics::{Scene, Shown};
 
+use crate::hierarchy::from_the_leaves;
 use crate::level::{Frame, Level};
 use crate::{Stage, is_under, local};
 
@@ -150,7 +151,10 @@ impl Level {
                 let body = stage.scene.add_a_passing_body();
                 match self.is_active(node) {
                     true => bodies.push(body),
-                    false => stage.scene.remove_a_passing_body(body),
+                    false => {
+                        stage.scene.remove_a_passing_body(body);
+                        stage.scene.pass_shapes(&self.passing_colliders(node));
+                    }
                 }
             }
             let mut copy = Self::copied(stage, &copy, self.luck.clone());
@@ -165,6 +169,28 @@ impl Level {
             stage.scene.number_the_fixed(copy.added.shapes());
             copy.late_update(stage, seconds);
         }
+    }
+
+    /// A copy makes its colliders in the order of the file and loses them in that of the tree: for each that goes, when it
+    /// came.
+    fn passing_colliders(&self, top: usize) -> Vec<usize> {
+        let nodes = &self.tree.nodes;
+        let is_on = |node: &usize| {
+            let parent = |node: &usize| nodes[*node].parent.map(|parent| parent as usize);
+            std::iter::successors(Some(*node), parent).take_while(|node| *node != top).all(|node| nodes[node].active)
+        };
+        let order = |part: &Part| match part {
+            Part::Collider(Collider { enabled: true, file_order, .. }) => Some(*file_order),
+            _ => None,
+        };
+        let as_they_go: Vec<_> = from_the_leaves(nodes, &self.added.ranks, top)
+            .into_iter()
+            .filter(is_on)
+            .flat_map(|node| nodes[node].parts.iter().filter_map(order))
+            .collect();
+        let mut as_they_come = as_they_go.clone();
+        as_they_come.sort_unstable();
+        as_they_go.iter().filter_map(|order| as_they_come.iter().position(|came| came == order)).collect()
     }
 
     /// The copy has the joints too until the end of the frame, and the engine takes both bodies of a new joint to where

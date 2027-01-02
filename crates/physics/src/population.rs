@@ -30,6 +30,7 @@ impl Scene {
         self.bodies_elsewhere = count;
         self.groups.add_bodies_elsewhere(count);
         self.shape_ids.use_up_freed(count);
+        self.free_shape_numbers.use_up_freed(count);
     }
 
     pub fn count_bodies_elsewhere_behind(&mut self, gone: usize, count: usize) {
@@ -60,6 +61,13 @@ impl Scene {
 
     pub fn add_a_passing_body(&mut self) -> PassingBody {
         PassingBody { node: self.groups.take_a_passing_place(), number: self.numbers.take() }
+    }
+
+    /// The engine hands the number of a shape that goes before the next step to the one after it, so shapes that go in
+    /// another order than they came leave the free numbers in disorder.
+    pub fn pass_shapes(&mut self, as_they_go: &[usize]) {
+        let numbers: Vec<usize> = as_they_go.iter().map(|_| self.free_shape_numbers.take()).collect();
+        as_they_go.iter().for_each(|came| self.free_shape_numbers.give_back(numbers[*came]));
     }
 
     /// The engine frees the place and the number of a body only in the next step, in the order in which the bodies went.
@@ -116,6 +124,7 @@ impl Scene {
         fill(&mut self.are_shapes_here, id, true);
         self.shapes_made += 1;
         fill(&mut self.shapes_made_as, id, self.shapes_made);
+        fill(&mut self.shape_numbers, id, self.free_shape_numbers.take());
         self.new_shapes.push(id);
         match shape.body {
             Some(body) => self.shapes_of_bodies[body].push(id),
@@ -314,9 +323,11 @@ impl Scene {
         if let Some(place) = self.new_shapes.iter().position(|new| *new == shape) {
             self.new_shapes.remove(place);
             self.shape_ids.give_back(shape);
+            self.free_shape_numbers.give_back(self.shape_numbers[shape]);
         } else {
             self.sweep.remove(shape);
             self.leaving_shapes.push(shape);
+            self.leaving_shape_numbers.push(self.shape_numbers[shape]);
         }
         self.drop_a_shape(shape);
         if let Some(body) = self.shapes[shape].body.take() {
@@ -378,6 +389,10 @@ impl Scene {
         self.leaving_shapes.sort_unstable();
         for shape in std::mem::take(&mut self.leaving_shapes) {
             self.shape_ids.give_back(shape);
+        }
+        self.leaving_shape_numbers.sort_unstable();
+        for number in std::mem::take(&mut self.leaving_shape_numbers) {
+            self.free_shape_numbers.give_back(number);
         }
     }
 }
