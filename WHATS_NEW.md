@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: every recorded fight but two is the game's to the last digit
+
+- 21 of the 23 recorded fights with weapons on the maps of all ten worlds are the same in every bit. The other two differ only
+  in numbers so small that the game turns them into zero.
+- Who dies by the blast of a rocket dies by suicide, whoever fired it. The shooter got a kill, also for their own death.
+- A rocket that has blown up is gone before guns that lie around look at what is below them.
+- A shot draws its spread and its sound after everything else of the frame has moved, and the camera shakes in the order of the
+  game.
+
 ## 2027-01-02: weapons, snakes and the text of the join room look right
 
 - A bow on the ground keeps its string, and the spikes of the Halloween saw move.

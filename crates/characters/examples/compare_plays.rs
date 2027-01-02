@@ -351,7 +351,7 @@ fn compare(
             (outcome.alike, outcome.first) = (index, furthest.1);
         }
         outcome.furthest = outcome.furthest.max(furthest.0);
-        brawl.swing(&mut stage);
+        brawl.go_on_after_the_step(&mut stage);
         for (moment, clock) in step.frames.iter().copied() {
             for (fighter, input) in brawl.fighters.iter_mut().zip(&inputs) {
                 fighter.input = *input;

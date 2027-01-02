@@ -258,7 +258,7 @@ impl Brawl {
 
     pub fn step(&mut self, stage: &mut Stage) {
         self.move_bodies(stage);
-        self.swing(stage);
+        self.go_on_after_the_step(stage);
     }
 
     pub fn move_bodies(&mut self, stage: &mut Stage) {
@@ -300,7 +300,6 @@ impl Brawl {
         self.hear_the_levels(stage);
         self.is_in_a_step = false;
         self.begin_what_was_made(stage);
-        self.remove_what_leaves(stage);
     }
 
     fn remove_what_leaves(&mut self, stage: &mut Stage) {
@@ -335,7 +334,8 @@ impl Brawl {
     }
 
     /// Unity goes on with what waits for the end of a step in the order in which it began to wait.
-    pub fn swing(&mut self, stage: &mut Stage) {
+    /// The engine first starts what a step made, then goes on with the punches and last removes what was destroyed.
+    pub fn go_on_after_the_step(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         self.queue_the_punches();
         let punches = self.fighters.iter().enumerate().filter(|(_, fighter)| fighter.is_here());
@@ -348,6 +348,7 @@ impl Brawl {
             self.queue_the_punches();
             self.hear_the_shakes_of_the_fighters();
         }
+        self.remove_what_leaves(stage);
         self.shake_the_camera(&mut stage.scene);
     }
 
