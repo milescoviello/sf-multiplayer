@@ -40,6 +40,7 @@ pub struct Solid {
     pub place: Transform,
     pub velocity: Vec3,
     pub is_on: bool,
+    pub is_a_beam: bool,
     pub was_at: Option<(Transform, f32)>,
 }
 
@@ -154,6 +155,10 @@ fn reach_of(form: &Form) -> f32 {
 }
 
 impl Solid {
+    pub fn at(form: Form, place: Transform) -> Self {
+        Self { form, place, velocity: Vec3::ZERO, is_on: true, is_a_beam: false, was_at: None }
+    }
+
     pub fn center(&self) -> Vec3 {
         self.place.position
     }
@@ -299,21 +304,10 @@ impl View {
             Some(body) if is_a_player[body] || !scene.is_here(body) => None,
             Some(body) => {
                 let moved = &scene.bodies[body];
-                Some(Solid {
-                    was_at: None,
-                    form: shape.form.clone(),
-                    place: moved.pose().child(&shape.place),
-                    velocity: moved.velocity,
-                    is_on: true,
-                })
+                let place = moved.pose().child(&shape.place);
+                Some(Solid { velocity: moved.velocity, ..Solid::at(shape.form.clone(), place) })
             }
-            None => Some(Solid {
-                form: shape.form.clone(),
-                place: shape.place,
-                velocity: Vec3::ZERO,
-                is_on: true,
-                was_at: None,
-            }),
+            None => Some(Solid::at(shape.form.clone(), shape.place)),
         });
         solids.collect()
     }
@@ -380,7 +374,7 @@ fn thrown(game: &Game) -> Vec<Solid> {
         let body = &game.stage.scene.bodies[*body];
         let place = Transform { position: body.center_to_world.position, rotation: Quat::IDENTITY };
         let form = Form::Sphere { radius: HALF_A_WEAPON };
-        Solid { form, place, velocity: body.velocity, is_on: true, was_at: None }
+        Solid { velocity: body.velocity, ..Solid::at(form, place) }
     });
     flying.collect()
 }
@@ -394,14 +388,10 @@ fn dangers(game: &Game) -> Vec<Solid> {
             Some(body) => (scene.bodies[body].pose().child(&shape.place), scene.bodies[body].velocity),
             None => (shape.place, Vec3::ZERO),
         };
-        Some(Solid { form: shape.form.clone(), place, velocity, is_on: true, was_at: None })
+        Some(Solid { velocity, ..Solid::at(shape.form.clone(), place) })
     });
-    let burnt = game.brawl.scorches.iter().map(|scorch| Solid {
-        form: Form::Sphere { radius: 0.0 },
-        place: Transform { position: scorch.at, rotation: Quat::IDENTITY },
-        velocity: Vec3::ZERO,
-        is_on: true,
-        was_at: None,
+    let burnt = game.brawl.scorches.iter().map(|scorch| {
+        Solid::at(Form::Sphere { radius: 0.0 }, Transform { position: scorch.at, rotation: Quat::IDENTITY })
     });
     let zones = game.brawl.levels.values().filter(|level| level.has_triggers()).flat_map(zones_that_hurt);
     of_the_map.chain(burnt).chain(zones).collect()
@@ -421,12 +411,7 @@ fn zones_that_hurt(level: &Level) -> impl Iterator<Item = Solid> {
         })?;
         let (object, outline) = (level.object_of(node), Outline::Box { size });
         let place = unity::place_in_world(&object, center, outline);
-        Some(Solid {
-            form: unity::form(&object, outline),
-            place,
-            velocity: Vec3::ZERO,
-            is_on: level.is_active(node),
-            was_at: None,
-        })
+        let is_on = level.is_active(node);
+        Some(Solid { is_on, is_a_beam: true, ..Solid::at(unity::form(&object, outline), place) })
     })
 }

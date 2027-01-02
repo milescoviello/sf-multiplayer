@@ -252,13 +252,7 @@ mod tests {
 
     fn slab(y: f32, z: f32, half: [f32; 2]) -> Solid {
         let place = Transform { position: vec3(0.0, y, z), rotation: Quat::IDENTITY };
-        Solid {
-            form: Form::Box { half: vec3(1.0, half[0], half[1]) },
-            place,
-            velocity: Vec3::ZERO,
-            is_on: true,
-            was_at: None,
-        }
+        Solid::at(Form::Box { half: vec3(1.0, half[0], half[1]) }, place)
     }
 
     #[test]

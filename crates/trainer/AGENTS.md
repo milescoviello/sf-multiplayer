@@ -76,8 +76,12 @@ Read in the game's code and measured. Lengths are in units of the game.
 - A laser stops no ray, and one that sweeps is no body with a speed: `Solid::velocity_at` knows it from where it was before.
 - **The network may not run into a danger** (`ways_that_hurt` in `dodge.rs`, `Urge::hurts_across`): a direction that meets one within
   0.65 s, with and without a jump, has no share as long as another one is safe. Half of all losses of a trained bot were deaths
-  without an enemy, and in many of them the instinct had stopped and the network ran on. Five maps with lasers, 1,194 fights: 91.1
-  instead of 86.4 % won. The bot that thinks ahead on map 65, where one sweeps through the room, 76 fights: 96 instead of 83 %.
+  without an enemy, and in many of them the instinct had stopped and the network ran on. Five maps with lasers, 1,194 fights: 91.2
+  instead of 86.9 % won. The bot that thinks ahead on map 65, where one sweeps through the room, 76 fights: 96 instead of 83 %.
+  Only beams and what moves count. With spikes that stand still, which the rays show, both bots stood on their ledges of map 117
+  until the time was up: 45 instead of 13 of 90 fights never ended.
+- **A rule has to be tested with the same bot on both sides, on all maps.** Two rules (no shots at ice, no way into spikes) won more
+  against `sparring`, which comes to the bot, and made two equal bots stand still forever.
 - The two lasers of map 66 are on for two seconds and off for one, the only ones on any map that pause. A bot went through when they
   were off and burnt in every third fight. Now one that was ever on counts as on, and it wins 97 instead of 62 % there. Knowing the
   rhythm and going through at the right moment won 84 to 89 %.
