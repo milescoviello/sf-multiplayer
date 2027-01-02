@@ -94,6 +94,14 @@ pub(super) struct Reactions {
     enabled: Vec<usize>,
 }
 
+impl Reactions {
+    pub(super) fn with_numbers(&self, now: impl Fn(usize) -> Option<usize>) -> Self {
+        let routines = self.routines.iter().filter_map(|own| Some(Routine { element: now(own.element)?, ..*own }));
+        let enabled = self.enabled.iter().filter_map(|own| now(*own));
+        Self { routines: routines.collect(), enabled: enabled.collect(), ..*self }
+    }
+}
+
 impl Board {
     pub fn begin_a_frame(&mut self, unscaled_seconds: f32) {
         self.reactions.frame += 1;
@@ -166,6 +174,19 @@ impl Board {
         self.button(element).is_some_and(|button| button.is_interactable)
     }
 
+    pub fn set_interactable(&mut self, element: usize, is_interactable: bool) {
+        if self.is_interactable(element) == is_interactable {
+            return;
+        }
+        if let Some(button) = &mut self.screen.elements[element].button {
+            button.is_interactable = is_interactable;
+        }
+        if is_interactable {
+            self.update_selection_state(element, None);
+        }
+        self.show_the_state(element, false);
+    }
+
     pub fn reacts(&self, element: usize) -> bool {
         self.is_seen(element) && self.is_interactable(element)
     }
@@ -198,7 +219,7 @@ impl Board {
         self.reactions.enabled.retain(|own| *own != element);
         let own = self.selectable_mut(element);
         (own.is_pointer_inside, own.is_pointer_down, own.has_selection) = (false, false, false);
-        if let Some(graphic) = self.button(element).map(|button| button.graphic) {
+        if let Some(graphic) = self.button(element).and_then(|button| button.graphic) {
             self.cross_fade(graphic, WHITE, 0.0, false);
         }
     }
@@ -218,7 +239,7 @@ impl Board {
             SelectionState::Disabled => button.disabled,
         };
         let (graphic, duration) = (button.graphic, if instant { 0.0 } else { button.fade_duration });
-        if self.is_seen(element) {
+        if let Some(graphic) = graphic.filter(|_| self.is_seen(element)) {
             self.cross_fade(graphic, color, duration, false);
         }
     }

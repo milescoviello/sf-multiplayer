@@ -400,6 +400,10 @@ impl PostProcessingBehaviour {
         self.effects.dithering.start_again();
     }
 
+    pub fn count_a_picture(&mut self) {
+        self.effects.dithering.count_a_picture();
+    }
+
     pub fn reset_temporal_effects(&mut self, drawing: &mut Drawing) {
         self.effects.taa.reset_history();
         self.effects.motion_blur.reset_history(drawing);

@@ -22,6 +22,7 @@ enum Order {
     PlaySong { source: usize, song: SoundId },
     Music(MusicNow),
     Prepare(Vec<SoundId>),
+    Pause(bool),
 }
 
 pub struct Speaker {
@@ -97,6 +98,7 @@ fn play(
                 held().songs[source] = Some(if loops[source] { voice.repeating() } else { voice });
             }
             Ok(Order::Music(now)) => held().follow(&now),
+            Ok(Order::Pause(does)) => held().is_paused = does,
             Ok(Order::Prepare(soon)) => noises.prepare(soon),
             Err(RecvTimeoutError::Timeout) => {
                 noises.load_next(sounds)?;
@@ -158,6 +160,10 @@ impl Speaker {
         if !one_shots.is_empty() {
             self.order(Order::Play(one_shots));
         }
+    }
+
+    pub fn pause(&self, does: bool) {
+        self.order(Order::Pause(does));
     }
 
     pub fn hum(&self, hums: Vec<Hum>) {

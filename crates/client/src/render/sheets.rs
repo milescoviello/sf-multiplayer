@@ -51,7 +51,7 @@ impl Sheets {
             let [x, y, width, height] = left_by_the_masks(&sheet.masks, clip_from_world, size);
             if let Some(image) = self.images.get(&sheet.image).filter(|_| width > 0 && height > 0) {
                 pass.set_scissor_rect(x, y, width, height);
-                pass.set_pipeline(drawing.surfaces.of(surface(sheet)));
+                drawing.surfaces.begin(pass, surface(sheet));
                 pass.set_bind_group(1, image, &[]);
                 pass.draw(first..last, number..number + 1);
             }
@@ -97,7 +97,7 @@ fn scale_and_bias_without_perspective(sharpness: f32, edge: f32, pixels_per_unit
 
 fn instance(sheet: &Sheet, pixels_per_unit: Vec2) -> Instance {
     let [red, green, blue, alpha] = sheet.color;
-    let (scale_and_bias, color) = match sheet.ink {
+    let ([scale, bias], color) = match sheet.ink {
         Ink::Image => ([0.0; 2], sheet.color),
         Ink::Letters { sharpness, edge } => {
             let scale_and_bias = scale_and_bias_without_perspective(sharpness, edge, pixels_per_unit);
@@ -109,7 +109,7 @@ fn instance(sheet: &Sheet, pixels_per_unit: Vec2) -> Instance {
         color,
         emission: [0.0; 4],
         uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
-        metallic_cutoff: scale_and_bias,
+        metallic_cutoff_smoothness: [scale, bias, 0.0],
         is_batched: 0,
     }
 }

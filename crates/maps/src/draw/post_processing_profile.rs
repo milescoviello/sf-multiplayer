@@ -1,6 +1,6 @@
 use super::Art;
-use crate::extract::MAIN_SCENE;
 use crate::extract::hierarchy::Hierarchy;
+use crate::extract::{EDITOR_SCENE, MAIN_SCENE};
 use crate::managed::{Record, Value};
 use crate::model::Curve;
 use crate::unity::{Pointer, Result, fail};
@@ -225,8 +225,18 @@ impl Art {
         self.effects_of(MENU_CAMERA)
     }
 
+    pub fn editor_camera_profiles(&mut self) -> Result<[PostProcessingProfile; 3]> {
+        let main = self.effects_in(EDITOR_SCENE, "Cameras/Main Camera")?;
+        let pause = self.effects_in(EDITOR_SCENE, "Cameras/Camera_Pause")?;
+        Ok([main, pause, self.effects_in(EDITOR_SCENE, "Cameras/ScreenshotCamera")?])
+    }
+
     fn effects_of(&mut self, camera: &str) -> Result<PostProcessingProfile> {
-        let camera = Hierarchy::scene(&self.files, MAIN_SCENE)?.branch(&self.files, camera)?;
+        self.effects_in(MAIN_SCENE, camera)
+    }
+
+    fn effects_in(&mut self, scene: &str, camera: &str) -> Result<PostProcessingProfile> {
+        let camera = Hierarchy::scene(&self.files, scene)?.branch(&self.files, camera)?;
         let Some(script) = camera.script(0, EFFECTS) else { return fail("a camera without effects") };
         let settings = self.settings.read(&self.files, &script.at)?.values;
         let Value::Reference(profile) = settings.get("profile")? else { return fail("a camera without a profile") };

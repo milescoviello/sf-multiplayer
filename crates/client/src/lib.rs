@@ -40,6 +40,7 @@ pub mod keybinding_button_handler;
 pub mod keybinding_text;
 pub mod laser_audio_handler;
 pub mod letters;
+pub mod level_editor;
 pub mod line;
 pub mod link;
 pub mod loading_screen;

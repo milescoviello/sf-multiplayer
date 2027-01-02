@@ -47,15 +47,17 @@ namespace CharacterRecorder
             Array.Sort(files);
             foreach (string file in files)
             {
-                _isMatch = Array.IndexOf(File.ReadAllLines(file), "match") >= 0;
-                if (!_isMatch) ClearTheMenu();
+                string[] lines = File.ReadAllLines(file);
+                _isMatch = Array.IndexOf(lines, "match") >= 0;
+                bool isEditor = Array.IndexOf(lines, "editor") >= 0;
+                if (!_isMatch && !isEditor) ClearTheMenu();
                 for (int i = 0; i < 5; i++) yield return new WaitForFixedUpdate();
                 UseUpFreeIds();
                 Time.captureFramerate = FramesPerSecond;
                 for (int i = 0; i < 60; i++) yield return null;
                 string name = Path.GetFileNameWithoutExtension(file);
                 string steps = Path.Combine(output, name + ".steps");
-                using (Play play = _isMatch ? new Match(file, steps) : new Play(file, steps))
+                using (Play play = _isMatch ? new Match(file, steps) : isEditor ? new Editor(file, steps) : new Play(file, steps))
                 {
                     play.Begin();
                     StartCoroutine(play.NoteFrames());

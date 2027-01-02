@@ -36,6 +36,7 @@ pub struct PointerEventData {
     position: Vec2,
     press_position: Vec2,
     delta: Vec2,
+    scroll_delta: Vec2,
     is_eligible_for_click: bool,
     is_dragging: bool,
 }
@@ -45,11 +46,19 @@ impl PointerEventData {
         self.pointer_press
     }
 
-    pub(super) fn forget(&mut self, destroyed: usize) {
+    pub(super) fn position(&self) -> Vec2 {
+        self.position
+    }
+
+    pub(super) fn scroll_delta(&self) -> Vec2 {
+        self.scroll_delta
+    }
+
+    pub(super) fn exchange(&mut self, now: impl Fn(usize) -> Option<usize>) {
         for own in [&mut self.pointer_enter, &mut self.pointer_press, &mut self.pointer_drag, &mut self.raycast] {
-            *own = own.filter(|own| *own != destroyed);
+            *own = own.and_then(&now);
         }
-        self.hovered.retain(|own| *own != destroyed);
+        self.hovered = self.hovered.iter().filter_map(|own| now(*own)).collect();
     }
 }
 
@@ -58,7 +67,7 @@ pub(super) fn process_mouse_event(scene: &mut impl Scene, mouse: &Mouse) {
     let is_new = scene.event_system().pointers.is_none();
     let left = scene.event_system().pointer(InputButton::Left);
     left.delta = if is_new { Vec2::ZERO } else { mouse.position - left.position };
-    (left.position, left.raycast) = (mouse.position, raycast);
+    (left.position, left.raycast, left.scroll_delta) = (mouse.position, raycast, mouse.scroll_delta);
     let (delta, pointer_enter) = (left.delta, left.pointer_enter);
     for button in [InputButton::Right, InputButton::Middle] {
         let own = scene.event_system().pointer(button);
@@ -143,7 +152,8 @@ fn process_drag(scene: &mut impl Scene, button: InputButton) {
     let own = scene.event_system().pointer(button);
     let Some(dragged) = own.pointer_drag.filter(|_| own.delta != Vec2::ZERO) else { return };
     let away = own.press_position.distance_squared(own.position);
-    if !own.is_dragging && away >= PIXEL_DRAG_THRESHOLD * PIXEL_DRAG_THRESHOLD {
+    let is_far_enough = away >= PIXEL_DRAG_THRESHOLD * PIXEL_DRAG_THRESHOLD;
+    if !own.is_dragging && (is_far_enough || scene.board().is_a_scrollbar(dragged)) {
         execute(scene, Some(dragged), EventTriggerType::BeginDrag, Some(button));
         scene.event_system().pointer(button).is_dragging = true;
     }

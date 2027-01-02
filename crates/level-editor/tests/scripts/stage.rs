@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
+use std::{fs, io};
 
 use sf_incontrol::KeyCode;
 use sf_level_editor::editor_system_ui::BackToTheGame;
@@ -9,6 +10,7 @@ use sf_level_editor::scene::{
     Bounds, BoxCollider, Component, ConfigurableJoint, Hit, Kind, Level, Marked, Picture, PropSpecialBehaviour, Ray,
     Scene, Thing,
 };
+use sf_level_editor::screenshot_handler::scale_texture;
 use sf_level_editor::spike_rotate_from_normal::SpikeRotateFromNormal;
 use sf_maps::UnityRandom;
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -744,18 +746,17 @@ impl Scene for Stage {
         Picture { id: 0, size: self.photo.size }
     }
 
-    fn get_pixel_bilinear(&self, _: Picture, u: f32, v: f32) -> [f32; 4] {
-        if self.photo.encoded.is_some() {
-            self.photo.looks_at.borrow_mut().push([u, v]);
-        }
-        [u, v, 0.0, 1.0]
-    }
-
-    fn encode_to_png(&mut self, size: [i32; 2], pixels: &[[f32; 4]]) -> Vec<u8> {
+    fn write_scaled(&mut self, path: &str, picture: Picture, size: [i32; 2]) -> io::Result<()> {
+        let pixels = scale_texture(picture.size, size, |u, v| {
+            if self.photo.encoded.is_some() {
+                self.photo.looks_at.borrow_mut().push([u, v]);
+            }
+            [u, v, 0.0, 1.0]
+        });
         if let Some(encoded) = &mut self.photo.encoded {
-            *encoded = (size, pixels.to_vec());
+            *encoded = (size, pixels);
         }
-        vec![1, 2, 3]
+        fs::write(path, [1, 2, 3])
     }
 
     fn viewport_to_world_point(&self, at: Vec3) -> Vec3 {

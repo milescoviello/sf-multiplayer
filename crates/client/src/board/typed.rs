@@ -8,14 +8,19 @@ use sf_maps::draw::Label;
 use super::{Board, quad};
 use crate::letters::{Corner, place_of_a_letter};
 
-const SELECTION_COLOR: [f32; 4] = [0.162_683_81, 0.255_419_58, 0.375, 0.752_941_2];
-
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Typed {
     pub element: usize,
     pub scrolled: f32,
     caret: Option<usize>,
     selection: Range<usize>,
+    selection_color: [f32; 4],
+}
+
+impl Typed {
+    pub fn with_number(self, now: impl Fn(usize) -> Option<usize>) -> Option<Self> {
+        Some(Self { element: now(self.element)?, ..self })
+    }
 }
 
 impl Board {
@@ -24,7 +29,7 @@ impl Board {
         label.map_or_else(BTreeSet::new, |label| self.fonts[label.font].glyphs.keys().copied().collect())
     }
 
-    pub fn type_text(&mut self, element: usize, field: &mut TmpInputField) {
+    pub fn type_text(&mut self, element: usize, field: &mut TmpInputField, selection_color: [f32; 4]) {
         self.write_text(element, &field.text);
         if field.is_focused() {
             self.follow_the_caret(element, field);
@@ -32,7 +37,7 @@ impl Board {
         let selection = if field.is_focused() { field.selection() } else { 0..0 };
         let [caret, ..] = field.positions();
         let caret = (field.is_focused() && field.is_caret_visible() && selection.is_empty()).then_some(caret);
-        let typed = Some(Typed { element, scrolled: field.anchored_x(), caret, selection });
+        let typed = Some(Typed { element, scrolled: field.anchored_x(), caret, selection, selection_color });
         if self.typed != typed {
             self.typed = typed;
             self.changes += 1;
@@ -64,6 +69,6 @@ impl Board {
             return Some((label.color, quad([low, high + CARET_WIDTH], whole)));
         }
         let Range { start, end } = typed.selection.clone();
-        (start < end).then(|| (SELECTION_COLOR, quad([place(start)[0], place(end)[1]], whole)))
+        (start < end).then(|| (typed.selection_color, quad([place(start)[0], place(end)[1]], whole)))
     }
 }

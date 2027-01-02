@@ -112,6 +112,12 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   frames that end with the same state here. `menu FRAME Escape` presses that key, and `menu FRAME METHOD` calls a method
   of the game's `PauseManager`, such as `Options` or `BackToPause`: the clock of a match stands still until the menu is
   closed again. The matches are in `tools/character-recorder/matches`.
+- **Visits to the level editor:** a play with the line `editor` opens the game's level editor instead, in a window of
+  1920x1080 or of `size WIDTH HEIGHT`, with an empty folder of levels. `mouse FRAME X Y` moves the mouse, `press FRAME KEY`
+  and `release FRAME KEY` turn a key or `Mouse0` to `Mouse2`, `wheel FRAME AMOUNT` turns the wheel, `type FRAME TEXT` writes
+  into the field of the level's name, `steps FRAMES` is the length of the visit and `pictures FRAME...` saves the screen.
+  Beside each picture, `NAME-FRAME.tsv` says where everything in the scene stands. The visits are in
+  `tools/character-recorder/visits`. "Client" below says how to compare them.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
   and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, what shots
@@ -225,7 +231,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   no server: the client plays it with `sf-game`. Settings and keys persist in `sf-client/options.json` under the user config
   directory, with the names and numbers the game saves them by; `SF_CLIENT_OPTIONS` overrides that path.
   `--pictures FOLDER LEVEL...` draws the frozen first moment of each level in a window and saves two pictures: without
-  effects, and as on the screen. LEVEL is a number, or the folder of a map saved by the level editor. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, frame by frame like the recording FILE.steps, and saves a picture of each FRAME. `--speed FILE.play` plays the same match in the window without VSync and without a limit, and prints the pictures a second and the slowest picture of each map. The pictures to compare them with come from the real game:
+  effects, and as on the screen. LEVEL is a number, or the folder of a map saved by the level editor. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, frame by frame like the recording FILE.steps, and saves a picture of each FRAME. `--visit VISIT.play FOLDER` goes through the level editor by the lines of a visit, frame by frame like the recording VISIT.steps, saves FRAME.png for each of its pictures and writes where everything stands to FRAME.tsv. `--speed FILE.play` plays the same match in the window without VSync and without a limit, and prints the pictures a second and the slowest picture of each map. The pictures to compare them with come from the real game:
   `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. The recorder
   keeps the frame the engine draws itself, at 1920x1080: a camera that draws again after the frame rounds to 8 bits
   between the cameras, and what waits for the end of the frame has moved on. Client and recorder start the noise
@@ -248,6 +254,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   same frames, and `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME`
   prints one
   `frames/NAME-FRAME EXACT ALL` line per frame for `cargo run -p sf-progress -- note frames`.
+  It compares the pictures of a visit to the level editor as well. Sparks fly by chance there too, so the kept visits take
+  no picture of a treadmill.
   On Linux the client needs the ALSA and libudev headers to build (`libasound2-dev`, `libudev-dev`, `alsa-lib-devel`,
   `libudev-devel`); `--silent` starts it without sound.
 - **Progress map:** counted from the code by `sf-progress` and published after every push to `main`; every pull request

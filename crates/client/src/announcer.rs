@@ -13,6 +13,7 @@ use crate::custom_map_info_subscriber_handler::{CustomMapInfoSubscriberHandler, 
 use crate::win_counter_ui::WinCounterUI;
 use crate::without_steam::WithoutSteam;
 
+const SELECTION_COLOR: [f32; 4] = [0.162_683_81, 0.255_419_58, 0.375, 0.752_941_2];
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
 
 pub struct Announcer {
@@ -157,7 +158,7 @@ impl Announcer {
 
     pub fn show_the_chat_field(&mut self, chat: &mut Chat) {
         self.board.switch(self.field, chat.field_is_in_state1);
-        self.board.type_text(self.typed, &mut chat.field);
+        self.board.type_text(self.typed, &mut chat.field, SELECTION_COLOR);
     }
 
     pub fn step(&mut self, frame: Frame) {

@@ -4,6 +4,7 @@ mod finisher;
 mod forward_shader_render_loop;
 mod ghosts;
 mod images;
+mod light;
 mod list_of_renderers;
 mod overlay;
 mod pieces;
@@ -22,6 +23,7 @@ pub use figures::{Figures, Player};
 pub use finisher::Finisher;
 pub use forward_shader_render_loop::{PictureOfAMap, RenderObjectData, RuntimeNumbers, sprite_properties_hash};
 pub use images::upload;
+pub use light::SeenInTheLight;
 pub use overlay::Overlay;
 pub use props::Props;
 pub use ribbons::Ribbons;
@@ -89,7 +91,8 @@ impl Gpu {
             format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_SRC,
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
             texture_binding_view_dimension: None,
         })

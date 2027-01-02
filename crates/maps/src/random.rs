@@ -33,6 +33,13 @@ impl UnityRandom {
         self.w
     }
 
+    pub fn step_back(&mut self) {
+        let Self { x, y, z, w } = *self;
+        let mixed = w ^ z ^ (z >> 19);
+        let t = mixed ^ (mixed >> 8) ^ (mixed >> 16) ^ (mixed >> 24);
+        *self = Self { x: t ^ (t << 11) ^ (t << 22), y: x, z: y, w: z };
+    }
+
     pub fn skip(&mut self, draws: usize) {
         (0..draws).for_each(|_| _ = self.next_state());
     }
@@ -77,5 +84,15 @@ mod tests {
         assert_eq!(random.value().to_bits(), 0x3ead_2ec5);
         let mut again = UnityRandom::from_state([48_416_948, 2_211_842_368, 246_661_355, 2_830_570_418]);
         assert!((again.between(5.0, 8.0) - 7.8878).abs() < 1e-3, "a small value is near the upper end");
+    }
+
+    #[test]
+    fn a_step_back_leads_where_the_last_draw_began() {
+        let mut random = UnityRandom::new(12345);
+        let states: Vec<_> = (0..9).map(|_| (random.state(), random.next_state()).0).collect();
+        for state in states.into_iter().rev() {
+            random.step_back();
+            assert_eq!(random.state(), state);
+        }
     }
 }

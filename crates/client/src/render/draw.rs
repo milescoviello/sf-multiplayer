@@ -20,7 +20,7 @@ pub struct Draw {
 impl Drawing<'_> {
     pub fn draw(&mut self, draw: &Draw) {
         let pass = &mut self.pass;
-        pass.set_pipeline(self.surfaces.of(draw.surface));
+        self.surfaces.begin(pass, draw.surface);
         pass.set_bind_group(1, &draw.image, &[]);
         pass.set_vertex_buffer(0, draw.vertices.slice());
         pass.set_vertex_buffer(1, draw.places.slice());

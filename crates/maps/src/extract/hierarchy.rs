@@ -112,14 +112,15 @@ impl Hierarchy {
         for (index, own) in placed.iter().enumerate() {
             let source = own.of.map(|of| &self.nodes[of]);
             let above = source.and_then(|source| source.parent).zip(own.parent);
-            let is_of_the_copy_above = above.is_some_and(|(above, parent)| placed[parent].of == Some(above));
-            let instance = if let Some((_, parent)) = above.filter(|_| is_of_the_copy_above) {
-                found.instances[parent]
-            } else {
+            let own_keys = || own.of.iter().flat_map(|of| &keys[*of]);
+            let copy_above = above.filter(|(above, parent)| placed[*parent].of == Some(*above));
+            let copy_above = copy_above.map(|(_, parent)| found.instances[parent]);
+            let is_new_there = |instance: &usize| !own_keys().any(|key| found.owners[*instance].contains_key(key));
+            let instance = copy_above.filter(is_new_there).unwrap_or_else(|| {
                 found.owners.push(HashMap::new());
                 found.owners.len() - 1
-            };
-            for key in own.of.iter().flat_map(|of| &keys[*of]) {
+            });
+            for key in own_keys() {
                 found.owners[instance].insert(key.clone(), index);
                 found.components.entry(key.clone()).or_insert(index);
             }

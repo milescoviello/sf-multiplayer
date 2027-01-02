@@ -1,0 +1,159 @@
+editor
+steps 807
+mouse 20 250 919
+press 24 Mouse0
+release 27 Mouse0
+mouse 30 700 700
+press 34 Mouse0
+release 37 Mouse0
+press 40 Escape
+release 43 Escape
+mouse 46 1070 86
+press 50 Mouse0
+release 53 Mouse0
+type 56 a
+mouse 59 1560 124
+press 63 Mouse0
+release 66 Mouse0
+mouse 71 960 480
+press 75 Mouse0
+release 78 Mouse0
+mouse 81 1070 86
+press 85 Mouse0
+release 88 Mouse0
+type 91 b
+mouse 94 1560 124
+press 98 Mouse0
+release 101 Mouse0
+mouse 106 960 480
+press 110 Mouse0
+release 113 Mouse0
+mouse 116 1070 86
+press 120 Mouse0
+release 123 Mouse0
+type 126 a
+mouse 129 1560 124
+press 133 Mouse0
+release 136 Mouse0
+mouse 141 960 480
+press 145 Mouse0
+release 148 Mouse0
+mouse 151 1070 86
+press 155 Mouse0
+release 158 Mouse0
+type 161 b
+mouse 164 1560 124
+press 168 Mouse0
+release 171 Mouse0
+mouse 176 960 480
+press 180 Mouse0
+release 183 Mouse0
+mouse 186 1070 86
+press 190 Mouse0
+release 193 Mouse0
+type 196 a
+mouse 199 1560 124
+press 203 Mouse0
+release 206 Mouse0
+mouse 211 960 480
+press 215 Mouse0
+release 218 Mouse0
+mouse 221 1070 86
+press 225 Mouse0
+release 228 Mouse0
+type 231 b
+mouse 234 1560 124
+press 238 Mouse0
+release 241 Mouse0
+mouse 246 960 480
+press 250 Mouse0
+release 253 Mouse0
+mouse 256 1070 86
+press 260 Mouse0
+release 263 Mouse0
+type 266 a
+mouse 269 1560 124
+press 273 Mouse0
+release 276 Mouse0
+mouse 281 960 480
+press 285 Mouse0
+release 288 Mouse0
+mouse 291 1070 86
+press 295 Mouse0
+release 298 Mouse0
+type 301 b
+mouse 304 1560 124
+press 308 Mouse0
+release 311 Mouse0
+mouse 316 960 480
+press 320 Mouse0
+release 323 Mouse0
+mouse 326 1070 86
+press 330 Mouse0
+release 333 Mouse0
+type 336 a
+mouse 339 1560 124
+press 343 Mouse0
+release 346 Mouse0
+mouse 351 960 480
+press 355 Mouse0
+release 358 Mouse0
+mouse 361 1070 86
+press 365 Mouse0
+release 368 Mouse0
+type 371 b
+mouse 374 1560 124
+press 378 Mouse0
+release 381 Mouse0
+mouse 386 960 480
+press 390 Mouse0
+release 393 Mouse0
+mouse 396 1070 86
+press 400 Mouse0
+release 403 Mouse0
+type 406 a
+mouse 409 1560 124
+press 413 Mouse0
+release 416 Mouse0
+mouse 421 960 480
+press 425 Mouse0
+release 428 Mouse0
+mouse 431 1070 86
+press 435 Mouse0
+release 438 Mouse0
+type 441 b
+mouse 444 1560 124
+press 448 Mouse0
+release 451 Mouse0
+mouse 456 960 480
+press 460 Mouse0
+release 463 Mouse0
+mouse 466 1070 86
+press 470 Mouse0
+release 473 Mouse0
+type 476 a
+mouse 479 1560 124
+press 483 Mouse0
+release 486 Mouse0
+mouse 491 960 480
+press 495 Mouse0
+release 498 Mouse0
+mouse 501 1562 84
+press 505 Mouse0
+release 508 Mouse0
+mouse 552 1500 500
+wheel 556 -0.1
+wheel 575 -0.3
+wheel 608 0.5
+mouse 637 1500 500
+press 641 Mouse0
+mouse 644 1500 560
+mouse 653 1500 640
+release 662 Mouse0
+mouse 696 1806 350
+press 705 Mouse0
+release 719 Mouse0
+mouse 744 1400 620
+press 753 Mouse0
+release 756 Mouse0
+pictures 511 518 550 561 573 579 584 606 613 635 651 660 666 672 694 703 709 717 742 751 763 785

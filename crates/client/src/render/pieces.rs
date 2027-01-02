@@ -82,7 +82,7 @@ pub struct Paint {
     pub color: [f32; 4],
     pub emission: [f32; 4],
     pub uv_scale_offset: [f32; 4],
-    pub metallic_cutoff: [f32; 2],
+    pub metallic_cutoff_smoothness: [f32; 3],
 }
 
 impl Paint {
@@ -154,9 +154,10 @@ pub fn paint(material: &Material) -> Result<Paint, String> {
             _ => [0.0; 4],
         },
         uv_scale_offset: [scale[0], scale[1], offset[0], offset[1]],
-        metallic_cutoff: [
+        metallic_cutoff_smoothness: [
             material.number("_Metallic").unwrap_or_default(),
             if cuts { material.number("_Cutoff").unwrap_or_default() } else { 0.0 },
+            material.number("_Glossiness").unwrap_or_default(),
         ],
     })
 }
@@ -299,7 +300,7 @@ impl<'a> Builder<'a> {
                 color,
                 emission: paint.emission,
                 uv_scale_offset: paint.uv_scale_offset,
-                metallic_cutoff: paint.metallic_cutoff,
+                metallic_cutoff_smoothness: paint.metallic_cutoff_smoothness,
                 is_batched: 0,
             },
             data: RenderObjectData {
@@ -400,7 +401,7 @@ mod tint_tests {
             color: [1.0, 0.9, 0.2, 1.0],
             emission: [0.5; 4],
             uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
-            metallic_cutoff: [0.0; 2],
+            metallic_cutoff_smoothness: [0.0; 3],
         };
         let wind = [1.0, 0.5, 1.0, 1.0];
         assert_eq!(yellow(Shading::ParticleBlended).tinted(wind), wind);
@@ -440,7 +441,7 @@ mod tests {
             color: [1.0; 4],
             emission: [0.0; 4],
             uv_scale_offset: Vec4::ZERO.into(),
-            metallic_cutoff: [0.0; 2],
+            metallic_cutoff_smoothness: [0.0; 3],
             is_batched: 0,
         };
         let place_in_the_list = node as i32;

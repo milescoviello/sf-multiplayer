@@ -22,6 +22,10 @@ fn are_close(a: f32, b: f32) -> bool {
     are_zero || have_one_sign && a.to_bits().abs_diff(b.to_bits()) <= LAST_DIGITS
 }
 
+pub(super) fn are_alike(a: Vec2, b: Vec2) -> bool {
+    are_close(a.x, b.x) && are_close(a.y, b.y)
+}
+
 impl RectTransform {
     pub fn without_a_parent(Frame { position, size, pivot, .. }: Frame) -> Self {
         Self { anchored_position: position, size_delta: size, pivot }
@@ -97,12 +101,31 @@ impl Board {
     pub fn move_to(&mut self, element: usize, [x, y, z]: [f32; 3]) {
         let above = self.above(element);
         let to = Vec3::from_array(above.branch.inverse_point(math::vec3(x, y, z)).to_array());
-        let (_, from) = self.size_and_place(element, Some(above.rect));
+        self.states[element].rect.position = to;
+        self.put_in(&above, element, to.truncate());
+    }
+
+    fn put_in(&mut self, above: &Laid, element: usize, to: Vec2) {
+        let (_, from) = self.size_and_place(element, Some(above.low_and_size()));
         let rect = &mut self.states[element].rect;
-        rect.anchored += to.truncate() - from;
-        rect.position = to;
-        let (_, from_the_anchors) = self.size_and_place(element, Some(above.rect));
-        self.places_of_the_file[element] = Some([from_the_anchors, to.truncate()]);
+        let anchored = (to + rect.anchored) - from;
+        self.places_of_the_file[element] = if are_alike(anchored, rect.anchored) {
+            Some([from, to])
+        } else {
+            rect.anchored = anchored;
+            None
+        };
+        self.changes += 1;
+    }
+
+    pub(super) fn local_position(&self, element: usize) -> Vec2 {
+        let (_, from_the_anchors) = self.size_and_place(element, Some(self.above(element).low_and_size()));
+        let stored = self.places_of_the_file[element].filter(|[anchors, _]| *anchors == from_the_anchors);
+        stored.map_or(from_the_anchors, |[_, stored]| stored)
+    }
+
+    pub(super) fn set_local_position(&mut self, element: usize, to: Vec2) {
+        self.put_in(&self.above(element), element, to);
     }
 
     pub fn corners(&self, element: usize) -> [Vec3; 4] {
@@ -118,11 +141,11 @@ impl Board {
     }
 
     pub fn width(&self, element: usize) -> f32 {
-        self.size_and_place(element, Some(self.above(element).rect)).0.x
+        self.size_and_place(element, Some(self.above(element).low_and_size())).0.x
     }
 
     pub fn set_rect_width(&mut self, element: usize, width: f32) {
-        let (size, _) = self.size_and_place(element, Some(self.above(element).rect));
+        let (size, _) = self.size_and_place(element, Some(self.above(element).low_and_size()));
         let pivot = self.screen.elements[element].frame.unwrap_or_default().pivot;
         let rect = &mut self.states[element].rect;
         let mut own = RectTransform { anchored_position: rect.anchored.into(), size_delta: rect.size.into(), pivot };

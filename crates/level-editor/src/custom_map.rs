@@ -1,3 +1,5 @@
+use std::io;
+
 use sf_game::MapWrapper;
 use sf_maps::assets::{Assets, Placed};
 use sf_maps::editor::CustomLevel;
@@ -7,7 +9,7 @@ use crate::error::EditorError;
 use crate::resources_manager::ResourcesManager;
 use crate::scene::{Level, Marked, Picture, Scene, Thing};
 use crate::workshop_level_manager::{Surroundings, WorkshopLevelManager};
-use crate::world::{Outside, World, ticks_of_the_clock};
+use crate::world::{Outside, Photograph, World, ticks_of_the_clock};
 
 #[derive(Clone, Debug)]
 pub struct CustomMap {
@@ -30,15 +32,11 @@ impl Outside for OutsideOfAMatch {
         unreachable!("only a match over the network numbers things");
     }
 
-    fn photograph(&mut self, _: Thing) -> Picture {
+    fn photograph(&mut self, _: Photograph) -> Picture {
         unreachable!("a map has no camera");
     }
 
-    fn get_pixel_bilinear(&self, _: Picture, _: f32, _: f32) -> [f32; 4] {
-        unreachable!("a map has no camera");
-    }
-
-    fn encode_to_png(&mut self, _: [i32; 2], _: &[[f32; 4]]) -> Vec<u8> {
+    fn write_scaled(&mut self, _: &str, _: Picture, _: [i32; 2]) -> io::Result<()> {
         unreachable!("a map has no camera");
     }
 

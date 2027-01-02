@@ -1,3 +1,5 @@
+use std::io;
+
 use sf_maps::UnityRandom;
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::turn_turn;
@@ -41,6 +43,7 @@ pub enum PropSpecialBehaviour {
     Spike(SpikeRotateFromNormal),
     EditorCollider,
     FlipAroundYInsteadOfX,
+    Laser,
 }
 
 impl PropSpecialBehaviour {
@@ -192,8 +195,7 @@ pub trait Scene {
     fn view_of(&self, camera: Thing) -> [f32; 4];
     fn set_view_of(&mut self, camera: Thing, view: [f32; 4]);
     fn photograph(&mut self, camera: Thing) -> Picture;
-    fn get_pixel_bilinear(&self, picture: Picture, u: f32, v: f32) -> [f32; 4];
-    fn encode_to_png(&mut self, size: [i32; 2], pixels: &[[f32; 4]]) -> Vec<u8>;
+    fn write_scaled(&mut self, path: &str, picture: Picture, size: [i32; 2]) -> io::Result<()>;
     fn viewport_to_world_point(&self, at: Vec3) -> Vec3;
     fn backgrounds(&self) -> Vec<(Thing, Vec3)>;
     fn play_one_shot(&mut self, clip: Option<&str>);

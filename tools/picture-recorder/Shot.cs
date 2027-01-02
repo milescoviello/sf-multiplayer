@@ -27,8 +27,9 @@ namespace PictureRecorder
         {
             RenderTexture before = RenderTexture.active;
             RenderTexture.active = from;
-            var pixels = new Texture2D(from.width, from.height, format, false, true);
-            pixels.ReadPixels(new Rect(0, 0, from.width, from.height), 0, 0);
+            int width = from ? from.width : Screen.width, height = from ? from.height : Screen.height;
+            var pixels = new Texture2D(width, height, format, false, true);
+            pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             pixels.Apply();
             RenderTexture.active = before;
             return pixels;

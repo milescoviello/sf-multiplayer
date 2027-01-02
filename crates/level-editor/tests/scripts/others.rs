@@ -8,7 +8,7 @@ use sf_level_editor::level_editor_sprite;
 use sf_level_editor::level_manager::LevelManager;
 use sf_level_editor::resources_manager::ResourcesManager;
 use sf_level_editor::scene::{Component, Scene, Thing};
-use sf_level_editor::screenshot_handler::render_frame_and_capture_screenshot;
+use sf_level_editor::screenshot_handler::{ScreenshotCamera, render_frame_and_capture_screenshot};
 use sf_level_editor::workshop_level_manager::{Surroundings, WorkshopLevelManager};
 use sf_maps::editor::{CustomLevel, SaveableLevelObject, SaveableWeaponObject, write_custom_level};
 use sf_physics::math::vec3;
@@ -186,7 +186,8 @@ fn a_level_is_photographed_as_in_the_game() {
         let lens = stage.inside(photographer, "lens", &["Camera"]);
         let path = path.to_string_lossy();
         stage.other_words = vec![[path.clone().into_owned(), format!("{THEIR_ROOT}/picture.png")]];
-        render_frame_and_capture_screenshot(&path, lens, &mut stage).expect("the picture is written");
+        let own = ScreenshotCamera { object: photographer, camera: lens };
+        render_frame_and_capture_screenshot(&path, own, &mut stage).expect("the picture is written");
         stage.tell(answers);
         let looks = stage.photo.looks_at.take();
         assert_eq!(fs::read(&*path).expect("the picture is there"), [1, 2, 3]);

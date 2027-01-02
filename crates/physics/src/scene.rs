@@ -83,7 +83,7 @@ impl Form {
         }
     }
 
-    pub(crate) fn middle_and_half(&self, place: &Transform) -> (Vec3, Vec3) {
+    pub fn middle_and_half(&self, place: &Transform) -> (Vec3, Vec3) {
         let (center, reach) = self.middle_and_reach(place);
         bounds::middle_and_half(center, reach)
     }

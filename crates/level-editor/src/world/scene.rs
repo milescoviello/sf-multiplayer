@@ -1,4 +1,7 @@
+use std::io;
+
 use sf_maps::UnityRandom;
+use sf_maps::assets::DEFAULT_MATERIAL;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, stored_rotation};
 
@@ -14,10 +17,13 @@ impl PartKind {
         match self {
             Self::Script(_) | Self::MapInfo(_) | Self::NetworkSyncableObject => kind == Kind::Script,
             Self::Collider { .. } => kind == Kind::Collider,
-            Self::MeshRenderer(_) | Self::OtherRenderer => kind == Kind::Renderer,
+            Self::MeshRenderer(_) | Self::SpriteRenderer(_) | Self::ParticleSystemRenderer | Self::OtherRenderer => {
+                kind == Kind::Renderer
+            }
             Self::ConfigurableJoint(_) | Self::OtherJoint => kind == Kind::Joint,
             Self::ConstantForce => kind == Kind::ConstantForce,
             Self::Rigidbody => kind == Kind::Rigidbody,
+            Self::Camera(_) => false,
         }
     }
 
@@ -27,7 +33,7 @@ impl PartKind {
 }
 
 impl<O: Outside> World<O> {
-    fn is_a_script_on(&self, thing: Thing, name: &str) -> bool {
+    pub fn is_a_script_on(&self, thing: Thing, name: &str) -> bool {
         self.find_part(thing, |kind| kind.is_script(name)).is_some()
     }
 
@@ -45,7 +51,9 @@ impl<O: Outside> Scene for World<O> {
         let mut twins = std::collections::HashMap::new();
         let made = self.twin(self.cube, None, &mut twins);
         let own = self.own_mut(made);
-        (own.name, own.local.scale) = ("Cube".to_owned(), ONE);
+        "Cube".clone_into(&mut own.name);
+        own.material = Some(DEFAULT_MATERIAL.into());
+        own.local = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: ONE };
         let boxes = BoxCollider { center: Vec3::ZERO, size: ONE };
         self.set_collider(made, Some(boxes));
         made
@@ -197,11 +205,13 @@ impl<O: Outside> Scene for World<O> {
         self.find_part(thing, |kind| matches!(kind, PartKind::Collider { .. })).map(|part| self.bounds_of(part))
     }
 
+    /// A system of particles knows its bounds only after its first update, and the editor asks before that.
     fn bounds_of(&self, component: Component) -> Bounds {
         let part = self.part(component);
         match &part.kind {
-            PartKind::Collider { shape: Shape::Box(own), .. } => self.box_in_the_world(part.of, *own),
-            PartKind::MeshRenderer(own) => self.bounds_in_the_world(part.of, *own),
+            PartKind::Collider { .. } => self.bounds_of_a_collider(part),
+            PartKind::MeshRenderer(own) | PartKind::SpriteRenderer(own) => self.bounds_in_the_world(part.of, *own),
+            PartKind::ParticleSystemRenderer => Bounds::NOTHING,
             _ => Bounds { center: self.position(part.of), extents: Vec3::ZERO },
         }
     }
@@ -374,15 +384,12 @@ impl<O: Outside> Scene for World<O> {
     }
 
     fn photograph(&mut self, camera: Thing) -> Picture {
-        self.outside.photograph(camera)
+        let photograph = self.seen_by(camera);
+        self.outside.photograph(photograph)
     }
 
-    fn get_pixel_bilinear(&self, picture: Picture, u: f32, v: f32) -> [f32; 4] {
-        self.outside.get_pixel_bilinear(picture, u, v)
-    }
-
-    fn encode_to_png(&mut self, size: [i32; 2], pixels: &[[f32; 4]]) -> Vec<u8> {
-        self.outside.encode_to_png(size, pixels)
+    fn write_scaled(&mut self, path: &str, picture: Picture, size: [i32; 2]) -> io::Result<()> {
+        self.outside.write_scaled(path, picture, size)
     }
 
     fn viewport_to_world_point(&self, at: Vec3) -> Vec3 {

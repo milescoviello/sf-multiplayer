@@ -85,7 +85,7 @@ impl Kind {
     }
 
     fn instances(&self, emitter: &Emitter, eye: Vec3) -> Vec<Instance> {
-        let Paint { emission, uv_scale_offset, metallic_cutoff, .. } = self.paint;
+        let Paint { emission, uv_scale_offset, metallic_cutoff_smoothness, .. } = self.paint;
         emitter
             .particles
             .iter()
@@ -93,7 +93,7 @@ impl Kind {
                 let rows = Mat4::from(self.placed(emitter, particle, eye)).transpose();
                 let color = self.paint.tinted(emitter.color(particle));
                 let rows = [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()];
-                Instance { rows, color, emission, uv_scale_offset, metallic_cutoff, is_batched: 0 }
+                Instance { rows, color, emission, uv_scale_offset, metallic_cutoff_smoothness, is_batched: 0 }
             })
             .collect()
     }

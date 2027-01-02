@@ -23,6 +23,12 @@ fn cover(@builtin(vertex_index) index: u32) -> Fragment {
     return Fragment(vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), uv, index >> 8u);
 }
 
+@vertex
+fn cover_upright(@builtin(vertex_index) index: u32) -> Fragment {
+    let uv = CORNERS[index];
+    return Fragment(vec4f(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0, 0.0, 1.0), uv, index >> 8u);
+}
+
 // The game's shader marks every step as exact. Shaders in this language cannot, and a graphics card merges "add, then
 // multiply" where it can, which rounds differently.
 // The settings go through `kept` as well: once they have stayed the same for some pictures, the driver compiles the

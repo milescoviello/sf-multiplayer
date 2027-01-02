@@ -40,6 +40,11 @@ struct Writing<'a> {
     width: f32,
 }
 
+fn is_a_gap(letter: char) -> bool {
+    const ZERO_WIDTH_SPACE: char = '\u{200b}';
+    letter.is_whitespace() || letter == ZERO_WIDTH_SPACE
+}
+
 impl Writing<'_> {
     fn scale_of(&self, glyph: &Glyph) -> f64 {
         f64::from(stored(f64::from(self.scale) * f64::from(glyph.scale)))
@@ -56,7 +61,7 @@ impl Writing<'_> {
         let scale = self.scale_of(glyph);
         let before = f64::from(line.letters.last().map_or(0.0, |last| last.to));
         let from = stored(before + f64::from(*kerning.unwrap_or(&0.0)) * scale);
-        let is_seen = !letter.is_whitespace();
+        let is_seen = !is_a_gap(letter);
         let fits = !is_seen || f64::from(from) + f64::from(glyph.advance) * scale <= f64::from(self.width);
         let glyph = Letter { glyph: is_seen.then_some(*glyph), from, to: self.behind(from, glyph) };
         line.letters.push(glyph);
@@ -97,7 +102,7 @@ impl Writing<'_> {
     }
 
     fn end_of_the_line(&self, text: &str) -> Option<usize> {
-        let ends = text.char_indices().filter(|(_, letter)| letter.is_whitespace());
+        let ends = text.char_indices().filter(|(_, letter)| is_a_gap(*letter) || *letter == '-');
         let ends = ends.map(|(at, letter)| at + letter.len_utf8()).filter(|end| *end < text.len());
         ends.take_while(|end| self.line(&text[..*end]).1).last()
     }
@@ -307,6 +312,22 @@ pub mod tests {
         assert_eq!(starts[4], Vec2::new(-17.999_95, -4.0));
         (label.along, label.upward) = (Along::Right, Upward::Bottom);
         assert_eq!(top_left(&lay(&font(), &label, ROOM).letters)[5], Vec2::new(32.0001, -28.0));
+    }
+
+    #[test]
+    fn an_input_field_without_text_shows_nothing() {
+        let mut font = font();
+        font.glyphs.insert('\u{200b}', font.glyphs[&'A']);
+        assert_eq!(top_left(&lay(&font, &label("\u{200b}"), ROOM).letters), []);
+    }
+
+    #[test]
+    fn a_line_also_ends_behind_a_hyphen() {
+        let mut font = font();
+        font.glyphs.insert('-', font.glyphs[&'A']);
+        let starts = top_left(&lay(&font, &label("AA-AAA"), ROOM).letters);
+        let in_the_first_line = starts.iter().filter(|at| at.y.to_bits() == starts[0].y.to_bits()).count();
+        assert_eq!(in_the_first_line, 3, "{starts:?}");
     }
 
     #[test]

@@ -4,6 +4,7 @@ mod answers;
 mod dice;
 
 mod creator;
+mod lasers;
 mod levels;
 mod managers;
 mod others;

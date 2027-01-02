@@ -69,6 +69,10 @@ impl Options {
         &self.resolutions
     }
 
+    pub fn folder(&self) -> PathBuf {
+        self.path.parent().map_or_else(PathBuf::new, Path::to_path_buf)
+    }
+
     pub fn load(&mut self) -> Result<Preferences, Box<dyn Error>> {
         self.saved = read(&self.path)?;
         Ok(self.saved.clone())

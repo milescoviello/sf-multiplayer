@@ -8,7 +8,7 @@ use glam::Vec2;
 use sf_game::aspect_fix::USUAL_MAP_SIZE;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
-use sf_game::{Bumpers, Game, NonStaticOptions, OnScreen, Passed, Preferences, Resolution, Script};
+use sf_game::{Bumpers, Game, OnScreen, Passed, Preferences, Resolution, Script};
 use sf_incontrol::{CharacterActions, Input};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene, Songs};
@@ -20,7 +20,7 @@ use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
-use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
+use winit::window::WindowId;
 
 use crate::board::{Board, Sheet};
 use crate::bombs::Bombs;
@@ -42,12 +42,10 @@ use crate::music_handler::Seconds;
 use crate::online::Online;
 use crate::online_room::OnlineRoom;
 use crate::options::Options;
-use crate::painter::{Loose, Painter, Shown, Weaponry};
+use crate::painter::{Loose, Shown, Weaponry};
 use crate::particles::Obstacles;
 use crate::pause_manager::{ActiveDevice, PauseManager, Presses, Request};
-use crate::picture;
 use crate::pictures::NOISE_SEED;
-use crate::render::{Gpu, Player};
 use crate::replay::Replay;
 use crate::saved_choices::SavedChoices;
 use crate::select_me::Pad;
@@ -61,20 +59,18 @@ use crate::talk::Talk;
 use crate::unity_input::{Key, key_code};
 use crate::view::View;
 
+mod editor;
+mod screen;
+
+use editor::EditorOnScreen;
+use screen::Open;
+pub(crate) use screen::Screen;
+
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
 const PIXELS_PER_LINE: f64 = 40.0;
 const LONGEST_FRAME: f32 = 0.1;
 const FRAME_OF_A_RECORDING: f32 = 1.0 / 60.0;
-
-struct Open {
-    window: Arc<Window>,
-    surface: wgpu::Surface<'static>,
-    adapter: wgpu::Adapter,
-    config: wgpu::SurfaceConfiguration,
-    painter: Painter,
-    last_frame: Instant,
-}
 
 struct Viewer {
     art: Art,
@@ -105,6 +101,7 @@ struct Viewer {
     saved_choices: [SavedChoices; 2],
     selection_pages: Option<SelectionPages>,
     open: Option<Open>,
+    editor: Option<EditorOnScreen>,
     dragging: bool,
     cursor: Vec2,
     cursor_is_over_the_window: bool,
@@ -142,6 +139,7 @@ impl Viewer {
             saved_choices: SavedChoices::of_weapons_and_maps(),
             selection_pages: None,
             open: None,
+            editor: None,
             dragging: false,
             cursor: Vec2::ZERO,
             cursor_is_over_the_window: false,
@@ -242,128 +240,6 @@ pub fn run_custom(
     name.clone_into(&mut viewer.custom_name);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
-}
-
-pub(crate) struct Screen {
-    pub window: Arc<Window>,
-    pub surface: wgpu::Surface<'static>,
-    pub adapter: wgpu::Adapter,
-    pub config: wgpu::SurfaceConfiguration,
-}
-
-impl Screen {
-    pub fn open(events: &ActiveEventLoop, look: WindowAttributes) -> Result<(Self, Gpu), Box<dyn Error>> {
-        let window = Arc::new(events.create_window(look)?);
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let surface = instance.create_surface(window.clone())?;
-        let (gpu, adapter) = Gpu::open(&instance, Some(&surface))?;
-        let size = window.inner_size();
-        let mut config = surface
-            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
-            .ok_or("this graphics card cannot draw to the window")?;
-        let formats = surface.get_capabilities(&adapter).formats;
-        config.format =
-            formats.into_iter().find(|format| format.remove_srgb_suffix() == *format).unwrap_or(config.format);
-        surface.configure(&gpu.device, &config);
-        Ok((Self { window, surface, adapter, config }, gpu))
-    }
-}
-
-impl Open {
-    fn new(events: &ActiveEventLoop, art: &mut Art, noise_seed: Option<i32>) -> Result<Self, Box<dyn Error>> {
-        let (screen, gpu) = Screen::open(events, Window::default_attributes().with_title("Stick Fight"))?;
-        let Screen { window, surface, adapter, config } = screen;
-        let painter = Painter::new(gpu, config.format, art, noise_seed)?;
-        Ok(Self { window, surface, adapter, config, painter, last_frame: Instant::now() })
-    }
-
-    fn resize(&mut self, width: u32, height: u32) {
-        self.config.width = width.max(1);
-        self.config.height = height.max(1);
-        self.painter.wait();
-        self.surface.configure(&self.painter.gpu.device, &self.config);
-        self.window.request_redraw();
-    }
-
-    fn fill_the_screen(&self, does: bool) {
-        if self.window.fullscreen().is_some() != does {
-            self.window.set_fullscreen(does.then_some(Fullscreen::Borderless(None)));
-        }
-    }
-
-    fn apply_options(&mut self, options: &NonStaticOptions) {
-        let Resolution { width, height, .. } = options.resolution;
-        if self.window.inner_size() != PhysicalSize::new(width, height) {
-            let _ = self.window.request_inner_size(PhysicalSize::new(width, height));
-        }
-        self.fill_the_screen(options.fullscreen);
-        self.painter.enable_antialiasing(options.antialiasing);
-        let modes = self.surface.get_capabilities(&self.adapter).present_modes;
-        let wanted = if options.vsync_count > 0 { wgpu::PresentMode::Fifo } else { wgpu::PresentMode::Immediate };
-        let present_mode =
-            modes.iter().find(|mode| **mode == wanted).or(modes.first()).copied().unwrap_or(wgpu::PresentMode::Fifo);
-        let config = wgpu::SurfaceConfiguration { width, height, present_mode, ..self.config.clone() };
-        if self.config != config {
-            self.config = config;
-            self.painter.wait();
-            self.surface.configure(&self.painter.gpu.device, &self.config);
-        }
-        self.window.request_redraw();
-    }
-
-    fn save(
-        &mut self,
-        album: &Album,
-        number: usize,
-        players: &[Player],
-        mut loose: Loose<'_>,
-    ) -> Result<(), Box<dyn Error>> {
-        album.order_what_is_in_hands(number, &mut loose.models)?;
-        self.painter.draw_in_the_order_of_picture(number);
-        let size = [self.config.width, self.config.height];
-        let target = self.painter.gpu.target(size, self.config.format);
-        let recording = self.painter.paint(size, players, &loose);
-        self.painter.keep_in(&target, recording);
-        picture::save(
-            &album.folder.join(format!("{number}.png")),
-            size,
-            &picture::pixels(&self.painter.gpu, &target)?,
-        )?;
-        Ok(())
-    }
-
-    fn paint(&mut self, players: &[Player], loose: &Loose<'_>) {
-        let recording = self.painter.paint([self.config.width, self.config.height], players, loose);
-        self.painter.wait();
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Some(frame),
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.surface.configure(&self.painter.gpu.device, &self.config);
-                self.window.request_redraw();
-                None
-            }
-            _ => None,
-        };
-        self.painter.show_in(frame, recording);
-    }
-
-    fn in_the_picture(&self, cursor: Vec2) -> Vec2 {
-        let window = self.window.inner_size();
-        let picture = Vec2::new(self.config.width as f32, self.config.height as f32);
-        cursor * picture / Vec2::new(window.width.max(1) as f32, window.height.max(1) as f32)
-    }
-
-    fn place_under(&self, cursor: Vec2) -> Vec2 {
-        let middle = Vec2::new(self.config.width as f32, self.config.height as f32) / 2.0;
-        let away = (self.in_the_picture(cursor) - middle) * self.units_per_pixel();
-        let center = self.painter.view.looks_at();
-        Vec2::new(center.y - away.y, center.x - away.x)
-    }
-
-    fn units_per_pixel(&self) -> f32 {
-        let height = self.config.height as f32;
-        2.0 * self.painter.view.half_height(self.config.width as f32 / height) / height
-    }
 }
 
 fn played<'a>(
@@ -655,14 +531,23 @@ impl Viewer {
         self.stat_level.iter_mut().for_each(|own| own.board.end_of_frame());
     }
 
+    fn key_events(&self, key: KeyCode, letters: Option<&str>) -> Vec<KeyEvent> {
+        let held = self.modifiers;
+        let modifiers = EventModifiers { shift: held.shift_key(), control: held.control_key(), alt: held.alt_key() };
+        let event = |key_code, character| KeyEvent { key_code, character, modifiers };
+        let letters = letters.unwrap_or_default().chars().map(|letter| event(None, Some(letter)));
+        std::iter::once(event(key_code(key), None)).chain(letters).collect()
+    }
+
     fn type_or_press(&mut self, key: KeyCode, is_down: bool, letters: Option<&str>) -> Result<(), Box<dyn Error>> {
+        let events = if is_down { self.key_events(key, letters) } else { vec![] };
+        if let Some(editor) = &mut self.editor {
+            editor.keys.extend(events);
+            return if key == KeyCode::Enter { self.change_key(Key::Board(key), is_down) } else { Ok(()) };
+        }
         if let Some(online) = self.online.as_mut().filter(|online| online.plays() && is_down) {
-            let held = self.modifiers;
-            let modifiers =
-                EventModifiers { shift: held.shift_key(), control: held.control_key(), alt: held.alt_key() };
-            online.type_a_key(KeyEvent { key_code: key_code(key), character: None, modifiers });
-            for letter in letters.unwrap_or_default().chars() {
-                online.type_a_key(KeyEvent { key_code: None, character: Some(letter), modifiers });
+            for event in events {
+                online.type_a_key(event);
             }
             if online.is_typing() {
                 return Ok(());
@@ -783,9 +668,7 @@ impl Viewer {
         let music = &mut self.soundtrack;
         let fade_out = || music.as_mut().is_none_or(|own| own.music.fade_out_volume(self.unscaled_seconds));
         if own.lower_sound_then(begins, fade_out) > 0 {
-            eprintln!("the level editor has no screen here yet");
-            self.soundtrack.iter_mut().for_each(|own| own.music.start_music());
-            self.restart()?;
+            self.open_the_editor()?;
         }
         Ok(())
     }
@@ -899,7 +782,8 @@ impl ApplicationHandler for Viewer {
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         if matches!(event, WindowEvent::RedrawRequested) {
-            let result = self.draw().and_then(|()| self.do_what_the_menu_asks(events));
+            let drawn = if self.editor.is_some() { self.draw_the_editor() } else { self.draw() };
+            let result = drawn.and_then(|()| self.do_what_the_menu_asks(events));
             self.stop_on(result, events);
             if let Some(stopwatch) = &mut self.stopwatch {
                 stopwatch.picture_is_done(self.level);
@@ -932,7 +816,7 @@ impl ApplicationHandler for Viewer {
             WindowEvent::MouseInput { state, button, .. } => {
                 self.inputs.unity.change(Key::Mouse(button), state == ElementState::Pressed);
                 self.note_the_click(button, state == ElementState::Pressed);
-                if self.is_paused() {
+                if self.is_paused() || self.editor.is_some() {
                     return;
                 }
                 let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed);
@@ -954,7 +838,9 @@ impl ApplicationHandler for Viewer {
                     MouseScrollDelta::LineDelta(_, lines) => lines,
                     MouseScrollDelta::PixelDelta(moved) => (moved.y / PIXELS_PER_LINE) as f32,
                 };
-                if let Some(open) = &mut self.open {
+                if let Some(editor) = &mut self.editor {
+                    editor.scrolled += lines;
+                } else if let Some(open) = &mut self.open {
                     open.painter.view.zoom *= ZOOM_PER_LINE.powf(lines);
                     open.window.request_redraw();
                 }

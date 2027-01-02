@@ -1,5 +1,6 @@
 use glam::Vec2;
 use sf_incontrol::{InControlInputModule, Vector2};
+use sf_level_editor::scene::Ray;
 use sf_maps::draw::{Click, EventTriggerType};
 
 use crate::board::Board;
@@ -32,6 +33,10 @@ pub trait Scene {
     fn board(&mut self) -> &mut Board;
     fn raycast(&mut self, position: Vec2) -> Option<usize>;
     fn call(&mut self, click: &Click);
+
+    fn ray_through(&self, _: Vec2) -> Option<Ray> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -48,10 +53,14 @@ impl EventSystem {
         self.current_selected
     }
 
-    /// The engine keeps no object that is destroyed, also where an event of it is still to come.
     pub fn forget(&mut self, destroyed: usize) {
-        self.current_selected = self.current_selected.filter(|own| *own != destroyed);
-        self.pointers.iter_mut().flatten().for_each(|pointer| pointer.forget(destroyed));
+        self.exchange(|own| (own != destroyed).then_some(own));
+    }
+
+    /// The engine keeps no object that is destroyed, also where an event of it is still to come.
+    pub fn exchange(&mut self, now: impl Fn(usize) -> Option<usize>) {
+        self.current_selected = self.current_selected.and_then(&now);
+        self.pointers.iter_mut().flatten().for_each(|pointer| pointer.exchange(&now));
     }
 
     pub fn is_over(&self) -> Option<usize> {

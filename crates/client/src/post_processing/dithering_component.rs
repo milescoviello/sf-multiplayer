@@ -32,11 +32,12 @@ impl DitheringComponent {
         self.noise_textures = (0..TEXTURE_COUNT).map(load).collect();
     }
 
+    pub fn count_a_picture(&mut self) {
+        self.texture_index = (self.texture_index + 1) % TEXTURE_COUNT;
+    }
+
     pub fn prepare(&mut self, context: &mut PostProcessingContext, material: &'static str, offset: [f32; 2]) {
-        self.texture_index += 1;
-        if self.texture_index >= TEXTURE_COUNT {
-            self.texture_index = 0;
-        }
+        self.count_a_picture();
         if self.noise_textures.is_empty() {
             self.load_noise_textures(context);
         }
