@@ -151,6 +151,19 @@ Read in the game's code and measured. Lengths are in units of the game.
   and 40 % of the shots ended there. The trigger looks along the barrel as well (`barrel_reaches`): 27 instead of 20 % of the shots
   hit, with a fifth fewer bullets and as many hits. 14,400 fights each that begin with a gun: 4.3 instead of 4.7 % and 2.8 instead
   of 3.3 % lost.
+- **Shots come back from somebody who blocks as a bot does.** 510 of 20,000 fights between two equal bots ended with a death by an own
+  shot, 160 of them with the M16. Fights that begin with one of eight guns, against the same bot with bare hands, in which each
+  decides by what it knows (`shots_come_back_to` in `sight.rs`: hurt by more own shots than have hit bare hands):
+
+  | The other one | Always fires | Waits until it cannot block | Waits once shots came back |
+  |---|---|---|---|
+  | Blocks like a bot | 47.2 % won | 52.6 % | 51.9 % |
+  | Never blocks | 82.6 % | 66.9 % | 82.4 % |
+
+  In 41 s of bare hands against a gun a person faced it 88 % of the time and covered it with a fresh block 21 %. The M16 is thrown
+  like other guns once its shots came back: 50 instead of 37 % won, and still 95 % against who never blocks. After 7 seconds without
+  a wound it fires again, or both would wait: on map 65, where a wall keeps two apart, 25 instead of 32 of 227 fights never end.
+  Without the rule it is 8, and somebody dies without an enemy in 47 instead of 30.
 - **Ice and crates stop the bullet that breaks them.** Every sixth bullet went at somebody behind one, and 1 to 3 % of those hit.
   Without such shots fights that begin with a gun, on the maps that have such pieces, 7,200 each: 4.0 instead of 7.2 % lost
   against a marksman, 6.2 instead of 8.2 % against `sparring`, for the instinct 8.8 instead of 13.8 and 10.1 instead of 12.1 %.
@@ -191,7 +204,8 @@ Read in the game's code and measured. Lengths are in units of the game.
 | Bare hands, the enemy has a gun | One block after the other in its sight, punch within 3 | 58 %, running at it 41 % |
 | A gun, the enemy within 8 | Throw it, also from very near | 84 %, 76 % with throws that do nothing |
 
-The M16 is the one that does more in the hand: 92 instead of 85 %. Since throws hurt at every frame rate no other gun does.
+The M16 is the one that does more in the hand, 95 instead of 91 %, against who does not block its shots. Since throws hurt at every
+frame rate no other gun does.
 
 With a gun and the enemy far away, keep away and fire each time the barrel points at it, and only then: 55 % of the shots hit
 instead of 26 %. With no weapon there yet, wait high up where the next one falls.
@@ -279,6 +293,10 @@ ahead shows only in a duel: coming for the helpless 116 : 120, running while hel
 - Blocking whatever comes, also when the bot chose something else: 48.8 to 50.9 %. Waiting with a punch until a closing enemy is
   within 1.7: 48.2 to 51.5 %. Punching one frame before the enemy can press again, instead of 0.25 s after its punch: 45.8 to 53.7 %.
 - Running at a gun between two of its shots: 76.6 to 76.9 %.
+- No shot that can be blocked with so little health that it would kill its owner: 1,986 to 1,995 against the same bot without.
+- Going closer instead of keeping away once the shots came back: 51.0 to 51.9 %.
+- Calm feet on loose ground while no enemy is near. Bots that run about on a tower of crates wreck it, but who stands still is hit:
+  425 to 294 on map 38, and 344 to 428 on map 75.
 - A barrel that has to point closer at the enemy before it fires (4 or 6 degrees instead of 9), or may point further off (13): 74.4 to
   74.9 % over 22 guns, against 75.2 %.
 - Punches around the angle a fresh block covers, or none until it is old: 72.8 to 73.8 %, against 74.0 %.
