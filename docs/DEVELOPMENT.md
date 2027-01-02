@@ -127,10 +127,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   make, such as snakes, the parts of its maps and how their bodies move, the camera and the state of the random numbers. With
   `| cargo run -p sf-progress -- note matches` the result goes to `docs/compared/matches.toml`. Run it before
   a merge that touches `characters`, `game`, `physics`, `runtime` or `stage`.
-  `cargo run --release -p sf-game --example two_games -- "<game folder>/StickFight_Data" [PING_MS] [ROUNDS] [SEED]` lets a
-  host and a guest play against each other at random, each in a `Game` of its own and joined by nothing but their messages.
-  It prints after each round how far apart the two saw a player and whether both count the same wins, kills and guns, and
-  at the end what a message made the game throw.
+  `cargo run --release -p sf-game --example two_games -- "<game folder>/StickFight_Data" [PING_MS] [ROUNDS] [SEED]
+  [JITTER_MS] [LOST_PERCENT]` lets a host and a guest play against each other at random, each in a `Game` of its own and
+  joined by nothing but their messages. What the game sends as reliable arrives late instead of never, as with Steam. It
+  prints after each round how far apart the two saw a player, how far from where that player had just been, and whether
+  both count the same wins, kills and guns, and at the end what a message made the game throw.
   `cargo run --release -p sf-game --example random_plays -- "<game folder>/StickFight_Data" FOLDER FIRST_SEED COUNT
   [--weapons]` writes COUNT plays for the recorder: two players that act at random for 1,100 steps on six maps each. They
   find what the kept matches do not show. `random_plays -- "<game folder>/StickFight_Data" FOLDER SEED

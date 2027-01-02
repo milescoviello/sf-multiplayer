@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use internet::{GUEST, HOST, Internet};
+use internet::{GUEST, HOST, Internet, Line};
 use sf_characters::{Input, MAP, START};
 use sf_game::invented::{ROOM, files};
 use sf_game::multiplayer_manager::arriving::request_weapon_pick_up;
@@ -24,7 +24,10 @@ impl Internet {
     }
 }
 
-const PINGS: [f64; 2] = [0.02, 0.3];
+const FAST: Line = Line { ping_seconds: 0.02, jitter_seconds: 0.0, lost_share: 0.0 };
+const SLOW: Line = Line { ping_seconds: 0.3, jitter_seconds: 0.0, lost_share: 0.0 };
+const BAD: Line = Line { ping_seconds: 0.15, jitter_seconds: 0.06, lost_share: 0.05 };
+const LINES: [Line; 3] = [FAST, SLOW, BAD];
 
 const CANVAS: usize = 9;
 const LEVER: usize = 11;
@@ -73,14 +76,14 @@ fn drop_a_crate_on(map: &mut GameMap) {
 
 /// A fighter from elsewhere waits ten metres below the middle and comes up from there, so the floor has to lie as deep as
 /// in the room of the game.
-fn meet(ping_seconds: f64) -> Internet {
+fn meet(line: Line) -> Internet {
     const DEPTH_OF_THE_FLOOR: f32 = 9.0;
     let mut files = files();
     let start = files.pack.start.as_mut().expect("a start scene");
     start.tree.nodes[ROOM as usize].position[1] -= DEPTH_OF_THE_FLOOR;
     hang_up_the_lever(start);
     files.pack.maps.iter_mut().for_each(drop_a_crate_on);
-    let mut internet = Internet::new(&Arc::new(files), 3, ping_seconds);
+    let mut internet = Internet::new(&Arc::new(files), 3, line);
     internet.meet();
     internet.run(3.0);
     internet
@@ -95,8 +98,8 @@ fn assert_that_both_see_the_same(internet: &Internet) {
     assert_eq!(internet.thrown, []);
 }
 
-fn fight(ping_seconds: f64) -> Internet {
-    let mut internet = meet(ping_seconds);
+fn fight(line: Line) -> Internet {
+    let mut internet = meet(line);
     let guest = internet.games[GUEST].controller_handler.player_with_id(GUEST).expect("a player").fighter;
     internet.games[GUEST].hurt(guest, 500.0, None);
     internet.run_until("the fight", |own| own.games.iter().all(|game| game.manager.in_fight));
@@ -105,8 +108,8 @@ fn fight(ping_seconds: f64) -> Internet {
 
 #[test]
 fn both_games_see_where_the_others_run() {
-    for ping_seconds in PINGS {
-        let mut internet = meet(ping_seconds);
+    for line in LINES {
+        let mut internet = meet(line);
         assert_that_both_see_the_same(&internet);
         internet.inputs[HOST].movement = [1.0, 0.0];
         internet.inputs[GUEST].movement = [-1.0, 0.0];
@@ -121,8 +124,8 @@ fn both_games_see_where_the_others_run() {
 
 #[test]
 fn a_death_in_the_lobby_takes_both_games_to_the_same_fight() {
-    for ping_seconds in PINGS {
-        let mut internet = fight(ping_seconds);
+    for line in LINES {
+        let mut internet = fight(line);
         let maps: Vec<&MapWrapper> = internet.games.iter().map(|game| &game.manager.last_map_number).collect();
         assert_eq!(maps[HOST], maps[GUEST]);
         assert_ne!(*maps[HOST], MapWrapper::of_scene(0));
@@ -134,9 +137,54 @@ fn a_death_in_the_lobby_takes_both_games_to_the_same_fight() {
 }
 
 #[test]
+fn who_runs_to_and_fro_is_shown_where_they_were_a_moment_ago() {
+    const SECONDS_TO_TURN: f64 = 0.4;
+    const AT_MOST: f32 = 0.8;
+    for line in LINES {
+        let mut internet = fight(line);
+        internet.run(2.0);
+        let late_by = line.ping_seconds + 2.0 * line.jitter_seconds + 0.2;
+        let (start, mut farthest) = (internet.now, 0.0_f32);
+        while internet.now - start < 4.0 {
+            let along = if (internet.now - start) % (2.0 * SECONDS_TO_TURN) < SECONDS_TO_TURN { 0.6 } else { -0.6 };
+            internet.inputs = [[along, 0.0], [-along, 0.0]].map(|movement| Input { movement, ..Input::default() });
+            internet.frame();
+            let off = [HOST, GUEST].map(|seat| internet.distance_from_the_own_way(seat, late_by));
+            farthest = farthest.max(off[HOST]).max(off[GUEST]);
+        }
+        assert!(farthest < AT_MOST, "{farthest} with {line:?}");
+        internet.inputs = [Input::default(); 2];
+        internet.run(1.5);
+        assert_that_both_see_the_same(&internet);
+    }
+}
+
+#[test]
+fn round_after_round_both_games_have_the_same_map_and_the_same_winner() {
+    for line in LINES {
+        let mut internet = fight(line);
+        for round in 0..4 {
+            internet.run(1.0);
+            let loser = round % 2;
+            let before = internet.games[HOST].manager.last_map_number.clone();
+            let fighter = internet.games[loser].controller_handler.player_with_id(loser).expect("a player").fighter;
+            internet.games[loser].hurt(fighter, 500.0, None);
+            internet.run_until("the next fight", |own| {
+                own.games.iter().all(|game| game.manager.in_fight && game.manager.last_map_number != before)
+            });
+            let maps = [HOST, GUEST].map(|on| internet.games[on].manager.last_map_number.clone());
+            assert_eq!(maps[HOST], maps[GUEST], "round {round} with {line:?}");
+            let counts = |on: usize| [HOST, GUEST].map(|seat| internet.fighter(on, seat).expect("a fighter").stats);
+            assert_eq!(counts(HOST), counts(GUEST), "round {round} with {line:?}");
+        }
+        assert_eq!(internet.thrown, []);
+    }
+}
+
+#[test]
 fn a_crate_falls_and_lies_still_in_both_games() {
-    for ping_seconds in PINGS {
-        let mut internet = fight(ping_seconds);
+    for line in LINES {
+        let mut internet = fight(line);
         let place = |internet: &Internet, on: usize| {
             let map = &internet.games[on].brawl.levels[&MAP];
             let crate_ = map.tree.nodes.iter().position(|node| node.name == "Crate").expect("a crate");
@@ -148,7 +196,7 @@ fn a_crate_falls_and_lies_still_in_both_games() {
         for _ in 0..60 {
             internet.frame();
             let away = distance(place(&internet, HOST), place(&internet, GUEST));
-            assert!(away < 0.05, "the crate lies {away} away with a ping of {ping_seconds} s");
+            assert!(away < 0.05, "the crate lies {away} away with {line:?}");
         }
     }
 }
@@ -159,8 +207,8 @@ fn weapon_there(internet: &Internet, on: usize) -> Option<(u16, Shared)> {
 
 #[test]
 fn a_weapon_has_one_number_from_the_sky_through_a_hand_back_to_the_ground() {
-    for ping_seconds in PINGS {
-        let mut internet = fight(ping_seconds);
+    for line in LINES {
+        let mut internet = fight(line);
         internet.games[HOST].manager.random_weapon_counter = 0.0;
         internet.run_until("the weapon", |own| [HOST, GUEST].iter().all(|on| weapon_there(own, *on).is_some()));
         let number = |internet: &Internet, on| weapon_there(internet, on).map(|(number, _)| number);
@@ -180,7 +228,7 @@ fn a_weapon_has_one_number_from_the_sky_through_a_hand_back_to_the_ground() {
 
 #[test]
 fn going_online_brings_the_lever_and_switches_only_its_tip_off() {
-    let internet = meet(PINGS[0]);
+    let internet = meet(FAST);
     for game in &internet.games {
         let room = &game.brawl.levels[&START];
         assert_eq!([CANVAS, LEVER, TIP_OF_THE_LEVER].map(|node| room.is_active(node)), [true, true, false]);
@@ -190,7 +238,7 @@ fn going_online_brings_the_lever_and_switches_only_its_tip_off() {
 
 #[test]
 fn who_leaves_is_gone_in_the_game_of_the_other() {
-    let mut internet = meet(PINGS[0]);
+    let mut internet = meet(FAST);
     internet.leave(GUEST);
     internet.run(0.5);
     let host = &internet.games[HOST].multiplayer_manager;
