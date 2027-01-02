@@ -31,7 +31,14 @@ scripts = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHand
   "MoveTransform", "Translate", "TreadmillPerson", "FollowRotation", "AddRandomTorqueAndForce", "LookAtVelocity",
   "RandomScale", "ScaleRandomGameObjects", "ValueAnimation"]
 compared_as = "scripts/"
+[section.group.proofs]
+"TreadmillPerson" = "crates/stage/src/scripts/tread_mill.rs#struct TreadmillPerson"
+"AddRandomTorqueAndForce" = "crates/unused-scripts/src/moves.rs#pub struct AddRandomTorqueAndForce"
+"ScaleRandomGameObjects" = "crates/unused-scripts/src/switched_off.rs#pub struct ScaleRandomGameObjects"
 [section.group.compared_in]
+TreadmillPerson = []
+AddRandomTorqueAndForce = []
+ScaleRandomGameObjects = []
 AddForce = ["arms/*", "blasts/*"]
 AddForceToAllRigidbodyChildren = ["snk/*"]
 AddForceToSticky = ["arms/*"]
@@ -48,7 +55,10 @@ scripts = ["FallingRock", "ObjectSpawner", "SnakeAI", "SnakeSpawner", "SpawnObje
   "SpawnObjectInRandomRange", "SpawnStickyObject", "RemoveAfterSeconds", "RemoveOffScreen", "DestroyObject",
   "ProjectileBounce", "ProjectileCollision", "RayCastForward", "InitWeaponPickUpOnAwake", "BombSpawn",
   "SetRandomEnabledObjects"]
+[section.group.proofs]
+"SetRandomEnabledObjects" = "crates/unused-scripts/src/switches.rs#pub struct SetRandomEnabledObjects"
 [section.group.compared_in]
+SetRandomEnabledObjects = []
 BombSpawn = ["scripts/BombSpawn"]
 DestroyObject = ["arms/*", "blasts/*"]
 FallingRock = ["scripts/FallingRock"]
@@ -67,7 +77,10 @@ SpawnStickyObject = ["arms/*", "blasts/*"]
 [[section.group]]
 name = "Breaking"
 scripts = ["DestructiblePiece", "Prop", "DestructibleObject", "DestructionGroup"]
+[section.group.proofs]
+"DestructibleObject" = "crates/unused-scripts/src/touches.rs#pub struct DestructibleObject"
 [section.group.compared_in]
+DestructibleObject = []
 DestructiblePiece = ["scripts/DestructiblePiece", "matches/winter1-*"]
 DestructionGroup = ["scripts/DestructionGroup", "matches/winter1-*"]
 
@@ -111,6 +124,9 @@ scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", 
   "DisableIfPlayed", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder", "HostLeverHandler",
   "OnlineBox", "OnlineRoom", "StatLevel"]
 [section.group.proofs]
+"MapInfoSyncableBase" = "crates/game/src/map_info_syncable_base.rs#pub struct MapInfoSyncableBase"
+"UpdateIndexHandler" = "crates/game/src/update_index_handler.rs#pub struct UpdateIndexHandler"
+"RigidBodyIndexHolder" = "crates/game/src/network_player.rs#fn start"
 "StatLevel" = "test:the_statistics_name_who_did_the_most_and_who_the_least"
 "MultiplayerManager" = "crates/lobby/src/lobby.rs#impl Lobby"
 "P2PPackageHandler" = "crates/protocol/src/msg.rs#PLAYER_UPDATE"
@@ -118,6 +134,9 @@ scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", 
 "NetworkPlayer" = "test:both_games_see_where_the_others_run"
 "ConnectedClientData" = "crates/lobby/src/clients.rs#pub struct Client"
 [section.group.compared_in]
+MapInfoSyncableBase = []
+UpdateIndexHandler = []
+RigidBodyIndexHolder = []
 DisableIfPlayed = ["matches/intro-random", "matches/desert3-random"]
 GameManager = ["matches/three-maps-*"]
 MapInfo = ["matches/three-maps-*"]
