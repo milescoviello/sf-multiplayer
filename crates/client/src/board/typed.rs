@@ -2,11 +2,14 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use glam::Vec2;
-use sf_game::tmp_input_field::{TmpInputField, Viewport};
+use sf_game::tmp_input_field::{MouseOverTheText, TmpInputField, Viewport};
+use sf_game::tmp_text_utilities::LineOfText;
+use sf_level_editor::scene::Ray;
 use sf_maps::draw::Label;
+use sf_physics::math;
 
 use super::{Board, quad};
-use crate::letters::{Corner, place_of_a_letter};
+use crate::letters::{Corner, characters_of_a_line, place_of_a_letter};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Typed {
@@ -52,6 +55,21 @@ impl Board {
         let viewport = Viewport { x_min: above.rect[0].x, x_max: above.rect[1].x, left_margin, right_margin };
         let font = &self.fonts[label.font];
         field.follow_the_caret(&viewport, |letter| place_of_a_letter(font, label, rect, letter)[0].x);
+    }
+
+    pub fn with_the_line_under(&self, element: usize, mouse: Ray, act: impl FnOnce(&LineOfText<'_>, math::Vec3)) {
+        let laid = self.lay_alone(element);
+        let Some(label) = &self.screen.elements[element].label else { return };
+        let transform_point = |[x, y]: [f32; 2]| laid.branch.point(math::vec3(x, y, 0.0));
+        let letters = characters_of_a_line(&self.fonts[label.font], label, laid.rect);
+        act(&LineOfText { letters, transform_point: &transform_point }, Self::world_point(&laid.branch, mouse));
+    }
+
+    pub fn mouse_beside(&self, element: usize, mouse: Ray, time: f32) -> Option<MouseOverTheText> {
+        let around = self.screen.elements[element].parent?;
+        let ([low, high], at) = (self.lay_alone(around).rect, self.local_point(around, mouse));
+        let is_inside = at.cmpge(low).all() && at.cmplt(high).all();
+        Some(MouseOverTheText { x: at.x, x_min: low.x, x_max: high.x, is_inside, time })
     }
 
     pub(super) fn under_the_letters(

@@ -3,6 +3,11 @@ use std::ops::Range;
 
 use sf_incontrol::KeyCode;
 
+mod pointer;
+
+use pointer::Drag;
+pub use pointer::MouseOverTheText;
+
 const SEPARATORS: [char; 6] = [' ', '.', ',', '\t', '\r', '\n'];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,6 +69,8 @@ pub struct TmpInputField {
     unscaled_time: f32,
     last_caret_x: f32,
     anchored_x: f32,
+    click_start_time: f32,
+    drag: Drag,
 }
 
 impl TmpInputField {

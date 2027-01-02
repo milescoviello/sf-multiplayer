@@ -7,17 +7,21 @@ use sf_stage::PictureNoise;
 
 use super::{BACKGROUND, Loose, Painter, Targets, turned_over};
 use crate::board::Sheet;
-use crate::line::Stroke;
 use crate::picture;
 use crate::post_processing::ScreenEffects;
-use crate::render::{DEPTH_FORMAT, Frame, Recording, SCENE_FORMAT, SeenInTheLight, Target};
+use crate::render::{DEPTH_FORMAT, Frame, Gpu, Player, Recording, SCENE_FORMAT, SeenInTheLight, Target};
 
 const PHOTOGRAPH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-pub struct EditorEffects {
-    main: ScreenEffects,
-    pause: ScreenEffects,
+struct EffectsOfTheMainCamera {
+    on_a_part: ScreenEffects,
     from_the_screen: ScreenEffects,
+    on_the_whole_screen: ScreenEffects,
+}
+
+pub struct EditorEffects {
+    main: EffectsOfTheMainCamera,
+    pause: ScreenEffects,
     photograph: ScreenEffects,
     targets: Option<EditorTargets>,
 }
@@ -34,7 +38,8 @@ pub struct SeenByACamera<'a> {
     pub camera_from_world: Mat4,
     pub clip_from_camera: Mat4,
     pub light: SeenInTheLight,
-    pub ribbons: Vec<Stroke<'a>>,
+    pub players: Vec<Player>,
+    pub loose: Loose<'a>,
     pub size: [u32; 2],
 }
 
@@ -47,16 +52,44 @@ pub struct EditorPicture<'a> {
     pub is_the_camera_for_photographs_on: bool,
 }
 
+impl EffectsOfTheMainCamera {
+    /// While it fills only a part of the screen, the effects of the main camera see nothing but that part, and its picture
+    /// goes to the next camera in the 8 bits of the window. On the whole screen both share one picture in 16-bit floats.
+    fn show(
+        &mut self,
+        gpu: &Gpu,
+        recording: &mut Recording,
+        (held, screen): (&EditorTargets, &Target),
+        ([x, y], noise): ([u32; 2], PictureNoise),
+    ) {
+        if held.scene.size() == screen.size() {
+            self.on_a_part.count_a_picture();
+            self.on_the_whole_screen.on_render_image(gpu, recording, &held.scene, screen, noise.main_camera);
+            return;
+        }
+        self.on_the_whole_screen.count_a_picture();
+        self.on_a_part.on_render_image(gpu, recording, &held.scene, &held.on_the_screen, noise.main_camera);
+        self.from_the_screen.turn_over(gpu, recording, &held.on_the_screen, &held.taken_back.view);
+        let to = wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z: 0 }, ..screen.texture.as_image_copy() };
+        let taken_back = &held.taken_back.texture;
+        recording.encoder.copy_texture_to_texture(taken_back.as_image_copy(), to, taken_back.size());
+    }
+}
+
 impl Painter {
     pub fn meet_the_editor(&mut self, art: &mut Art) -> Result<(), Box<dyn Error>> {
         let [main, pause, photograph] = art.editor_camera_profiles()?;
         let noise = art.dither_images()?;
         self.surfaces.stand_in_the_light(&self.gpu, Some(&art.light_of_the_editor()?));
+        let (gpu, images) = (&self.gpu, art.images());
         self.editor_effects = Some(EditorEffects {
-            main: ScreenEffects::upright(&self.gpu, self.output, &[main], &noise, art.images()),
-            pause: ScreenEffects::upright(&self.gpu, self.output, &[pause], &noise, art.images()),
-            from_the_screen: ScreenEffects::new(&self.gpu, SCENE_FORMAT, &[], &noise, art.images()),
-            photograph: ScreenEffects::new(&self.gpu, PHOTOGRAPH_FORMAT, &[photograph], &noise, art.images()),
+            main: EffectsOfTheMainCamera {
+                on_the_whole_screen: ScreenEffects::new(gpu, SCENE_FORMAT, std::slice::from_ref(&main), &noise, images),
+                on_a_part: ScreenEffects::upright(gpu, self.output, &[main], &noise, images),
+                from_the_screen: ScreenEffects::new(gpu, SCENE_FORMAT, &[], &noise, images),
+            },
+            pause: ScreenEffects::upright(gpu, self.output, &[pause], &noise, images),
+            photograph: ScreenEffects::new(gpu, PHOTOGRAPH_FORMAT, &[photograph], &noise, images),
             targets: None,
         });
         Ok(())
@@ -66,7 +99,7 @@ impl Painter {
         &mut self,
         recording: &mut Recording,
         [scene, depth]: [&Target; 2],
-        SeenByACamera { camera_from_world, clip_from_camera, light, ribbons, size }: SeenByACamera<'_>,
+        SeenByACamera { camera_from_world, clip_from_camera, light, players, loose, size }: SeenByACamera<'_>,
     ) {
         if let Some(own) = self.surfaces.light() {
             own.see(&mut recording.uploads, light);
@@ -76,8 +109,7 @@ impl Painter {
         let clip_from_world = turned_over(clip_from_camera * camera_from_world);
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         let drawing = &mut self.camera.begin((&self.gpu, &self.surfaces), frame, recording);
-        let loose = Loose { ribbons, ..Loose::default() };
-        self.draw_the_scene(drawing, &[], &loose, (&camera_from_world.into(), (clip_from_world, size)));
+        self.draw_the_scene(drawing, &players, &loose, (&camera_from_world.into(), (clip_from_world, size)));
     }
 
     pub fn photograph(
@@ -100,7 +132,6 @@ impl Painter {
         picture::pixels(&gpu, &upright.texture)
     }
 
-    /// The main camera fills a part of the screen only, and its effects see nothing but that part.
     pub fn paint_the_editor(&mut self, size: [u32; 2], picture: EditorPicture<'_>) -> Recording {
         let mut recording = self.finisher.begin(&self.gpu);
         let Some(mut effects) = self.editor_effects.take() else { return recording };
@@ -126,15 +157,7 @@ impl Painter {
             self.draw_what_a_camera_sees(&mut recording, [&held.scene, &held.depth], picture.main);
         }
         if let (Some(held), Some(targets)) = (&effects.targets, &self.targets) {
-            effects.main.on_render_image(gpu, &mut recording, &held.scene, &held.on_the_screen, noise.main_camera);
-            effects.from_the_screen.turn_over(gpu, &mut recording, &held.on_the_screen, &held.taken_back.view);
-            let [x, y] = picture.from;
-            let to = wgpu::TexelCopyTextureInfo {
-                origin: wgpu::Origin3d { x, y, z: 0 },
-                ..targets.screen.texture.as_image_copy()
-            };
-            let taken_back = &held.taken_back.texture;
-            recording.encoder.copy_texture_to_texture(taken_back.as_image_copy(), to, taken_back.size());
+            effects.main.show(gpu, &mut recording, (held, &targets.screen), (picture.from, noise));
             let clip_from_canvas = turned_over(picture.clip_from_canvas);
             let frame = Frame {
                 clip_from_world: clip_from_canvas,

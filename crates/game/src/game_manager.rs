@@ -212,6 +212,10 @@ impl Game {
     }
 
     pub(crate) fn kill_player(&mut self, player: usize) {
+        if let Some(play_test) = &mut self.play_test {
+            play_test.end_after_a_death();
+            return;
+        }
         self.manager.players_alive.retain(|alive| *alive != player);
         self.count_the_kill(player);
         let is_left = |alive: &usize| !self.brawl.fighters[*alive].info.is_dead;

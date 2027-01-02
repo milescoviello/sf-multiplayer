@@ -21,6 +21,7 @@ pub struct Surroundings {
     pub ticks: Option<i64>,
     pub heard: Vec<Heard>,
     pub photographs: Vec<Undeveloped>,
+    pub takes_control: Option<Thing>,
 }
 
 /// The drawing needs the graphics card, which the editor's own functions do not know, so it follows in the same frame.
@@ -30,8 +31,8 @@ pub struct Undeveloped {
 }
 
 impl Outside for Surroundings {
-    fn take_local_control(&mut self, _: Thing) {
-        eprintln!("the level editor cannot try a level yet");
+    fn take_local_control(&mut self, character: Thing) {
+        self.takes_control = Some(character);
     }
 
     fn init_ground_weapon_that_stays(&mut self, _: Thing) {

@@ -18,7 +18,7 @@ pub struct TimeManager {
 }
 
 impl TimeManager {
-    pub(crate) fn new(fixed_delta_time: f32) -> Self {
+    pub fn new(fixed_delta_time: f32) -> Self {
         Self {
             time: 0.0,
             fixed_time: 0.0,
@@ -30,13 +30,18 @@ impl TimeManager {
         }
     }
 
-    pub(crate) fn pass(&mut self, seconds: f32, unscaled_seconds: f32) {
+    #[must_use]
+    pub fn at(self, [time, fixed_time]: [f64; 2]) -> Self {
+        Self { time, fixed_time, has_stepped: true, ..self }
+    }
+
+    pub fn pass(&mut self, seconds: f32, unscaled_seconds: f32) {
         self.time += f64::from(seconds);
         self.unscaled_time += f64::from(unscaled_seconds);
     }
 
     /// The first frame takes one step before any time has passed.
-    pub(crate) fn step_fixed_time(&mut self, time_scale: f32) -> bool {
+    pub fn step_fixed_time(&mut self, time_scale: f32) -> bool {
         if !std::mem::replace(&mut self.has_stepped, true) {
             return true;
         }

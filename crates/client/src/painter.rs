@@ -72,7 +72,40 @@ pub struct MapNow {
     pub cues: Vec<Cued>,
 }
 
+fn by_their_numbers<T>(all: HashMap<usize, T>, number: impl Fn(usize) -> Option<usize>) -> HashMap<usize, T> {
+    all.into_iter().filter_map(|(place, own)| Some((number(place)?, own))).collect()
+}
+
 impl MapNow {
+    #[must_use]
+    pub fn with_numbers(self, number: impl Fn(usize) -> Option<usize>) -> Self {
+        let Self { places, animated, switched, looks, stand_ins, playing_particles, cues } = self;
+        Self {
+            places: by_their_numbers(places, &number),
+            animated: by_their_numbers(animated, &number),
+            switched: by_their_numbers(switched, &number),
+            looks: by_their_numbers(looks, &number),
+            stand_ins: stand_ins.into_iter().filter_map(&number).collect(),
+            playing_particles: playing_particles.into_iter().filter_map(&number).collect(),
+            cues: cues.into_iter().filter_map(|own| Some(Cued { node: number(own.node)?, ..own })).collect(),
+        }
+    }
+
+    #[must_use]
+    pub fn over(self, below: Self) -> Self {
+        fn laid<T>(above: HashMap<usize, T>, mut below: HashMap<usize, T>) -> HashMap<usize, T> {
+            below.extend(above);
+            below
+        }
+        Self {
+            places: laid(self.places, below.places),
+            animated: laid(self.animated, below.animated),
+            switched: laid(self.switched, below.switched),
+            looks: laid(self.looks, below.looks),
+            ..self
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.places.is_empty()
     }
@@ -299,6 +332,16 @@ impl Painter {
 
     pub fn lay_over(&mut self, image: Option<&Image>) {
         self.overlay.show(&self.gpu, &self.surfaces.images, image);
+    }
+
+    pub fn meet_fighters(&mut self, art: &mut Art, camera_rig: Scene) -> Result<(), Box<dyn Error>> {
+        let character = art.character()?;
+        let (dropped, presents, shots) = (art.dropped_weapons()?, art.presents()?, art.shots()?);
+        let (crown, (_, pictures), wings) = (art.crown()?, art.makes()?, art.wings()?);
+        self.meet_players(art, &character);
+        let weaponry = Weaponry { dropped, presents, crown, shots, pictures, wings, camera_rig };
+        self.meet_weapons(art, &character, weaponry);
+        Ok(())
     }
 
     pub fn meet_players(&mut self, art: &Art, character: &Scene) {

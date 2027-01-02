@@ -13,12 +13,18 @@ const SCROLLING: [EventTriggerType; 5] = [
     EventTriggerType::EndDrag,
 ];
 
-pub(super) fn reacts_to(board: &Board, element: usize, event: EventTriggerType) -> bool {
+pub(super) fn reacts_to(scene: &mut impl Scene, element: usize, event: EventTriggerType) -> bool {
     use EventTriggerType::{
-        Deselect, Move, PointerClick, PointerDown, PointerEnter, PointerExit, PointerUp, Select, Submit,
+        BeginDrag, Deselect, Drag, EndDrag, Move, PointerClick, PointerDown, PointerEnter, PointerExit, PointerUp,
+        Scroll, Select, Submit,
     };
     const KNOWN: [EventTriggerType; 9] =
         [PointerEnter, PointerExit, PointerDown, PointerUp, PointerClick, Select, Deselect, Move, Submit];
+    const OF_A_FIELD: [EventTriggerType; 4] = [BeginDrag, Drag, EndDrag, Scroll];
+    if OF_A_FIELD.contains(&event) && scene.is_an_input_field(element) {
+        return true;
+    }
+    let board = scene.board();
     board.button(element).is_some() && KNOWN.contains(&event)
         || SCROLLING.contains(&event) && (board.is_a_scroll_view(element) || board.is_a_scrollbar(element))
 }
@@ -47,11 +53,15 @@ pub(super) fn react(scene: &mut impl Scene, element: usize, event: EventTriggerT
     if scene.board().is_a_scroll_view(element) || scene.board().is_a_scrollbar(element) {
         scroll(scene, element, event, by);
     }
+    let is_a_field = is_left && scene.is_an_input_field(element) && scene.board().is_interactable(element);
     match event {
         EventTriggerType::PointerEnter => scene.board().selectable_mut(element).is_pointer_inside = true,
         EventTriggerType::PointerExit => scene.board().selectable_mut(element).is_pointer_inside = false,
         EventTriggerType::Select => scene.board().selectable_mut(element).has_selection = true,
-        EventTriggerType::Deselect => scene.board().selectable_mut(element).has_selection = false,
+        EventTriggerType::Deselect => {
+            let own = scene.board().selectable_mut(element);
+            (own.has_selection, own.has_done_focus_transition) = (false, false);
+        }
         EventTriggerType::PointerDown if is_left => {
             let can_be_selected = scene.board().is_interactable(element)
                 && scene.board().button(element).is_some_and(|own| !matches!(own.navigation, Navigation::None));
@@ -59,6 +69,12 @@ pub(super) fn react(scene: &mut impl Scene, element: usize, event: EventTriggerT
                 set_selected_by(scene, Some(element), by);
             }
             scene.board().selectable_mut(element).is_pointer_down = true;
+            if is_a_field {
+                select_letters(scene, event, by);
+            }
+        }
+        EventTriggerType::BeginDrag | EventTriggerType::Drag | EventTriggerType::EndDrag if is_a_field => {
+            return select_letters(scene, event, by);
         }
         EventTriggerType::PointerUp if is_left => scene.board().selectable_mut(element).is_pointer_down = false,
         EventTriggerType::PointerClick if is_left => return press(scene, element),
@@ -78,6 +94,13 @@ pub(super) fn react(scene: &mut impl Scene, element: usize, event: EventTriggerT
         None => Pressed::Nothing,
     });
     scene.board().show_what_changed(element, pressed);
+}
+
+fn select_letters(scene: &mut impl Scene, event: EventTriggerType, by: Option<InputButton>) {
+    let position = scene.event_system().pointer(by.unwrap_or(InputButton::Left)).position();
+    if let Some(mouse) = scene.ray_through(position) {
+        scene.select_letters(event, mouse);
+    }
 }
 
 fn press(scene: &mut impl Scene, element: usize) {

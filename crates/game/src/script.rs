@@ -158,14 +158,13 @@ impl Script {
         const STEPS_TO_BEGIN_A_TREE: usize = 2;
         const WORK_FOR_THE_TREE_OF_THE_MENU: usize = 152;
         self.choose_the_maps(game);
-        let Some([time, fixed_time]) = self.clock else { return };
+        let Some(times) = self.clock else { return };
         for _ in 0..FRAMES_BEFORE_THE_BODIES_OF_THE_RECORDER {
             game.frame(FRAME_SECONDS, &Controls::default());
         }
         game.stage.scene.count_bodies_elsewhere(BODIES_OF_THE_RECORDER);
         game.stage.scene.number_the_bodies_elsewhere();
-        let mut clock = game.clock;
-        (clock.time, clock.fixed_time) = (time, fixed_time);
+        let clock = game.clock.at(times);
         let mut waiting = game.clock;
         let is_close =
             |now: &TimeManager| (now.share_of_a_step() - clock.share_of_a_step()).abs() <= CLOSE_ENOUGH_IN_STEPS;
@@ -187,7 +186,7 @@ impl Script {
             game.say_the_intro_has_run_for(seconds);
         }
         game.clock = clock;
-        game.brawl.clock = time;
+        game.brawl.clock = clock.time;
         game.stage.scene.say_the_tree_of_still_shapes_took(WORK_FOR_THE_TREE_OF_THE_MENU, -3);
         game.stage.scene.add_shapes_elsewhere(BODIES_OF_THE_RECORDER);
         for _ in 0..STEPS_TO_BEGIN_A_TREE + self.steps_of_the_tree {

@@ -179,8 +179,9 @@ parts = ["the flight to a saved level", "a saved level", "the next saved level"]
 [[section.group]]
 name = "Frames of the level editor"
 parts = ["the level with its tools", "the themes", "the greeting and the help", "saving and loading a level",
-  "a long list of levels", "things to place", "weapons to place", "a window of another shape"]
-open = ["trying a level out"]
+  "a long list of levels", "things to place", "weapons to place", "a window of another shape", "trying a level out",
+  "back from trying a level out", "the mouse in the field for the name", "the keyboard in the menus"]
+open = ["the last digits of a level that is tried out"]
 [section.group.proofs]
 "the level with its tools" = "crates/client/src/window/editor.rs#fn draw_the_editor"
 "the themes" = "crates/client/src/window/editor.rs#fn draw_the_editor"
@@ -190,6 +191,10 @@ open = ["trying a level out"]
 "things to place" = "crates/client/src/window/editor.rs#fn draw_the_editor"
 "weapons to place" = "crates/client/src/window/editor.rs#fn draw_the_editor"
 "a window of another shape" = "crates/client/src/window/editor.rs#fn draw_the_editor"
+"trying a level out" = "test:whoever_tries_a_level_out_starts_at_its_door_and_leaves_two_seconds_after_a_death"
+"back from trying a level out" = "crates/client/src/level_editor/mod.rs#pub fn try_out"
+"the mouse in the field for the name" = "crates/game/src/tmp_input_field/pointer.rs#pub fn on_drag"
+"the keyboard in the menus" = "crates/client/src/event_system/standalone_input_module.rs#pub fn process"
 [section.group.compared_in]
 "the level with its tools" = ["frames/editor-look-*", "frames/editor-tools-*"]
 "the themes" = ["frames/editor-themes-*"]
@@ -198,4 +203,8 @@ open = ["trying a level out"]
 "a long list of levels" = ["frames/editor-list-*"]
 "things to place" = ["frames/editor-things-*"]
 "weapons to place" = ["frames/editor-guns-*"]
+"trying a level out" = ["frames/editor-play-9*", "frames/editor-play-1*"]
+"back from trying a level out" = ["frames/editor-play-7*"]
+"the mouse in the field for the name" = ["frames/editor-name-*", "frames/editor-shift-*"]
+"the keyboard in the menus" = ["frames/editor-keys-*"]
 "a window of another shape" = ["frames/editor-wide-*"]

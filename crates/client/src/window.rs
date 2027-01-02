@@ -23,10 +23,7 @@ use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use winit::window::WindowId;
 
 use crate::board::{Board, Sheet};
-use crate::bombs::Bombs;
-use crate::boss_bars::BossBars;
 use crate::bots::{Bots, Guest};
-use crate::count_downs::CountDowns;
 use crate::custom_map;
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
@@ -42,7 +39,7 @@ use crate::music_handler::Seconds;
 use crate::online::Online;
 use crate::online_room::OnlineRoom;
 use crate::options::Options;
-use crate::painter::{Loose, Shown, Weaponry};
+use crate::painter::{Loose, Shown};
 use crate::particles::Obstacles;
 use crate::pause_manager::{ActiveDevice, PauseManager, Presses, Request};
 use crate::pictures::NOISE_SEED;
@@ -50,12 +47,10 @@ use crate::replay::Replay;
 use crate::saved_choices::SavedChoices;
 use crate::select_me::Pad;
 use crate::selection_pages::SelectionPages;
-use crate::shields::Shields;
 use crate::soundtrack::Soundtrack;
 use crate::speaker::Speaker;
 use crate::stat_level::StatLevel;
 use crate::stopwatch::Stopwatch;
-use crate::talk::Talk;
 use crate::unity_input::{Key, key_code};
 use crate::view::View;
 
@@ -742,9 +737,6 @@ impl ApplicationHandler for Viewer {
             return;
         }
         let opened = Open::new(events, &mut self.art, self.album.as_ref().map(|_| NOISE_SEED)).and_then(|open| {
-            let character = self.art.character()?;
-            let (dropped, presents, shots) = (self.art.dropped_weapons()?, self.art.presents()?, self.art.shots()?);
-            let (crown, (_, pictures), wings) = (self.art.crown()?, self.art.makes()?, self.art.wings()?);
             let camera_rig = self.art.camera_rig()?;
             let monitor = open.window.current_monitor().or_else(|| events.available_monitors().next());
             let mut resolutions: Vec<Resolution> = monitor.map_or(vec![], |monitor| {
@@ -764,22 +756,14 @@ impl ApplicationHandler for Viewer {
             self.hang_the_menu()?;
             let painter = &mut self.open.insert(open).painter;
             painter.draws_particles |= self.album.as_ref().is_some_and(|album| album.shows_particles);
-            painter.meet_players(&self.art, &character);
-            let weaponry = Weaponry { dropped, presents, crown, shots, pictures, wings, camera_rig };
-            painter.meet_weapons(&self.art, &character, weaponry);
+            painter.meet_fighters(&mut self.art, camera_rig)?;
             let online_room = self.online_room.insert(OnlineRoom::new(&mut self.art)?);
             let stat_level = self.stat_level.insert(StatLevel::new(&mut self.art)?);
             let mut boards = vec![&stat_level.board];
             boards.extend(self.pause_manager.iter().map(|own| &own.board));
             boards.extend(online_room.boards().chain(self.loading_screen.iter().map(|own| &own.board)));
             if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
-                let show = &view.show;
-                boards.extend(show.props.talk.iter().flat_map(Talk::boards));
-                boards.extend(show.props.bombs.iter().flat_map(Bombs::boards));
-                boards.extend(show.props.count_downs.iter().flat_map(CountDowns::boards));
-                boards.extend(show.props.boss_bars.iter().flat_map(BossBars::boards));
-                boards.extend(show.props.shields.iter().flat_map(Shields::boards));
-                boards.extend(show.props.announcer.iter().map(|announcer| &announcer.board));
+                boards.extend(view.show.props.boards());
             }
             painter.meet_screens(&self.art, &boards);
             self.check_options();

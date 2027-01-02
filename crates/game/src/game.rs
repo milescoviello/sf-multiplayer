@@ -4,7 +4,7 @@ use std::sync::Arc;
 use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START, SetMovementAbility};
 use sf_maps::{StartScene, UnityRandom};
 use sf_physics::BodyId;
-use sf_physics::math::Transform;
+use sf_physics::math::{Transform, Vec3};
 use sf_stage::{Level, PictureNoise, Stage};
 use sf_world::GameFiles;
 
@@ -30,6 +30,7 @@ use crate::network_syncable_object::NetworkSyncableObject;
 use crate::online_box::{Joining, OnlineBox};
 use crate::online_room::OnlineRoom;
 use crate::options_holder::{OptionsHolder, Preferences};
+use crate::play_test::PlayTest;
 use crate::stat_level::StatLevel;
 use crate::steam::SteamRequest;
 use crate::time_handler::TimeHandler;
@@ -67,6 +68,12 @@ pub enum Happening {
     Counts { digit: usize },
     LeftATrail { player: usize },
     OnScreen(OnScreen),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Opens {
+    StartScene { seed: i32 },
+    PlayTest,
 }
 
 #[derive(Clone)]
@@ -119,6 +126,7 @@ pub struct Game {
     pub(crate) realtime_seconds: f32,
     pub(crate) unscaled_seconds: f32,
     pub stopped_clock: Option<i64>,
+    pub play_test: Option<PlayTest>,
     unfinished_seconds: Option<f32>,
     pub clock: TimeManager,
 }
@@ -129,14 +137,24 @@ impl Game {
     }
 
     pub fn with_levels(files: Arc<GameFiles>, seed: i32, workshop_loader: WorkshopMapsLoader) -> Result<Self, String> {
+        Self::open(files, Opens::StartScene { seed }, workshop_loader)
+    }
+
+    pub(crate) fn open(
+        files: Arc<GameFiles>,
+        opens: Opens,
+        workshop_loader: WorkshopMapsLoader,
+    ) -> Result<Self, String> {
         let start = files.pack.start.as_ref().ok_or("the game files have no start scene")?;
         let mut stage = Stage::new(&files.pack.physics);
         stage.scene.number_from_zero();
         stage.has_played = true;
         let mut brawl = Brawl::new(files.anatomy.clone());
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
-        stage.random = UnityRandom::new(seed);
-        brawl.open_the_start_scene(&mut stage, start);
+        if let Opens::StartScene { seed } = opens {
+            stage.random = UnityRandom::new(seed);
+            brawl.open_the_start_scene(&mut stage, start);
+        }
         let mut level_selection = LevelSelection::new(files.pack.levels.clone());
         level_selection.workshop_loader = workshop_loader;
         let (categories, menu) = (&files.pack.map_categories, MapSelectionMenu::default());
@@ -147,7 +165,11 @@ impl Game {
             &level_selection,
             &level_selection.workshop_loader.all_local_levels,
         )?;
-        let door = brawl.place_of_the_level(START, start.door as usize).ok_or("the start scene has no door")?;
+        let door = match opens {
+            Opens::StartScene { .. } => brawl.place_of_the_level(START, start.door as usize),
+            Opens::PlayTest => Some(Vec3::ZERO),
+        };
+        let door = door.ok_or("the start scene has no door")?;
         Ok(Self {
             manager: GameManager::new(&start.travel),
             hoard_handler: HoardHandler::default(),
@@ -195,6 +217,7 @@ impl Game {
             realtime_seconds: 0.0,
             unscaled_seconds: 0.0,
             stopped_clock: None,
+            play_test: None,
             unfinished_seconds: None,
             clock: TimeManager::new(files.pack.physics.step_seconds),
             files,
@@ -314,18 +337,19 @@ impl Game {
                 player.input = if are_presses_lost { input.without_new_presses() } else { *input };
             }
         }
-        self.update_the_manager(seconds);
-        if let Some(door) = self.start_scene().map(|start| start.door as usize) {
-            self.update_the_online_room(door, seconds);
+        if let Some(play_test) = &mut self.play_test {
+            play_test.update(seconds);
+        } else {
+            self.update_what_only_a_match_has(seconds);
         }
-        self.time.update(&mut self.stage.scene);
-        self.update_the_maps(seconds);
         for player in &self.controller_handler.players {
             self.brawl.fighters[player.fighter].input = player.input;
         }
         self.tell_the_fight_what_is_on();
-        self.update_the_online_boxes(seconds);
-        self.update_the_host_lever();
+        if self.play_test.is_none() {
+            self.update_the_online_boxes(seconds);
+            self.update_the_host_lever();
+        }
         self.brawl.steam_stats.update();
         self.multiplayer_manager.packet_handler.statistics.update(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
@@ -334,7 +358,7 @@ impl Game {
         let sequence_began = self.when_the_map_sequence_began().unwrap_or(u64::MAX);
         self.brawl.go_on_grabbing(&mut self.stage, 0..sequence_began);
         self.hear_the_events();
-        if !are_presses_lost {
+        if !are_presses_lost && self.play_test.is_none() {
             self.let_players_join(&controls.pressed);
         }
         self.go_on_with_the_routines();
@@ -343,6 +367,15 @@ impl Game {
         self.move_the_players(seconds, true);
         self.update_the_stat_level(seconds);
         self.unfinished_seconds = Some(seconds);
+    }
+
+    fn update_what_only_a_match_has(&mut self, seconds: f32) {
+        self.update_the_manager(seconds);
+        if let Some(door) = self.start_scene().map(|start| start.door as usize) {
+            self.update_the_online_room(door, seconds);
+        }
+        self.time.update(&mut self.stage.scene);
+        self.update_the_maps(seconds);
     }
 
     fn update_the_fight(&mut self, moment: Moment) {

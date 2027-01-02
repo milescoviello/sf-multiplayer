@@ -1,4 +1,5 @@
 use glam::Vec2;
+use sf_game::tmp_text_utilities::{CharacterInfo, ZERO_WIDTH_SPACE};
 use sf_maps::draw::{Along, Font, Glyph, Label, Upward};
 
 const ADDED_TO_THE_WIDTH: f64 = 0.0001;
@@ -41,7 +42,6 @@ struct Writing<'a> {
 }
 
 fn is_a_gap(letter: char) -> bool {
-    const ZERO_WIDTH_SPACE: char = '\u{200b}';
     letter.is_whitespace() || letter == ZERO_WIDTH_SPACE
 }
 
@@ -199,6 +199,23 @@ pub fn place_of_a_letter(font: &Font, label: &Label, rect: [Vec2; 2], letter: us
     let behind_the_last = line.letters.last().map_or(0.0, |own| own.to);
     let along = low.x + line.letters.get(letter).map_or(behind_the_last, |own| own.from);
     [Vec2::new(along, middle - half), Vec2::new(along, middle + half)]
+}
+
+pub fn characters_of_a_line(font: &Font, label: &Label, rect: [Vec2; 2]) -> Vec<CharacterInfo> {
+    let writing = Writing::new(font, label, label.size, in_the_margins(label, rect));
+    let (line, _) = writing.line(&label.text);
+    let start = writing.start_of_the_text(rect, 0.0) + Vec2::new(writing.start_of_a_line(&line), 0.0);
+    let [ascender, descender] = writing.rises_to_and_falls_to().map(|own| own + start.y);
+    let known = label.text.chars().filter_map(|own| Some((own, font.glyphs.get(&own)?)));
+    let characters = known.zip(&line.letters).map(|((character, glyph), letter)| {
+        let [_, top_right, _, bottom_left] =
+            writing.corners(letter, glyph, 0.0, start).map(|corner| corner.at.to_array());
+        CharacterInfo { character, bottom_left, top_right, ascender, descender }
+    });
+    let behind = start + Vec2::new(line.letters.last().map_or(0.0, |own| own.to), 0.0);
+    let [bottom_left, top_right] = [behind.to_array(); 2];
+    let last = CharacterInfo { character: ZERO_WIDTH_SPACE, bottom_left, top_right, ascender, descender };
+    characters.chain([last]).collect()
 }
 
 pub struct Text {

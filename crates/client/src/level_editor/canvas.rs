@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 
 use glam::{Mat4, Vec2, Vec3};
+use sf_game::tmp_input_field::KeyEvent;
 use sf_level_editor::dialouge_panel_ui::DialougePanelUI;
 use sf_level_editor::editor::{Done, Editor, Engine};
 use sf_level_editor::editor_load_save_ui::EditorLoadSaveUI;
@@ -62,6 +63,7 @@ struct LevelPrefab {
 pub struct Canvas {
     pub board: Board,
     pub name_field: NameField,
+    has_used_the_keys: bool,
     level_prefab: LevelPrefab,
     load_grid_animation: Thing,
     root: Thing,
@@ -138,6 +140,7 @@ impl Canvas {
         let field = |field: &str| thing("TMP_InputField", field);
         let mut own = Self {
             board: Board::new(art, Screen::default()),
+            has_used_the_keys: false,
             name_field: NameField::new(
                 thing("EditorLoadSaveUI", "m_SaveNameInputField")?,
                 [field("m_TextComponent")?, field("m_Placeholder")?],
@@ -181,6 +184,24 @@ impl Canvas {
         }
     }
 
+    pub fn go_on_selecting_letters(&mut self, mouse: Vec2) {
+        let text = self.elements.get(&self.name_field.text()).copied();
+        if let Some(mouse) = self.ray_through(mouse) {
+            self.name_field.go_on_dragging(mouse, &self.board, text);
+        }
+    }
+
+    pub fn take_the_keys(&mut self, keys: Vec<KeyEvent>, unscaled_time: f32) {
+        self.has_used_the_keys = self.name_field.field.is_focused();
+        self.name_field.take_the_keys(keys, unscaled_time);
+        if let Some(element) = self.elements.get(&self.name_field.thing)
+            && self.has_used_the_keys
+            && !self.name_field.field.is_focused()
+        {
+            self.board.selectable_mut(*element).has_done_focus_transition = false;
+        }
+    }
+
     pub fn take_the_clicks(&mut self) -> Vec<Click> {
         std::mem::take(&mut self.clicks)
     }
@@ -195,6 +216,10 @@ impl Canvas {
         for (thing, wired) in &self.wired {
             let Some(element) = self.elements.get(thing).copied() else { continue };
             match wired {
+                Wired::Name => {
+                    self.board.selectable_mut(element).is_an_input_field = true;
+                    self.board.add_listener(element, ON_CLICK);
+                }
                 Wired::Theme(_) => self.board.set_triggers(element, &[(EventTriggerType::PointerClick, ON_CLICK)]),
                 Wired::Tool(_) => {}
                 _ => self.board.add_listener(element, ON_CLICK),
@@ -340,6 +365,19 @@ impl Scene for Canvas {
     fn ray_through(&self, at: Vec2) -> Option<Ray> {
         let (_, [_, height]) = self.seen_by;
         Some(self.eye.as_ref()?.ray_through(vec3(at.x, height as f32 - at.y, 0.0)))
+    }
+
+    fn has_used_the_keys(&self) -> bool {
+        self.has_used_the_keys
+    }
+
+    fn is_an_input_field(&self, element: usize) -> bool {
+        self.elements.get(&self.name_field.thing) == Some(&element)
+    }
+
+    fn select_letters(&mut self, event: EventTriggerType, mouse: Ray) {
+        let text = self.elements.get(&self.name_field.text()).copied();
+        self.name_field.select_letters(event, mouse, (&self.board, text));
     }
 }
 

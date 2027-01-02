@@ -98,6 +98,7 @@ pub struct Placed {
     pub scale: [f32; 3],
     pub material: Option<String>,
     pub made_as_number: u32,
+    pub size_of_the_prefab: Option<[f32; 3]>,
     pub has_lost_its_colliders: bool,
     pub box_collider: Option<BoxInTheWorld>,
     pub joints: Vec<JointInTheWorld>,

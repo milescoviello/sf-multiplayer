@@ -141,7 +141,7 @@ namespace CharacterRecorder
             Random.InitState(Seed);
             Recorder.FramesSoFar = () => _frames;
             if (_maps.Count > 0) ChooseTheMaps();
-            NoteTheClock();
+            Out.WriteLine(TheClock());
             NoteTheTree();
             NoteTheIntro();
             NoteTheGenerator();
@@ -163,10 +163,10 @@ namespace CharacterRecorder
         }
 
         // Scripts only get the time as a float, too coarse to tell where the engine shows a smoothed object.
-        private void NoteTheClock()
+        internal static string TheClock()
         {
             const int Now = 0x60, Fixed = 0x30;
-            Out.WriteLine("clock " + Marshal.ReadInt64(Clock(), Now).ToString("x16") + " " + Marshal.ReadInt64(Clock(), Fixed).ToString("x16"));
+            return "clock " + Marshal.ReadInt64(Clock(), Now).ToString("x16") + " " + Marshal.ReadInt64(Clock(), Fixed).ToString("x16");
         }
 
         // The engine grows a new search tree over many steps, and in which order a cast meets shapes depends on when.
@@ -187,10 +187,10 @@ namespace CharacterRecorder
             Out.WriteLine("intro " + Bits.Of(intro.GetComponentsInChildren<TimeEvent>(true).Max(own => (float)counter.GetValue(own))));
         }
 
-        private void NoteTheUnscaledTime()
+        internal static string TheUnscaledTime()
         {
             const int Unscaled = 0x70;
-            Out.WriteLine("unscaled " + Marshal.ReadInt64(Clock(), Unscaled).ToString("x16"));
+            return "unscaled " + Marshal.ReadInt64(Clock(), Unscaled).ToString("x16");
         }
 
         // Unity casts a ray for what lies under the mouse before every Update, but only while a camera shows that place.
@@ -224,7 +224,7 @@ namespace CharacterRecorder
             {
                 yield return null;
                 NextFrame();
-                NoteTheUnscaledTime();
+                Out.WriteLine(TheUnscaledTime());
                 NoteTheMouse();
                 Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(null, _keepsParticles, Cameras()) : null;
                 if (_showsOverlays) exposure?.ShowInTheWindow();

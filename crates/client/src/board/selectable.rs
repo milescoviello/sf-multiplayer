@@ -22,6 +22,8 @@ pub struct Selectable {
     pub is_pointer_inside: bool,
     pub is_pointer_down: bool,
     pub has_selection: bool,
+    pub is_an_input_field: bool,
+    pub has_done_focus_transition: bool,
     state: SelectionState,
 }
 
@@ -32,6 +34,8 @@ impl Selectable {
             is_pointer_inside: false,
             is_pointer_down: false,
             has_selection: false,
+            is_an_input_field: false,
+            has_done_focus_transition: false,
             state: SelectionState::Normal,
         }
     }
@@ -230,7 +234,13 @@ impl Board {
         self.do_state_transition(element, if is_disabled { SelectionState::Disabled } else { own.state }, instant);
     }
 
-    fn do_state_transition(&mut self, element: usize, state: SelectionState, instant: bool) {
+    fn do_state_transition(&mut self, element: usize, mut state: SelectionState, instant: bool) {
+        let own = self.selectable_mut(element);
+        if own.is_an_input_field && own.has_done_focus_transition {
+            state = SelectionState::Highlighted;
+        } else if own.is_an_input_field && state == SelectionState::Pressed {
+            own.has_done_focus_transition = true;
+        }
         let Some(button) = self.button(element) else { return };
         let color = match state {
             SelectionState::Normal => button.normal,
