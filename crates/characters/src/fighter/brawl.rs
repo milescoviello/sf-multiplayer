@@ -300,6 +300,14 @@ impl Brawl {
         self.hear_the_levels(stage);
         self.is_in_a_step = false;
         self.begin_what_was_made(stage);
+        self.remove_what_leaves(stage);
+    }
+
+    fn remove_what_leaves(&mut self, stage: &mut Stage) {
+        self.levels.values_mut().for_each(|level| level.remove_what_leaves(stage));
+        self.devices.values_mut().for_each(|device| device.level.remove_what_leaves(stage));
+        self.hear_the_devices(stage);
+        self.hear_the_levels(stage);
     }
 
     pub fn show_objects_between_steps(&mut self, stage: &mut Stage, share_of_a_step: f32) {
@@ -362,7 +370,10 @@ impl Brawl {
         let seconds = frame.seconds;
         for whose in self.order_of_updates(devices_made_before) {
             match whose {
-                Whose::Held(index) => self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds),
+                Whose::Held(index) => {
+                    self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds);
+                    self.hear_the_shakes_of_the_fighters();
+                }
                 Whose::Lying(body) => {
                     self.loose.get_mut(&body).into_iter().for_each(|loose| loose.update(stage, seconds));
                 }
@@ -462,6 +473,7 @@ impl Brawl {
         let Underway { moment, acts, .. } = *underway;
         if self.fighters[index].is_here() {
             self.fighters[index].update_from_the_controller_on(&self.anatomy, stage, moment, acts, &statics);
+            self.hear_the_shakes_of_the_fighters();
             self.make_what_was_shot(stage, index);
         }
     }

@@ -156,11 +156,18 @@ fn a_rocket_flies_ahead_and_blows_up_where_it_hits() {
     let makes =
         Makes { effects: vec![blast()], spawnables: vec![tree(vec![node(None, [0.0; 3], parts)])], ..Makes::default() };
     let mut field = Field::new(makes, &[0.0]);
-    let rocket = field.make(Source::Spawned(0), vec3(0.0, 1.5, -4.0), None);
+    let rocket = field.make(Source::Spawned(0), vec3(0.0, 1.5, -4.0), Some(0));
     field.pass(8);
     assert!(field.brawl.devices.contains_key(&rocket) && field.is_unhurt(0));
-    field.pass(12);
-    assert!(!field.brawl.devices.contains_key(&rocket) && field.health(0) < 90.0, "{}", field.health(0));
+    let is_there_after_the_step_that_hurts = (0..12).find_map(|_| {
+        field.brawl.step(&mut field.stage);
+        let is_there = field.brawl.devices.contains_key(&rocket);
+        let is_hurt = field.health(0) < 90.0;
+        field.brawl.every_frame(&mut field.stage, MOMENT);
+        is_hurt.then_some(is_there)
+    });
+    assert_eq!(is_there_after_the_step_that_hurts, Some(false));
+    assert_eq!(field.brawl.fighters[0].controller.damager, None);
 }
 
 #[test]
