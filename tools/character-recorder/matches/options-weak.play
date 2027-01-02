@@ -1,0 +1,167 @@
+match
+steps 1100
+maps 123 55 24 53 82 95
+options 0 4 1 3
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 61 0 press jump
+at 65 0 release jump
+at 78 0 press block
+at 78 1 take 44
+at 92 0 release block
+at 92 0 press block
+at 101 0 release block
+at 111 1 take 22
+at 112 0 take 48
+at 116 0 move -1 1
+at 130 0 press punch
+at 133 1 move 0 1
+at 147 0 release punch
+at 155 0 press punch
+at 170 1 press block
+at 174 0 release punch
+at 187 1 press punch
+at 194 0 press throw
+at 194 1 release punch
+at 196 0 release throw
+at 196 1 release block
+at 196 1 move 0 -1
+at 200 0 press punch
+at 205 0 release punch
+at 228 1 press punch
+at 230 0 press punch
+at 242 1 release punch
+at 243 0 release punch
+at 254 1 aim -0.1 -1
+at 261 0 press punch
+at 269 0 release punch
+at 283 1 move 1 0
+at 294 1 take 1
+at 298 0 move -1 0
+at 307 1 hurt 500 0
+at 312 1 press jump
+at 316 1 release jump
+at 323 0 aim -0.7 0.6
+at 331 0 press block
+at 344 0 release block
+at 346 1 press punch
+at 348 0 move 1 1
+at 365 0 press jump
+at 365 1 release punch
+at 367 1 move -1 1
+at 369 0 release jump
+at 378 0 press punch
+at 392 0 release punch
+at 396 0 move -1 1
+at 401 1 press block
+at 411 1 release block
+at 415 0 press punch
+at 420 0 move 1 1
+at 424 0 press punch
+at 425 1 press block
+at 429 0 release punch
+at 430 0 release punch
+at 438 1 move 1 1
+at 446 1 release block
+at 450 1 move 1 -1
+at 460 0 aim 0.7 0.8
+at 464 0 hurt 500 1
+at 468 0 press jump
+at 470 1 press punch
+at 472 0 release jump
+at 475 1 release punch
+at 477 1 aim -0.1 0.2
+at 491 1 press punch
+at 502 0 move 1 1
+at 503 1 release punch
+at 512 0 aim 0.5 -0.1
+at 513 1 press punch
+at 516 0 move 0 0
+at 517 1 press punch
+at 525 1 release punch
+at 532 1 release punch
+at 544 1 take 49
+at 552 0 press block
+at 561 0 release block
+at 573 1 press jump
+at 577 1 release jump
+at 580 0 move -1 1
+at 606 1 take 26
+at 612 0 press throw
+at 614 0 release throw
+at 614 1 move 1 1
+at 619 0 press throw
+at 621 0 release throw
+at 622 1 hurt 500 0
+at 630 0 move 0 -1
+at 634 1 take 55
+at 664 0 move -1 1
+at 665 1 press jump
+at 669 1 release jump
+at 676 0 aim 0.2 0.6
+at 685 1 move -1 0
+at 691 1 press punch
+at 703 1 release punch
+at 711 0 move 1 -1
+at 718 1 press punch
+at 737 1 release punch
+at 739 1 hurt 500 0
+at 749 1 take 43
+at 753 0 press throw
+at 755 0 release throw
+at 770 1 aim 0.4 -0.7
+at 777 0 take 10
+at 791 1 press jump
+at 795 1 release jump
+at 814 0 move 0 0
+at 818 1 press punch
+at 826 1 press block
+at 827 1 release punch
+at 837 0 move -1 -1
+at 850 1 release block
+at 854 1 press jump
+at 858 0 take 31
+at 858 1 release jump
+at 875 1 hurt 500 0
+at 883 0 move 1 1
+at 885 1 move 0 -1
+at 893 1 press punch
+at 898 1 press throw
+at 900 1 release throw
+at 903 1 release punch
+at 919 1 press block
+at 922 0 move 0 -1
+at 926 1 release block
+at 928 1 press punch
+at 934 1 move 1 -1
+at 944 1 release punch
+at 948 0 move 1 -1
+at 957 1 press throw
+at 959 1 release throw
+at 969 0 hurt 500 1
+at 970 0 move 0 1
+at 981 1 press jump
+at 985 1 release jump
+at 988 0 press throw
+at 990 0 release throw
+at 990 1 press jump
+at 994 1 release jump
+at 994 1 move -1 0
+at 998 1 aim 0.3 -1
+at 1017 0 press punch
+at 1021 1 press jump
+at 1025 1 release jump
+at 1033 0 release punch
+at 1039 1 move -1 0
+at 1043 0 press jump
+at 1047 0 release jump
+at 1052 0 press throw
+at 1054 0 release throw
+at 1067 1 take 35
+at 1083 1 press block
+at 1091 0 press block
+at 1098 1 release block

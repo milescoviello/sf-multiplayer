@@ -30,6 +30,7 @@ struct Recorded {
 pub struct Script {
     acts: Vec<Act>,
     maps: Vec<String>,
+    options: Option<[u8; 4]>,
     clock: Option<[f64; 2]>,
     seconds_of_the_intro: Option<f32>,
     steps_of_the_tree: usize,
@@ -75,11 +76,16 @@ pub fn state_of_the_generator(words: &[&str]) -> Option<[u32; 4]> {
 
 impl Script {
     pub fn read(text: &str) -> Result<Self, String> {
-        let (mut acts, mut maps) = (Vec::new(), Vec::new());
+        let (mut acts, mut maps, mut options) = (Vec::new(), Vec::new(), None);
         for line in text.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             if let ["maps", ref chosen @ ..] = words[..] {
                 maps.extend(chosen.iter().map(ToString::to_string));
+            }
+            if let ["options", ref chosen @ ..] = words[..] {
+                let chosen: Result<Vec<u8>, _> = chosen.iter().map(|word| word.parse()).collect();
+                let chosen = chosen.ok().and_then(|chosen| chosen.try_into().ok());
+                options = Some(chosen.ok_or_else(|| format!("not the four options: {line}"))?);
             }
             if let ["at", frame, player, ref words @ ..] = words[..] {
                 let (frame, player) =
@@ -95,6 +101,7 @@ impl Script {
         Ok(Self {
             acts,
             maps,
+            options,
             clock: None,
             seconds_of_the_intro: None,
             steps_of_the_tree: 0,
@@ -158,6 +165,9 @@ impl Script {
         const STEPS_TO_BEGIN_A_TREE: usize = 2;
         const WORK_FOR_THE_TREE_OF_THE_MENU: usize = 152;
         self.choose_the_maps(game);
+        if let Some(options) = self.options {
+            game.options.network_options_changed(&options);
+        }
         let Some(times) = self.clock else { return };
         for _ in 0..FRAMES_BEFORE_THE_BODIES_OF_THE_RECORDER {
             game.frame(FRAME_SECONDS, &Controls::default());

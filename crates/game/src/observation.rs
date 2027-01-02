@@ -241,7 +241,7 @@ pub(crate) fn write_observation(
         if written < OBSERVATION_LOOSE_WEAPONS {
             let body = &scene.bodies[*body];
             writer.put_loose_parts(
-                loose.weapon,
+                loose.pick_up.id,
                 (body.center_to_world.position - observer_position).to_array(),
                 body.velocity.to_array(),
             );

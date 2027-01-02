@@ -276,7 +276,7 @@ impl Elsewhere for Game {
         let part = match weapon {
             Shared::Loose(body) => self.brawl.loose.get(&body).and_then(|loose| {
                 let ability = loose.pick_up.send_the_movement_ability;
-                Some((i32::try_from(loose.weapon).ok()?, ability, loose.pick_up.un_ending))
+                Some((i32::try_from(loose.pick_up.id).ok()?, ability, loose.pick_up.un_ending))
             }),
             Shared::Part(node) => self.brawl.levels.get(&MAP).and_then(|map| {
                 map.tree.nodes[node].parts.iter().find_map(|part| match part {
@@ -317,7 +317,7 @@ impl Elsewhere for Game {
 
     fn find_weapon_id(&self, weapon: Shared) -> Option<u8> {
         let name = match weapon {
-            Shared::Loose(body) => format!("Gun{}", self.brawl.loose.get(&body)?.weapon),
+            Shared::Loose(body) => self.brawl.loose.get(&body)?.own().name.clone(),
             Shared::Part(node) => self.brawl.levels.get(&MAP)?.tree.nodes[node].name.clone(),
             _ => return None,
         };

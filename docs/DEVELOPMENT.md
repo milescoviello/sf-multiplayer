@@ -106,7 +106,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   goes on over its maps. `maps NUMBER...`
   names the scenes it goes over instead of random ones. A name there is a saved level: for `NAME.play`, the folder
   `NAME.levels` beside it holds a folder for each, as the level editor saves them, and both the recorder and the
-  comparison look for them there. The recorder waits as long as the game does at 60 frames a
+  comparison look for them there. `options MAPS HEALTH REGENERATION WEAPONS` plays with the options a server sends in
+  `OptionsChanged`, each as the number of the choice. The recorder waits as long as the game does at 60 frames a
   second, and writes with `tree` how far the engine is with its search tree when the match begins: when a new one is
   ready decides in which order a cast meets shapes. `mouse over` and `mouse away` say whether the mouse is over the
   window, because Unity then casts a ray of its own before every `Update`, which has a say in that order too. `random` is

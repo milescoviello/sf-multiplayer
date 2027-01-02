@@ -20,11 +20,11 @@ use sf_client::online::Online;
 use sf_client::shots::Shots;
 use sf_client::show::Props;
 use sf_client::unity_input::Key;
-use sf_game::Preferences;
 use sf_game::chat_manager::{ChatClip, KeysDown};
 use sf_game::invented::{DOOR, ROOM, files};
 use sf_game::network_player::sending::on_talked;
 use sf_game::tmp_input_field::KeyEvent;
+use sf_game::{Preferences, WeaponsSpawn};
 use sf_incontrol::KeyCode;
 use sf_maps::draw::{Pictures, Scene};
 use sf_maps::{Part, Synced};
@@ -222,6 +222,26 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
     }
 }
 
+#[test]
+fn everyone_plays_with_the_options_of_the_lobby() {
+    let running = Running::new("players = 2, record = false, health = 300, regeneration = true, weapon_drops = 'high'");
+    let mut players = vec![running.join(1001, Role::Plays)];
+    wait_until_everyone_is_there(&mut players);
+    players.push(running.join(1002, Role::Plays));
+    wait_until_everyone_is_there(&mut players);
+    for player in &players {
+        let options = player.game.options;
+        assert_eq!((options.hp, options.regen, options.weapons_spawn), (300, 1, WeaponsSpawn::OFTEN));
+    }
+    (0..60).for_each(|_| step_all(&mut players));
+    let [by, hurt] =
+        [0, 1].map(|slot| players[0].game.controller_handler.player_with_id(slot).expect("a player").fighter);
+    players[0].game.hurt(hurt, 150.0, Some(by));
+    let health = |player: &Client| Fight::of(&player.game).fighter(1).expect("a player").health_handler.health;
+    wait_until(&mut players, |players| players.iter().all(|player| (49.0..60.0).contains(&health(player))));
+    wait_until(&mut players, |players| health(&players[1]) > 65.0);
+}
+
 #[derive(Debug, Default, PartialEq)]
 struct Seen {
     maps: Vec<u32>,
@@ -253,10 +273,7 @@ fn two_players_on_bad_lines_see_the_same_deaths_and_go_over_the_same_maps() {
     for (line, account) in [(NEAR, 1001), (FAR, 1002)] {
         let address = line.to(server).expect("a line");
         players.push(running.join_at(address, "MAIN", account, Role::Plays));
-        let seats = players.len() as u8;
-        wait_until(&mut players, |players| {
-            players.iter().all(|player| (0..seats).all(|slot| Fight::of(&player.game).neck(slot).is_some()))
-        });
+        wait_until_everyone_is_there(&mut players);
     }
     let mut seen = [Seen::default(), Seen::default()];
     for round in 0..ROUNDS {
@@ -300,6 +317,13 @@ fn stutter(client: &mut Client, turn: usize) {
 }
 
 #[track_caller]
+fn wait_until_everyone_is_there(clients: &mut [Client]) {
+    let seats = clients.len() as u8;
+    wait_until(clients, |clients| {
+        clients.iter().all(|client| (0..seats).all(|slot| Fight::of(&client.game).neck(slot).is_some()))
+    });
+}
+
 fn wait_until(clients: &mut [Client], is_true: impl Fn(&[Client]) -> bool) {
     let end = Instant::now() + LONGER_THAN_A_BUSY_MACHINE_TAKES;
     while !is_true(clients) {
