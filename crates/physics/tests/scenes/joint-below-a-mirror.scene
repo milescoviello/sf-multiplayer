@@ -1,0 +1,10 @@
+steps 7
+gravity 0 0 0
+parent mirror 0 0 0 0 0 0 1 1 1 -1
+body platform kinematic 0 -4.93 -5.82 0 -0.7071068 0 0.7071068 500 0 0.05 48
+inside platform mirror
+body link dynamic 0 -4.7126 5.5287 0 0.7814679 -0.6239455 0 25 5 5 0
+joint link platform 0 0 0 1 0 0 0 1 0 locked locked locked locked locked locked 0 0 0 0 0
+project 0.1
+body beside dynamic 0.3 -4.5 6 0 0 0 1 25 5 5 0
+joint beside platform 0 0 0 1 0 0 0 1 0 locked locked locked locked locked locked 0 0 0 0 0

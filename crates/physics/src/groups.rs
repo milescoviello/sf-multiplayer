@@ -216,8 +216,11 @@ impl Groups {
         }
     }
 
-    pub fn take_a_place_until_the_next_step(&mut self) {
-        let node = self.take_a_node();
+    pub fn take_a_passing_place(&mut self) -> usize {
+        self.take_a_node()
+    }
+
+    pub fn leave_a_passing_place(&mut self, node: usize) {
         self.passing_nodes.push(node);
     }
 

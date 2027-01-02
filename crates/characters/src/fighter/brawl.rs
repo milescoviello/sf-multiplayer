@@ -22,6 +22,7 @@ use crate::loose::{Empty, Loose};
 use crate::network::SnakeShot;
 use crate::punch_force::{self, PunchForce};
 use crate::saw::SawState;
+use crate::scenes::Shrinks;
 use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
 use crate::stay_in_dimension::StayInDimension;
@@ -88,7 +89,7 @@ pub struct Brawl {
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
-    pub(crate) vanishing: Vec<Thing>,
+    pub(crate) vanishing: Vec<Shrinks>,
     punch_turns: u64,
     pub camera: Option<Camera>,
     pub time_scale: f32,
@@ -730,7 +731,7 @@ pub(crate) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::{Part, PhysicsSettings, ShakeOnImpact};
+    use sf_maps::{Node, Part, PhysicsSettings, ShakeOnImpact};
     use sf_physics::math::{Quat, vec3};
     use sf_physics::{Contact, Touched};
 
@@ -865,5 +866,30 @@ mod tests {
         brawl.step(&mut stage);
         assert_eq!(shown(&brawl), before);
         assert_ne!(stage.scene.bodies[gun].pose().position, before);
+    }
+
+    #[test]
+    fn a_part_that_goes_with_the_level_shrinks_only_while_it_is_out_and_never_comes_back() {
+        const HALF_A_SECOND: Moment = Moment { seconds: 0.5, real_seconds: 0.5 };
+        let mut anatomy = puppet();
+        let gun = &mut Arc::make_mut(&mut anatomy.armory)[GUN];
+        let body = gun.tree.nodes[gun.node].parts.iter().find(|part| matches!(part, Part::Body(_))).cloned();
+        let parts = body.into_iter().chain([Part::RemovedOnLevelChange]).collect();
+        gun.tree.nodes.push(Node { parent: Some(gun.node as u32), parts, ..gun.tree.nodes[gun.node].clone() });
+        let (mut stage, mut brawl) = (Stage::new(&PhysicsSettings::default()), Brawl::new(anatomy));
+        brawl.join(&mut stage, vec3(0.0, 1.0, 0.0));
+        brawl.hand_over(&mut stage, 0, GUN);
+        brawl.shrink_what_goes_with_the_level(&mut stage);
+        let mut bodies_after = |weapons: &[usize]| {
+            for weapon in weapons {
+                brawl.hand_over(&mut stage, 0, *weapon);
+            }
+            brawl.every_frame(&mut stage, HALF_A_SECOND);
+            brawl.fighters[0].held.as_ref().expect("a weapon").bodies.len()
+        };
+        assert_eq!(bodies_after(&[]), 2);
+        assert_eq!([bodies_after(&[SWORD]), bodies_after(&[]), bodies_after(&[])], [1; 3]);
+        assert_eq!([bodies_after(&[GUN]), bodies_after(&[])], [2, 1]);
+        assert_eq!(bodies_after(&[SWORD, GUN]), 1);
     }
 }

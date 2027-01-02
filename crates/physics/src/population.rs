@@ -5,12 +5,18 @@ use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
 use crate::queries::Cast;
-use crate::scene::{BodyId, Form, Pair, Scene, Shape};
+use crate::scene::{BodyId, Form, Key, Pair, Scene, Shape};
 
 pub type ShapeId = usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct JointId(pub(crate) usize);
+
+#[derive(Debug)]
+pub struct PassingBody {
+    node: usize,
+    pub number: usize,
+}
 
 /// A body that comes later takes the number of one that is gone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +30,7 @@ impl Scene {
         self.bodies_elsewhere = count;
         self.groups.add_bodies_elsewhere(count);
         self.shape_ids.use_up_freed(count);
+        self.free_shape_numbers.use_up_freed(count);
     }
 
     pub fn count_bodies_elsewhere_behind(&mut self, gone: usize, count: usize) {
@@ -52,18 +59,23 @@ impl Scene {
         self.reach.continuous.insert(body);
     }
 
-    pub fn take_a_number(&mut self) -> usize {
-        self.numbers.take()
+    pub fn add_a_passing_body(&mut self) -> PassingBody {
+        PassingBody { node: self.groups.take_a_passing_place(), number: self.numbers.take() }
     }
 
-    /// The engine frees the place of a body only in the next step, also when the body is gone before that.
-    pub fn number_of_a_passing_body(&mut self) -> usize {
-        self.groups.take_a_place_until_the_next_step();
-        self.take_a_number()
+    /// The engine hands the number of a shape that goes before the next step to the one after it, so shapes that go in
+    /// another order than they came leave the free numbers in disorder.
+    pub fn pass_shapes(&mut self, as_they_go: &[usize]) {
+        let numbers: Vec<usize> = as_they_go.iter().map(|_| self.free_shape_numbers.take()).collect();
+        for came in as_they_go {
+            self.free_shape_numbers.give_back(numbers[*came]);
+        }
     }
 
-    pub fn give_numbers_back(&mut self, numbers: impl IntoIterator<Item = usize>) {
-        self.leaving_numbers.extend(numbers);
+    /// The engine frees the place and the number of a body only in the next step, in the order in which the bodies went.
+    pub fn remove_a_passing_body(&mut self, PassingBody { node, number }: PassingBody) {
+        self.groups.leave_a_passing_place(node);
+        self.leaving_numbers.push(number);
     }
 
     pub fn put_the_numbers_off(&mut self, shapes: impl DoubleEndedIterator<Item = ShapeId>) {
@@ -114,6 +126,7 @@ impl Scene {
         fill(&mut self.are_shapes_here, id, true);
         self.shapes_made += 1;
         fill(&mut self.shapes_made_as, id, self.shapes_made);
+        fill(&mut self.shape_numbers, id, self.free_shape_numbers.take());
         self.new_shapes.push(id);
         match shape.body {
             Some(body) => self.shapes_of_bodies[body].push(id),
@@ -201,15 +214,17 @@ impl Scene {
         self.forget_what_touched_the_shape(shape);
     }
 
-    /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of
-    /// held bodies that were filtered so get their numbers first when the bodies are let go.
+    /// The engine filters in the order in which scripts asked for it first, and numbers the pairs in that order.
+    pub(crate) fn filter_again(&mut self, key: Key) {
+        let turn = self.filtered_again.len();
+        self.filtered_again.entry(key).or_insert(turn);
+    }
+
+    /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same.
     pub fn set_layer(&mut self, shape: ShapeId, layer: u8) {
         let listed = self.listed_with(shape);
         for key in &listed {
-            if !self.pairs.contains_key(&self.moving_first(*key)) {
-                let turn = self.filtered_first.len();
-                self.filtered_first.entry(*key).or_insert(turn);
-            }
+            self.filter_again(*key);
         }
         if self.shapes[shape].layer == layer {
             return;
@@ -222,8 +237,8 @@ impl Scene {
         let unlisted = minded.iter().filter(|key| !left_out.contains(key) && !known.contains(key));
         let begins: Vec<_> = left_out.iter().filter(|key| minded.contains(key)).chain(unlisted).copied().collect();
         for key in known.iter().filter(|key| !minded.contains(key)) {
-            self.part(*key);
-            self.met_early.push(Early { was_a_pair: true, ..Early::new(*key) });
+            let id = self.part(*key);
+            self.met_early.push(Early { id, was_a_pair: true, ..Early::new(*key) });
         }
         for key in begins {
             if !self.met_early.iter().any(|early| self.moving_first(early.key) == key) {
@@ -306,15 +321,18 @@ impl Scene {
         self.number_who_was_woken();
         for key in self.listed_with(shape).into_iter().rev() {
             self.end_an_early_one(|early| [key, (key.1, key.0)].contains(&early.key));
+            self.filter_no_more(key);
             self.end_a_pair(self.moving_first(key));
         }
         while self.end_an_early_one(|early| early.key.0 == shape || early.key.1 == shape) {}
         if let Some(place) = self.new_shapes.iter().position(|new| *new == shape) {
             self.new_shapes.remove(place);
             self.shape_ids.give_back(shape);
+            self.free_shape_numbers.give_back(self.shape_numbers[shape]);
         } else {
             self.sweep.remove(shape);
             self.leaving_shapes.push(shape);
+            self.leaving_shape_numbers.push(self.shape_numbers[shape]);
         }
         self.drop_a_shape(shape);
         if let Some(body) = self.shapes[shape].body.take() {
@@ -324,6 +342,14 @@ impl Scene {
     }
 
     /// The engine keeps what it filters again in a set, and the last of it fills the gap of one that ends.
+    fn filter_no_more(&mut self, key: Key) {
+        let Some(turn) = self.filtered_again.remove(&key) else { return };
+        let last = self.filtered_again.len();
+        if let Some(own) = self.filtered_again.values_mut().find(|own| **own == last) {
+            *own = turn;
+        }
+    }
+
     fn end_an_early_one(&mut self, is_it: impl Fn(&Early) -> bool) -> bool {
         let Some(place) = self.met_early.iter().position(is_it) else { return false };
         let early = self.met_early.swap_remove(place);
@@ -339,17 +365,16 @@ impl Scene {
 
     fn end_a_pair(&mut self, key: (usize, usize)) {
         self.unlist(key);
-        self.part(key);
+        if let Some(id) = self.part(key) {
+            self.pair_ids.give_back(id);
+        }
     }
 
-    fn part(&mut self, key: (usize, usize)) {
-        if let Some(pair) = self.pairs.remove(&key) {
-            self.lasting.end(&key);
-            if let Some(id) = pair.id {
-                self.pair_ids.give_back(id);
-            }
-            self.let_go(key, &pair);
-        }
+    fn part(&mut self, key: (usize, usize)) -> Option<usize> {
+        let pair = self.pairs.remove(&key)?;
+        self.lasting.end(&key);
+        self.let_go(key, &pair);
+        pair.id
     }
 
     pub(crate) fn let_go(&mut self, key: (usize, usize), pair: &Pair) {
@@ -376,6 +401,10 @@ impl Scene {
         self.leaving_shapes.sort_unstable();
         for shape in std::mem::take(&mut self.leaving_shapes) {
             self.shape_ids.give_back(shape);
+        }
+        self.leaving_shape_numbers.sort_unstable();
+        for number in std::mem::take(&mut self.leaving_shape_numbers) {
+            self.free_shape_numbers.give_back(number);
         }
     }
 }

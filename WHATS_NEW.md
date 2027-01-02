@@ -3,6 +3,18 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: more fights the same to the last digit
+
+- 19 of the 23 recorded fights with weapons on the maps of all ten worlds are the same in every bit, among them every fight on
+  the Winter and Factory maps.
+- The second part of a laser shrinks in the hand when a round ends and is gone afterwards, so a laser gets lighter.
+- What a map leads and then lets go flies on with the speed it had.
+- Pieces of a map that hang on a mirrored piece hang right. They were thrown out of the map on one level.
+- A gun that hits several parts of a player at once shakes the camera in the order of the game, and a gun held against a wall
+  after the map has come in lies there the same.
+- A player who blinks is turned the same to the last digit afterwards, and the crates of the next map meet in the order of the
+  game.
+
 ## 2027-01-02: bots no longer shoot at ice and crates
 
 - A bullet that breaks a piece of ice or a crate stops there. Bots fired every sixth one at somebody behind such a piece.

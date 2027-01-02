@@ -28,7 +28,7 @@ pub(crate) struct Lists {
     of: BTreeMap<Owner, List>,
 }
 
-fn sorted((one, other): Key) -> Key {
+pub(crate) fn sorted((one, other): Key) -> Key {
     (one.min(other), one.max(other))
 }
 

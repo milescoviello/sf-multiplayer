@@ -1,8 +1,9 @@
-use sf_maps::{Node, Part, Tree};
+use sf_maps::{Collider, Node, Part, Tree};
 use sf_physics::math::{Quat, Vec3};
 use sf_physics::unity::Object;
 use sf_physics::{Scene, Shown};
 
+use crate::hierarchy::from_the_leaves;
 use crate::level::{Frame, Level};
 use crate::{Stage, is_under, local};
 
@@ -138,7 +139,8 @@ impl Level {
 
     /// While the map slides, the game puts a copy in the place of each tied object before it switches that off. A copy
     /// loses its body at the end of the frame, and only then its colliders take the numbers of fixed ones. What hangs from
-    /// something that is off is copied too, and until its copy hangs there as well, it has no parent and is on.
+    /// something that is off is copied too: its copy has no parent and is on until it hangs there as well, and then it
+    /// loses its body at once.
     fn put_copies_in_the_place_of_what_is_tied(&mut self, stage: &mut Stage, seconds: f32) {
         let tied = self.tied();
         let copies: Vec<(usize, Tree)> = tied.into_iter().map(|node| (node, self.copy_of(node))).collect();
@@ -146,7 +148,13 @@ impl Level {
         for (node, copy) in copies {
             let own = &self.tree.nodes[node];
             if own.active && own.parts.iter().any(|part| matches!(part, Part::Body(_))) {
-                bodies.push(stage.scene.number_of_a_passing_body());
+                let body = stage.scene.add_a_passing_body();
+                if self.is_active(node) {
+                    bodies.push(body);
+                } else {
+                    stage.scene.remove_a_passing_body(body);
+                    stage.scene.pass_shapes(&self.passing_colliders(node));
+                }
             }
             let mut copy = Self::copied(stage, &copy, self.luck.clone());
             copy.distances_to_hit.clone_from(&self.distances_to_hit);
@@ -155,11 +163,35 @@ impl Level {
             self.fetch_the_places_of_who_it_holds(stage, node);
             self.set_active(stage, node, false, seconds);
         }
-        stage.scene.give_numbers_back(bodies);
+        for body in bodies {
+            stage.scene.remove_a_passing_body(body);
+        }
         for copy in self.copies.values_mut() {
             stage.scene.number_the_fixed(copy.added.shapes());
             copy.late_update(stage, seconds);
         }
+    }
+
+    /// A copy makes its colliders in the order of the file and loses them in that of the tree: for each that goes, when it
+    /// came.
+    fn passing_colliders(&self, top: usize) -> Vec<usize> {
+        let nodes = &self.tree.nodes;
+        let is_on = |node: &usize| {
+            let parent = |node: &usize| nodes[*node].parent.map(|parent| parent as usize);
+            std::iter::successors(Some(*node), parent).take_while(|node| *node != top).all(|node| nodes[node].active)
+        };
+        let order = |part: &Part| match part {
+            Part::Collider(Collider { enabled: true, file_order, .. }) => Some(*file_order),
+            _ => None,
+        };
+        let as_they_go: Vec<_> = from_the_leaves(nodes, &self.added.ranks, top)
+            .into_iter()
+            .filter(is_on)
+            .flat_map(|node| nodes[node].parts.iter().filter_map(order))
+            .collect();
+        let mut as_they_come = as_they_go.clone();
+        as_they_come.sort_unstable();
+        as_they_go.iter().filter_map(|order| as_they_come.iter().position(|came| came == order)).collect()
     }
 
     /// The copy has the joints too until the end of the frame, and the engine takes both bodies of a new joint to where

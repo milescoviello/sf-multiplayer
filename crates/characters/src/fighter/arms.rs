@@ -2,7 +2,7 @@ use sf_maps::{Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, pose_rotation, stored_rotation};
 use sf_physics::{Body, BodyId, Scene, Shown, script};
-use sf_stage::{Added, Coroutines, Hand, Spin, Stage};
+use sf_stage::{Added, Coroutines, Hand, ShrinkOverTime, Spin, Stage};
 
 use super::Fighter;
 use super::rig::{FORWARD, accelerate_spin, change_velocity, direction};
@@ -27,7 +27,7 @@ pub struct Held {
     pub is_active: bool,
     pub(crate) body_part: Option<BodyPart>,
     pub grip: Local,
-    pub(crate) tree: Tree,
+    pub tree: Tree,
     pub(crate) added: Added,
     pub(crate) spin: Option<Spin>,
     pub(crate) bullets_left: i64,
@@ -49,6 +49,7 @@ pub struct Held {
     pub(crate) is_awake: bool,
     pub(crate) has_just_come_on: bool,
     pub(crate) turn: u64,
+    pub(crate) shrinks: Vec<(usize, ShrinkOverTime)>,
 }
 
 pub(crate) fn kept_in_dimension(parent: &Object, local_position: Vec3) -> Vec3 {
@@ -105,6 +106,7 @@ impl Held {
             is_awake: false,
             has_just_come_on: false,
             turn: 0,
+            shrinks: vec![],
         }
     }
 
@@ -126,6 +128,15 @@ impl Held {
                 own.kinematic = on;
             }
         }
+    }
+
+    fn is_shown(&self, node: usize) -> bool {
+        let Node { active, parent, .. } = &self.tree.nodes[node];
+        *active && parent.is_none_or(|parent| self.is_shown(parent as usize))
+    }
+
+    fn is_part_of(&self, node: usize, top: usize) -> bool {
+        node == top || self.tree.nodes[node].parent.is_some_and(|parent| self.is_part_of(parent as usize, top))
     }
 
     fn put(&mut self, node: usize, Local { position, rotation: Quat { x, y, z, w }, .. }: Local) {
@@ -252,25 +263,71 @@ impl Fighter {
     }
 
     pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene) {
-        self.put_the_objects_of_the_weapon(|body| {
+        let bodies = self.bodies_of_the_weapon();
+        self.put_the_objects_of_the_weapon(bodies, |body| {
             scene.takes_its_object_along(body).then(|| scene.bodies[body].pose())
         });
     }
 
-    /// Slow motion smooths only the bodies that are there when it begins, not a gun that is taken later.
+    /// Slow motion smooths only the bodies that are there when it begins, not a gun that is taken later. What hangs from
+    /// another takes its place first, and then the other carries it along.
     pub(super) fn show_the_smoothed_weapon(&mut self, scene: &Scene, shown: Shown) {
-        self.put_the_objects_of_the_weapon(|body| scene.place_shown(body, shown));
+        let bodies = self.bodies_of_the_weapon().into_iter().rev().collect();
+        self.put_the_objects_of_the_weapon(bodies, |body| scene.place_shown(body, shown));
     }
 
-    fn put_the_objects_of_the_weapon(&mut self, place: impl Fn(BodyId) -> Option<Transform>) {
+    fn bodies_of_the_weapon(&self) -> Vec<(usize, BodyId)> {
+        let bodies = self.held.iter().flat_map(|held| held.added.bodies.iter().enumerate());
+        bodies.filter_map(|(node, body)| Some((node, (*body)?))).collect()
+    }
+
+    fn put_the_objects_of_the_weapon(
+        &mut self,
+        bodies: Vec<(usize, BodyId)>,
+        place: impl Fn(BodyId) -> Option<Transform>,
+    ) {
         let Some(held) = &mut self.held else { return };
-        let bodies: Vec<_> = held.added.bodies.iter().copied().enumerate().collect();
         for (node, body) in bodies {
             let Some(parent) = held.tree.nodes[node].parent else { continue };
-            let Some(there) = body.and_then(&place) else { continue };
+            let Some(there) = place(body) else { continue };
             let above = held.object(&self.holder, parent as usize);
             held.put(node, above.local(&there, UNIT));
         }
+    }
+
+    /// A part that goes with the level shrinks also in the hand, only while the weapon is out, and is never there again.
+    pub(crate) fn shrink_what_goes_with_the_level(&mut self) {
+        let Some(held) = &mut self.held else { return };
+        let goes = |node: &usize| {
+            let parts = &held.tree.nodes[*node].parts;
+            held.is_shown(*node) && parts.iter().any(|part| matches!(part, Part::RemovedOnLevelChange))
+        };
+        let nodes: Vec<usize> = (0..held.tree.nodes.len()).filter(goes).collect();
+        held.shrinks.extend(nodes.into_iter().map(|node| (node, ShrinkOverTime::default())));
+    }
+
+    pub(crate) fn has_something_that_shrinks(&self) -> bool {
+        self.held.as_ref().is_some_and(|held| !held.shrinks.is_empty())
+    }
+
+    pub(crate) fn go_on_shrinking(&mut self, stage: &mut Stage, seconds: f32) -> bool {
+        let Some(Held { shrinks, tree, added, .. }) = &mut self.held else { return false };
+        for (node, shrinks) in &mut *shrinks {
+            let scale = shrinks.shrink(Vec3::from_array(tree.nodes[*node].scale), seconds);
+            stage.stretch(tree, Some(self.holder.pose()), added, (*node, scale));
+        }
+        shrinks.iter().any(|(_, shrinks)| shrinks.is_gone())
+    }
+
+    pub(crate) fn lose_what_is_gone(&mut self, stage: &mut Stage) {
+        let Some(held) = &mut self.held else { return };
+        for (top, _) in held.shrinks.extract_if(.., |(_, shrinks)| shrinks.is_gone()).collect::<Vec<_>>() {
+            stage.set_active(&mut held.tree, Some(self.holder.pose()), &mut held.added, (top, false));
+            for node in (0..held.tree.nodes.len()).filter(|node| held.is_part_of(*node, top)).collect::<Vec<_>>() {
+                held.tree.nodes[node].parts.clear();
+            }
+        }
+        held.bodies.retain(|body| stage.scene.is_here(*body));
     }
 
     pub(super) fn keep_the_weapon_upright(&self, anatomy: &Anatomy, scene: &mut Scene) {
@@ -327,7 +384,8 @@ impl Fighter {
         let held = self.held.iter().flat_map(|held| &held.bodies);
         for body in self.bodies.iter().chain(held) {
             let (pose, object) = (scene.bodies[*body].pose(), scene.local_of_the_object(*body));
-            scene.place(*body, &Transform { position: pose.position + by, ..pose });
+            let there = Transform { position: pose.position + by, rotation: pose_rotation(pose.rotation) };
+            scene.place(*body, &there);
             scene.stored_places.insert(*body, object);
         }
     }

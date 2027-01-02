@@ -39,7 +39,7 @@ OnlineRoom.Start	port	crates/game/src/online_room.rs::OnlineRoom::new		alike in 
 OnlineRoom.Update	port	crates/game/src/online_room.rs::Game::update_the_online_room	the camera follows OnlineRoom::shows_the_local_side	alike in matches/online-room-players
 OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room		alike in matches/online-room-players
 OnlineRoom.CheckDoor	port	crates/game/src/online_room.rs::Game::check_door	with switch_the_room; the client shows both counters	alike in matches/online-room-players
-RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around and what a map marks
+RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around, what a map marks and the second part of a laser
 GameManager.NetworkAllPlayersDiedButOne	port	crates/game/src/game_manager.rs::Game::network_all_players_died_but_one		recorded in crates/game/tests/scripts/answers.tsv#GameManager.NetworkAllPlayersDiedButOne
 GameManager.StartCountdownAfterSeconds	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.<StartCountdownAfterSeconds>c__Iterator4.MoveNext	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence

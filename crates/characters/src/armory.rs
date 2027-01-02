@@ -219,6 +219,7 @@ pub(crate) fn tree(parts: &[CharacterPart], weapon: usize) -> Result<(Tree, Vec<
             held.extend(part.colliders.iter().cloned().map(Part::Collider));
             held.extend(body_part(part)?);
             held.extend(part.constant_force.map(Part::ConstantForce));
+            held.extend(carries(part, "RemoveOnLevelChange").then_some(Part::RemovedOnLevelChange));
             held.extend(part.joints.iter().map(|own| {
                 Part::Joint(sf_maps::Joint { connected: own.connected.and_then(place), ..own.joint.clone() })
             }));

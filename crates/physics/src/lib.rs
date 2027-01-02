@@ -64,7 +64,7 @@ pub use hull::Solid;
 pub use joint::{Drive, Freedom, Give, Joint};
 pub use manifold::Contact;
 pub use mass::Balance;
-pub use population::{BodyReference, JointId, ShapeId};
+pub use population::{BodyReference, JointId, PassingBody, ShapeId};
 pub use power::cube_root;
 pub use queries::Cast;
 pub use scene::{BodyId, Form, Scene, Settings, Shape, Touched};

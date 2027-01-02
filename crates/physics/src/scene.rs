@@ -13,7 +13,7 @@ use crate::holding::Early;
 use crate::hull::Solid;
 use crate::joint::Joint;
 use crate::lasting::Lasting;
-use crate::lists::{Lists, Owner};
+use crate::lists::{Lists, Owner, sorted};
 use crate::manifold::{Contact, Manifold};
 use crate::mass::Balance;
 use crate::math::{Transform, Vec3, vec3};
@@ -189,6 +189,8 @@ pub struct Scene {
     pub(crate) fixed_numbers: BTreeMap<usize, usize>,
     pub(crate) leaving_numbers: Vec<usize>,
     pub(crate) shape_ids: Ids,
+    pub(crate) shape_numbers: Vec<usize>,
+    pub(crate) free_shape_numbers: Ids,
     pub(crate) shapes_made: usize,
     pub(crate) shapes_made_as: Vec<usize>,
     pub(crate) reach: Reach,
@@ -196,13 +198,14 @@ pub struct Scene {
     pub(crate) groups: Groups,
     pub(crate) new_links: Vec<(JointId, Bodies)>,
     pub(crate) lists: Lists,
-    pub(crate) filtered_first: BTreeMap<Key, usize>,
-    pub(crate) filtered_bodies: Vec<BodyId>,
+    pub(crate) filtered_again: BTreeMap<Key, usize>,
+    pub(crate) filtered_anew: Vec<(ShapeId, Key)>,
     pub(crate) new_shapes: Vec<ShapeId>,
     pub(crate) are_bodies_here: Vec<bool>,
     pub(crate) are_shapes_here: Vec<bool>,
     pub(crate) leaving_bodies: Vec<BodyId>,
     pub(crate) leaving_shapes: Vec<ShapeId>,
+    pub(crate) leaving_shape_numbers: Vec<usize>,
     pub(crate) lost: Vec<Hold>,
     parted: Vec<[BodyId; 2]>,
     pub(crate) met_early: Vec<Early>,
@@ -253,6 +256,8 @@ impl Scene {
             fixed_numbers: BTreeMap::new(),
             leaving_numbers: vec![],
             shape_ids: Ids::default(),
+            shape_numbers: vec![],
+            free_shape_numbers: Ids::default(),
             shapes_made: 0,
             shapes_made_as: vec![],
             reach: Reach::default(),
@@ -260,13 +265,14 @@ impl Scene {
             groups: Groups::default(),
             new_links: vec![],
             lists: Lists::default(),
-            filtered_first: BTreeMap::new(),
-            filtered_bodies: vec![],
+            filtered_again: BTreeMap::new(),
+            filtered_anew: vec![],
             new_shapes: vec![],
             are_bodies_here: vec![],
             are_shapes_here: vec![],
             leaving_bodies: vec![],
             leaving_shapes: vec![],
+            leaving_shape_numbers: vec![],
             lost: vec![],
             parted: vec![],
             met_early: vec![],
@@ -304,7 +310,7 @@ impl Scene {
         let hanging = self.hanging();
         let held = self.locked_centers();
         let misplaced = self.places_from_the_center_before();
-        self.new_shapes.sort_unstable();
+        self.new_shapes.sort_unstable_by_key(|shape| self.shape_numbers[*shape]);
         let created = std::mem::take(&mut self.new_shapes);
         let early = std::mem::take(&mut self.met_early);
         self.number_who_was_woken();
@@ -575,8 +581,8 @@ impl Scene {
         } else {
             Changes::default()
         };
-        let filtered_first = std::mem::take(&mut self.filtered_first);
-        early.sort_by_key(|early| filtered_first.get(&early.key).copied().unwrap_or(usize::MAX));
+        let filtered_again = std::mem::take(&mut self.filtered_again);
+        early.sort_by_key(|early| filtered_again.get(&sorted(early.key)).copied().unwrap_or(usize::MAX));
         let mut near = std::mem::take(&mut self.pair_work.near);
         let mut keys = std::mem::take(&mut self.pair_work.keys);
         let mut minded = std::mem::take(&mut self.pair_work.minded);
@@ -621,16 +627,19 @@ impl Scene {
         self.pair_work.listed = listed;
     }
 
+    /// The engine keeps the place of a shape as long as the shape has a pair, and moves it along by the center from before
+    /// the body was weighed. Only a shape without any pair at the start of the step gets its place anew.
     fn places_from_the_center_before(&mut self) -> Vec<(usize, Transform)> {
-        let filtered_anew = std::mem::take(&mut self.filtered_bodies);
+        let is_left = |key: &Key| self.met_early.iter().any(|early| early.key == *key && early.id.is_some());
+        let filtered_anew: Vec<ShapeId> =
+            self.filtered_anew.iter().filter(|(_, key)| is_left(key)).map(|(shape, _)| *shape).collect();
+        self.filtered_anew.clear();
         if self.bodies.iter().all(|body| body.center_before.is_none()) {
             return vec![];
         }
-        let is_filtered_anew =
-            |shape: &usize| self.shapes[*shape].body.is_some_and(|body| filtered_anew.contains(&body));
         let active =
             self.pairs.keys().filter(|key| !is_idle(&self.shapes, &self.bodies, key)).flat_map(|key| [key.0, key.1]);
-        let paired: BTreeSet<usize> = active.chain((0..self.shapes.len()).filter(is_filtered_anew)).collect();
+        let paired: BTreeSet<usize> = active.chain(filtered_anew).collect();
         let place = |shape: usize| {
             let own = &self.shapes[shape];
             let body = &self.bodies[own.body?];

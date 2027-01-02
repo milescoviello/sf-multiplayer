@@ -213,7 +213,7 @@ fn a_copy_leaves_behind_the_fixed_colliders_of_its_map() {
     follow(&mut stage, &mut level, Cue::SlideIn);
     level.leave(&mut stage);
     stage.step();
-    let [of_the_copy, of_the_ground] = [stage.scene.take_a_number(), stage.scene.take_a_number()];
+    let [of_the_copy, of_the_ground] = [(); 2].map(|()| stage.scene.add_a_passing_body().number);
     assert!(of_the_copy < of_the_ground, "{of_the_copy} {of_the_ground}");
 }
 
@@ -252,7 +252,22 @@ fn a_copy_of_what_hangs_from_something_switched_off_has_a_body_until_it_hangs_th
         let mut level = Level::new(&mut stage, &Tree { name: "Map".into(), nodes }, Luck::default());
         level.cues.push(Cue::SlideIn);
         level.update(&mut stage, Frame::of(0.02));
-        stage.scene.take_a_number()
+        stage.scene.add_a_passing_body().number
     };
     assert_eq!(next_number_when_off(1) + 1, next_number_when_off(2), "its number is free again");
+}
+
+#[test]
+fn a_copy_under_something_switched_off_gives_its_number_back_before_those_that_stay_until_the_frame_ends() {
+    let lamp = |above| {
+        node("Lamp", Some(above), [0.0, 5.0, 0.0], body(false).into_iter().chain([Part::Joint(rope())]).collect())
+    };
+    let off = Node { active: false, ..node("Chain", Some(0), [0.0; 3], vec![]) };
+    let nodes = vec![node("Map", None, [0.0; 3], vec![]), lamp(0), off, lamp(2)];
+    let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
+    let mut level = Level::new(&mut stage, &Tree { name: "Map".into(), nodes }, Luck::default());
+    let own = stage.scene.add_a_passing_body().number + 1;
+    follow(&mut stage, &mut level, Cue::SlideIn);
+    stage.step();
+    assert_eq!([(); 2].map(|()| stage.scene.add_a_passing_body().number), [own - 2, own - 3]);
 }

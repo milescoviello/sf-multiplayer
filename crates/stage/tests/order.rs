@@ -76,7 +76,7 @@ fn a_map_that_goes_gives_up_the_numbers_of_its_fixed_colliders_before_those_of_i
         Tree { name: "Map".into(), nodes: std::iter::once(map).chain(blocks).collect() }
     };
     let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
-    let _stays_in_use = stage.scene.take_a_number();
+    let _stays_in_use = stage.scene.add_a_passing_body();
     let mut first_of_a_pair_after = |blocks: [(f32, bool); 2]| {
         Level::new(&mut stage, &of_blocks(blocks), Luck::of(|_, [least, _]| least)).leave(&mut stage);
         stage.step();
