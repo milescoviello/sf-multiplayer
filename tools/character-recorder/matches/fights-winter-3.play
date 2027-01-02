@@ -1,0 +1,127 @@
+match
+steps 1885
+maps 69 78 79 80
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 hurt 500 1
+at 334 1 press punch
+at 336 0 press jump
+at 340 0 release jump
+at 344 1 press jump
+at 347 1 release punch
+at 348 1 release jump
+at 369 1 press punch
+at 375 0 press punch
+at 378 1 release punch
+at 380 1 press block
+at 392 0 release punch
+at 392 1 release block
+at 400 1 move -1 -1
+at 413 0 move 0 0
+at 428 0 press punch
+at 432 1 press block
+at 438 0 release punch
+at 451 0 press block
+at 452 1 release block
+at 452 1 press punch
+at 465 1 press block
+at 469 1 release punch
+at 476 0 release block
+at 477 0 press jump
+at 477 1 release block
+at 477 1 aim -0.6 0.5
+at 481 0 release jump
+at 493 0 press block
+at 493 1 move 0 -1
+at 497 0 take 31
+at 510 0 take 25
+at 514 1 press block
+at 515 0 release block
+at 521 1 release block
+at 526 0 aim -0.8 -0.2
+at 542 1 aim 0.2 -0.7
+at 543 0 hurt 500 1
+at 777 1 take 50
+at 782 0 move 0 -1
+at 783 1 press punch
+at 792 1 release punch
+at 793 1 aim -0.8 -0.4
+at 816 1 press punch
+at 821 0 press punch
+at 830 1 release punch
+at 836 1 press block
+at 838 0 release punch
+at 849 0 move 1 0
+at 857 1 release block
+at 862 0 press block
+at 865 1 press punch
+at 876 0 release block
+at 884 1 release punch
+at 893 1 press punch
+at 901 0 move 1 0
+at 909 1 release punch
+at 921 0 press punch
+at 929 1 aim 0.4 -0.3
+at 933 1 move 0 -1
+at 940 0 release punch
+at 949 1 press punch
+at 956 1 release punch
+at 960 0 press punch
+at 963 1 take 1
+at 972 0 release punch
+at 986 1 move -1 1
+at 991 1 aim 0.3 0.1
+at 992 0 move -1 0
+at 1004 1 hurt 500 0
+at 1243 1 press punch
+at 1247 1 release punch
+at 1250 0 aim -0.7 -0.7
+at 1263 0 aim 0.7 0.6
+at 1281 1 press punch
+at 1284 1 release punch
+at 1288 0 press jump
+at 1292 0 release jump
+at 1306 1 press punch
+at 1318 1 release punch
+at 1321 0 move -1 0
+at 1326 0 move 1 1
+at 1329 1 press punch
+at 1338 0 press punch
+at 1346 1 release punch
+at 1353 0 release punch
+at 1353 0 move -1 -1
+at 1365 0 move 0 -1
+at 1365 1 take 29
+at 1370 1 move 0 0
+at 1380 0 press punch
+at 1384 1 press throw
+at 1386 1 release throw
+at 1389 0 release punch
+at 1416 0 move -1 0
+at 1417 1 hurt 500 0
+at 1659 0 press punch
+at 1663 1 aim 0.5 -0.6
+at 1677 0 release punch
+at 1677 0 press throw
+at 1679 0 release throw
+at 1689 1 aim 0.4 -0.1
+at 1708 0 move -1 -1
+at 1725 0 take 37
+at 1728 1 press block
+at 1739 0 press punch
+at 1744 0 release punch
+at 1753 1 aim 0.4 0.5
+at 1757 1 release block
+at 1761 0 move 1 -1
+at 1763 1 press block
+at 1767 0 take 26
+at 1786 1 release block
+at 1790 0 take 46
+at 1791 1 press throw
+at 1793 1 release throw
+at 1819 1 take 41
+at 1825 1 hurt 500 0

@@ -75,4 +75,16 @@ parts = ["1", "2", "3", "4"]
 
 [[section.group]]
 name = "Fights in them"
-open = ["Castle", "Xmas", "Winter", "Factory", "Halloween", "Desert", "Western", "Lava", "Laser", "Woods"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["Castle", "Xmas", "Winter", "Factory", "Halloween", "Desert", "Western", "Lava", "Laser", "Woods"]
+[section.group.compared_in]
+Castle = ["matches/fights-castle-*"]
+Desert = ["matches/fights-desert-*"]
+Factory = ["matches/fights-factory-*"]
+Halloween = ["matches/fights-halloween-*"]
+Laser = ["matches/fights-laser-*"]
+Lava = ["matches/fights-lava-*"]
+Western = ["matches/fights-western-*"]
+Winter = ["matches/fights-winter-*"]
+Woods = ["matches/fights-woods-*"]
+Xmas = ["matches/fights-xmas-*"]

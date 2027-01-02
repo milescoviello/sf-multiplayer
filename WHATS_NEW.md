@@ -3,6 +3,18 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: fights on every map, compared with the game
+
+- Two players with random weapons fought on each of the 120 maps in the game, and the same fights were played here. Most of
+  them are the same in every bit, and what the others showed is fixed step by step.
+- A shot fired while the next map slides in hits the player who just died. It flew through before.
+- A chain or a crate that breaks holds until the end of that frame, and a broken chain link no longer hangs in the air when
+  the map leaves.
+- Who leans on a pillar of lava slides as in the game while the lava under it grows.
+- The camera shakes the same to the last digit when a weapon and the crate it hits both shake it.
+- Weapons that are left when a map ends vanish in the order of the game, so the crates of the next map fall the same way.
+- A windmill keeps its turn to the last digit while its map slides away.
+
 ## 2027-01-01: the level editor opens in the client
 
 - EDITOR in the menu of the client without Unity opens the game's level editor: place, move, turn and delete things

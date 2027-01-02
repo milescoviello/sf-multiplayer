@@ -179,9 +179,13 @@ impl Scene {
         self.shapes[shape].place = place;
         self.shape_was_placed(shape);
         if self.shapes[shape].body.is_none() {
-            for (_, pair) in self.pairs.iter_mut().filter(|(key, _)| key.0 == shape || key.1 == shape) {
-                pair.forget();
-            }
+            self.forget_what_touched_the_shape(shape);
+        }
+    }
+
+    fn forget_what_touched_the_shape(&mut self, shape: ShapeId) {
+        for (_, pair) in self.pairs.iter_mut().filter(|(key, _)| key.0 == shape || key.1 == shape) {
+            pair.forget();
         }
     }
 
@@ -194,10 +198,7 @@ impl Scene {
     pub fn resize_shape(&mut self, shape: ShapeId, form: Form) {
         self.shapes[shape].form = form;
         self.reach.forget(shape);
-        let held = self.shapes[shape].body.filter(|body| self.bodies[*body].is_kinematic);
-        if let Some(body) = held.filter(|_| !self.shapes[shape].is_trigger) {
-            self.wake_the_held(body);
-        }
+        self.forget_what_touched_the_shape(shape);
     }
 
     /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of

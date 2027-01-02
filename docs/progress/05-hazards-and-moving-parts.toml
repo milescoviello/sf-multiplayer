@@ -11,11 +11,14 @@ scripts = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionE
 BlackHole = ["snk/*"]
 BluntCollision = ["matches/weapons-08-to-15-devices", "matches/four-weapons-08-to-11-devices"]
 CollisionDamage = ["arms/*", "blasts/*"]
+CollisionEvent = ["matches/castle10-*", "matches/xmas16-*"]
 DamageEvent = ["arms/*", "blasts/*"]
 DamagerHolder = ["arms/*", "blasts/*"]
 Explosion = ["arms/*", "blasts/*"]
 LaserRaycast = ["matches/boss-weapons-42-to-46-players"]
 KIllAllOutOfRange = ["matches/boss-ring-manager"]
+LavaFlow = ["matches/lava4-*"]
+ParticleTrigger = ["matches/weapons-16-to-23-bullets", "matches/woods1-random"]
 TriggerDamage = ["matches/lasers-*"]
 TriggerDamageOnce = ["matches/boss-weapons-53-to-57-players"]
 
@@ -34,8 +37,10 @@ AddForceToAllRigidbodyChildren = ["snk/*"]
 AddForceToSticky = ["arms/*"]
 Gravity = ["arms/*"]
 MoveTransform = ["arms/*"]
+RandomScale = ["matches/winter13-players", "matches/winter13-scripts"]
 ShrinkOverTime = ["arms/*"]
 Translate = ["matches/boss-weapons-53-to-57-players"]
+ValueAnimation = ["boss/ability-*", "matches/boss-ring-*"]
 
 [[section.group]]
 name = "Spawning"
@@ -46,6 +51,7 @@ scripts = ["FallingRock", "ObjectSpawner", "SnakeAI", "SnakeSpawner", "SpawnObje
 [section.group.compared_in]
 BombSpawn = ["scripts/BombSpawn"]
 DestroyObject = ["arms/*", "blasts/*"]
+FallingRock = ["scripts/FallingRock"]
 ObjectSpawner = ["scripts/ObjectSpawner"]
 ProjectileBounce = ["arms/*", "hits/*"]
 ProjectileCollision = ["arms/*", "hits/*"]
@@ -61,6 +67,9 @@ SpawnStickyObject = ["arms/*", "blasts/*"]
 [[section.group]]
 name = "Breaking"
 scripts = ["DestructiblePiece", "Prop", "DestructibleObject", "DestructionGroup"]
+[section.group.compared_in]
+DestructiblePiece = ["scripts/DestructiblePiece", "matches/winter1-*"]
+DestructionGroup = ["scripts/DestructionGroup", "matches/winter1-*"]
 
 [[section.group]]
 name = "Bosses"
@@ -81,11 +90,13 @@ compared_as = "scripts/"
 "CountDown" = "test:digits_are_shown_as_in_the_game"
 "RemoveOnLevelChange" = "crates/characters/src/scenes.rs#fn shrink_what_goes_with_the_level"
 [section.group.compared_in]
+AnyInputEvent = ["matches/four-weapons-00-to-03-random"]
 EnableAfterFrame = ["arms/*"]
 EnableObject = ["arms/*"]
 EnableObjectIfActive = ["arms/*"]
 OutOfBoundsEvent = ["matches/boss-weapons-53-to-57-players"]
 TimeEvent = ["arms/*", "scripts/TimeEvent"]
+TimeHandler = ["matches/three-maps-*"]
 
 [[section.group]]
 name = "Weapons"
@@ -106,3 +117,8 @@ scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", 
 "SyncableObjectManager" = "crates/lobby/src/snapshot.rs#fn "
 "NetworkPlayer" = "test:both_games_see_where_the_others_run"
 "ConnectedClientData" = "crates/lobby/src/clients.rs#pub struct Client"
+[section.group.compared_in]
+DisableIfPlayed = ["matches/intro-random", "matches/desert3-random"]
+GameManager = ["matches/three-maps-*"]
+MapInfo = ["matches/three-maps-*"]
+OnlineRoom = ["matches/online-room-*"]

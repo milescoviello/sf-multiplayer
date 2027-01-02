@@ -377,7 +377,7 @@ impl Scene {
             self.bodies[body].velocity = self.bodies[body].locks.moving(velocity);
         }
         for (id, held) in held {
-            if !self.sleeps(id) {
+            if !self.sleeps(id) && !self.was_left_alone(id) {
                 self.bodies[id].keep_locked(held);
                 self.body_was_placed(id);
             }

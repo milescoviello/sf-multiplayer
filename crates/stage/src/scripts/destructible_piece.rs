@@ -311,6 +311,7 @@ mod tests {
                     3 => DestructiblePiece::network_force_simple_destruction(moment),
                     _ => own.on_collision_enter(moment, &touch),
                 });
+                ice.level.remove_what_leaves(&mut ice.stage);
                 told.ask("stands", Some(format!("{} {}", ice.still(), ice.level.added.colliders_of(OWN))));
             }
         });

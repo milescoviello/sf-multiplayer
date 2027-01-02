@@ -171,6 +171,7 @@ pub struct Level {
     wobbles: BTreeMap<usize, f32>,
     triggers: Arc<[usize]>,
     leaving: Vec<usize>,
+    falling_apart: Vec<usize>,
     destroyed: Vec<usize>,
     frame: Frame,
     has_begun_the_frame: bool,
@@ -268,6 +269,7 @@ impl Level {
             wobbles: BTreeMap::new(),
             triggers: triggers(tree),
             leaving: vec![],
+            falling_apart: vec![],
             destroyed: vec![],
             frame: Frame::of(0.0),
             has_begun_the_frame: false,
@@ -633,7 +635,14 @@ impl Level {
         }
     }
 
-    fn remove_what_leaves(&mut self, stage: &mut Stage) {
+    pub fn is_leaving(&self) -> bool {
+        !self.leaving.is_empty()
+    }
+
+    pub fn remove_what_leaves(&mut self, stage: &mut Stage) {
+        for top in std::mem::take(&mut self.falling_apart) {
+            stage.take_apart(&mut self.tree, None, &mut self.added, top);
+        }
         for top in std::mem::take(&mut self.leaving) {
             stage.set_active(&mut self.tree, None, &mut self.added, (top, false));
             for node in (0..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)) {
@@ -763,6 +772,7 @@ impl Level {
             is_in_the_menu: self.is_in_the_menu,
             plays_here: &self.plays_here,
             happened: &mut self.happened,
+            falling_apart: &mut self.falling_apart,
             node,
             seconds,
             whole_frame: self.frame,

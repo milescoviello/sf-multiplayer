@@ -157,6 +157,11 @@ impl Scene {
         self.bodies[body].sleep.asleep && !self.settling.contains_key(&body)
     }
 
+    /// The engine counts a held body as asleep again after the first step in which nothing moved or woke it.
+    pub(crate) fn was_left_alone(&self, body: BodyId) -> bool {
+        self.bodies[body].is_kinematic && self.settling.get(&body) != Some(&SETTLES_FOR_STEPS)
+    }
+
     /// The engine also wakes a held body when a script sets its speed.
     pub fn set_velocity(&mut self, body: BodyId, velocity: Vec3) {
         self.bodies[body].velocity = velocity;
@@ -171,9 +176,13 @@ impl Scene {
         self.set_velocity(body, self.bodies[body].velocity * kept);
     }
 
-    /// The engine wakes a held body when a script changes its size, and until the next step its old pairs count again.
     pub(crate) fn wake_the_held(&mut self, body: BodyId) {
         self.settling.insert(body, SETTLES_FOR_STEPS);
+        self.count_its_old_pairs_again(body);
+    }
+
+    /// Until the next step the engine counts the old pairs of a held body that wakes or whose own object changes its size.
+    pub fn count_its_old_pairs_again(&mut self, body: BodyId) {
         for key in self.lists.of(Owner::Body(body)) {
             let early = self.met_early.iter_mut().find(|early| early.key == key);
             if let Some(early) = early.filter(|early| early.was_a_pair && early.id.is_none()) {

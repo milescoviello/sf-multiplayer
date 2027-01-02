@@ -83,13 +83,33 @@ impl Brawl {
                 Thing::Device(id) => {
                     if let Some(device) = self.devices.get_mut(&id) {
                         device.level.go_on_shrinking(stage, seconds);
+                        self.vanishing.extend(device.level.is_leaving().then_some(thing));
                     }
                 }
                 Thing::Level(id) => {
                     if let Some(level) = self.levels.get_mut(&id) {
                         level.go_on_shrinking(stage, seconds);
+                        self.vanishing.extend(level.is_leaving().then_some(thing));
                     }
                 }
+            }
+        }
+    }
+
+    /// What a script destroys is there until the frame ends, and then the engine frees the numbers in the order of the
+    /// calls.
+    pub(crate) fn let_vanish(&mut self, stage: &mut Stage) {
+        for thing in std::mem::take(&mut self.vanishing) {
+            let level = match thing {
+                Thing::Loose(body) => {
+                    self.take_away(stage, body);
+                    continue;
+                }
+                Thing::Device(id) => self.devices.get_mut(&id).map(|device| &mut device.level),
+                Thing::Level(id) => self.levels.get_mut(&id),
+            };
+            if let Some(level) = level {
+                level.remove_what_leaves(stage);
             }
         }
     }

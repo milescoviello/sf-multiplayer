@@ -119,6 +119,37 @@ fn a_held_body_ignores_what_pushes_it_and_keeps_its_center() {
 }
 
 #[test]
+fn a_held_body_sleeps_on_when_its_shape_gets_another_size() {
+    let mut scene = Scene::new(Settings::default());
+    let body = crate_at(&mut scene, 0.0, 5.0);
+    scene.set_kinematic(body, true);
+    scene.smooth(body);
+    run(&mut scene, 2);
+    let shape = scene.shapes_of(body)[0];
+    scene.resize_shape(shape, Form::Box { half: HALF * 2.0 });
+    run(&mut scene, 1);
+    assert!(scene.place_shown(body, Shown::BetweenSteps { share: 0.5 }).is_none());
+}
+
+#[test]
+fn a_shape_that_gets_another_size_loses_its_grip() {
+    let slides_on = |is_resized: bool| {
+        let mut scene = floor();
+        let body = crate_at(&mut scene, 0.0, 0.5);
+        run(&mut scene, 10);
+        scene.bodies[body].velocity.x = 0.3;
+        for _ in 0..3 {
+            if is_resized {
+                scene.resize_shape(0, scene.shapes[0].form.clone());
+            }
+            run(&mut scene, 1);
+        }
+        scene.bodies[body].pose().position.x
+    };
+    assert!(slides_on(true) > slides_on(false), "{} {}", slides_on(true), slides_on(false));
+}
+
+#[test]
 fn numbers_of_shapes_that_left_together_come_back_highest_first() {
     let mut scene = floor();
     let bodies: Vec<BodyId> = (0..4_u8).map(|place| crate_at(&mut scene, f32::from(place) * 3.0, 5.0)).collect();
@@ -808,6 +839,27 @@ fn a_held_body_pushes_with_its_own_speed() {
     scene.step();
     let (speed, wanted) = (scene.bodies[high].velocity.y, 0.01 / scene.settings.step_seconds);
     assert!((speed - wanted).abs() < 0.05, "{speed} for {wanted}");
+}
+
+#[test]
+fn a_held_body_that_was_led_is_left_alone_in_the_next_step() {
+    let off_center = Balance::of(20.0, [(&Form::Box { half: HALF }, at(0.3, 0.2))]);
+    for sixteenths in 1_u8..16 {
+        let (sin, cos) = (f32::from(sixteenths) * std::f32::consts::PI / 16.0).sin_cos();
+        let (turned, up) = (Quat { x: sin * 0.6, y: sin * 0.8, z: 0.0, w: cos }, vec3(0.0, -4.5, 7.3));
+        let mut scene = Scene::new(Settings::default());
+        let wheel = crate_at(&mut scene, 0.0, 0.0);
+        scene.bodies[wheel].set_balance(&off_center);
+        scene.bodies[wheel].locks.movement = [true, false, false];
+        scene.place(wheel, &Transform { position: up, rotation: pose_rotation(turned) });
+        scene.set_kinematic(wheel, true);
+        scene.lead(wheel, up * 1.37);
+        let places = [(); 2].map(|()| {
+            run(&mut scene, 1);
+            scene.bodies[wheel].pose()
+        });
+        assert_eq!(places[0], places[1], "{sixteenths}");
+    }
 }
 
 #[test]

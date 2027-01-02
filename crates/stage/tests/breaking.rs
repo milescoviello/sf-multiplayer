@@ -2,6 +2,7 @@ use sf_maps::{
     Body, Call, CallAction, Collider, Combine, Curve, DelayedSpawn, Destructible, Key, Node, Part, PhysicsSettings,
     Shape, SpawnObject, Surface, Tree,
 };
+use sf_physics::Cast;
 use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
@@ -92,6 +93,20 @@ fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
     let speed = |node: usize| stage.scene.bodies[level.added.bodies[node].expect("a piece")].velocity.y;
     let share = 1.0 - 1.5 / 2.0;
     assert!((speed(2) - (-16.0 * share * 300.0 / 10.0 - 20.0 * 0.01666)).abs() < 1e-3, "{}", speed(2));
+}
+
+#[test]
+fn a_simple_piece_that_breaks_in_a_step_is_solid_until_the_frame_ends() {
+    let simple = Part::Destructible(Destructible { simple: true, threshold: 8.0, ..Destructible::default() });
+    let (mut stage, mut level) = level(vec![node("Piece", None, [0.0; 3], vec![body(true), block(), simple])]);
+    play(&mut stage, &mut level, 1);
+    let down = Cast { from: vec3(0.0, 3.0, 0.0), along: vec3(0.0, -1.0, 0.0), reach: 9.0, radius: 0.0 };
+    let is_solid = |stage: &mut Stage| stage.scene.nearest(&down, |_| true).is_some();
+    level.break_at(&mut stage, 0, vec3(0.0, 100.0, 0.0), 1.0);
+    level.step(&mut stage);
+    let in_the_step = is_solid(&mut stage);
+    level.update(&mut stage, Frame::of(1.0 / 60.0));
+    assert_eq!([in_the_step, is_solid(&mut stage)], [true, false]);
 }
 
 #[test]
