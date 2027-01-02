@@ -150,6 +150,10 @@ Read in the game's code and measured. Lengths are in units of the game.
 - **Ice and crates stop the bullet that breaks them.** Every sixth bullet went at somebody behind one, and 1 to 3 % of those hit.
   Without such shots fights that begin with a gun, on the maps that have such pieces, 7,200 each: 4.0 instead of 7.2 % lost
   against a marksman, 6.2 instead of 8.2 % against `sparring`, for the instinct 8.8 instead of 13.8 and 10.1 instead of 12.1 %.
+  **But ice can keep two apart for good.** Without any such shot 37 instead of 8 of 282 fights on map 115 never ended, and 11 of 43
+  between two that think ahead. So a gun breaks the ice after 7 seconds in which nobody was hurt: 7 of 282, and with a gun 6.2 and
+  3.4 % lost. After 2 or 4 seconds it is lost a little more often.
+- **Count the fights that nobody wins** (`undecided` in `sf-train compare`), and map by map. Against `sparring` nothing showed.
 
 - **A gun that kicks moves its owner** (`kicks` in `weapons.rs`). In 1.5 s, with one shot of a shotgun or the sawed-off:
 

@@ -46,6 +46,7 @@ pub struct Solid {
 #[derive(Clone, Debug)]
 pub struct View {
     pub has_a_line_of_fire: Vec<[bool; MAX_PLAYERS]>,
+    pub only_ice_is_between: Vec<[bool; MAX_PLAYERS]>,
     pub barrel_reaches: Vec<f32>,
     pub rays: Vec<[Ray; RAYS]>,
     pub is_clear: Vec<[bool; MAX_PLAYERS]>,
@@ -110,6 +111,18 @@ fn belongs_to_players(scene: &Scene, brawl: &Brawl) -> Vec<bool> {
     }
     for body in brawl.fighters.iter().flat_map(|fighter| &fighter.bodies) {
         found[*body] = true;
+    }
+    found
+}
+
+fn pieces_that_break(game: &Game) -> Vec<bool> {
+    let mut found = vec![false; game.stage.scene.bodies.len()];
+    for level in game.brawl.levels.values() {
+        for (own, body) in level.tree.nodes.iter().zip(&level.added.bodies) {
+            if let Some(body) = body.filter(|_| own.parts.iter().any(|part| matches!(part, Part::Destructible(_)))) {
+                found[body] = true;
+            }
+        }
     }
     found
 }
@@ -192,6 +205,7 @@ impl View {
             dangers,
             thrown: thrown(game),
             has_a_line_of_fire: vec![[false; MAX_PLAYERS]; players],
+            only_ice_is_between: vec![[false; MAX_PLAYERS]; players],
             barrel_reaches: vec![0.0; players],
         };
         own.cast(game, &hips, &is_a_player);
@@ -263,6 +277,16 @@ impl View {
             |index, hit| match asked[index] {
                 (seat, Some(other)) => self.has_a_line_of_fire[seat][other] = hit.is_none(),
                 (seat, None) => self.barrel_reaches[seat] = hit.map_or(LONGEST_RAY, |(_, hit)| hit.distance),
+            },
+        );
+        let breaks = pieces_that_break(game);
+        game.stage.scene.nearest_many(
+            &casts,
+            |shape| shape.body.is_none_or(|body| !is_a_player[body] && !breaks[body]),
+            |index, hit| {
+                if let (seat, Some(other)) = asked[index] {
+                    self.only_ice_is_between[seat][other] = hit.is_none() && !self.has_a_line_of_fire[seat][other];
+                }
             },
         );
     }
