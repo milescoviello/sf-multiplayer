@@ -418,6 +418,7 @@ mod tests {
             place: Transform { position: from + vec3(0.0, up, 1.0), rotation: Quat::IDENTITY },
             velocity: Vec3 { z: speed, ..Vec3::ZERO },
             is_on,
+            is_a_beam: true,
             was_at: None,
         };
         let mut stops = |danger: Solid, across: u8| {
