@@ -74,6 +74,9 @@ Read in the game's code and measured. Lengths are in units of the game.
 - A jump off a wall works again and again, so walls can be climbed. A jump still works 0.2 s after leaving the ground.
 
 - A laser stops no ray, and one that sweeps is no body with a speed: `Solid::velocity_at` knows it from where it was before.
+- The two lasers of map 66 are on for two seconds and off for one, the only ones on any map that pause. A bot went through when they
+  were off and burnt in every third fight. Now one that was ever on counts as on, and it wins 97 instead of 62 % there. Knowing the
+  rhythm and going through at the right moment won 84 to 89 %.
 - **`dodge.rs` looks 0.65 s ahead** whether a run, a stand or a jump meets a danger, and takes the way that meets none. On the three
   worst maps (62, 66, 120) the instinct wins 59.0 instead of 44.5 %, on all maps 70.8 instead of 69.3 %. It must not let go in the
   middle of a leap over a pit of spikes: that lost 91 of 107 fights on map 29, which only the list of the worst maps showed.
