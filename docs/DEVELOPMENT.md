@@ -130,7 +130,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   at the end what a message made the game throw.
   `cargo run --release -p sf-game --example random_plays -- "<game folder>/StickFight_Data" FOLDER FIRST_SEED COUNT
   [--weapons]` writes COUNT plays for the recorder: two players that act at random for 1,100 steps on six maps each. They
-  find what the kept matches do not show.
+  find what the kept matches do not show. `random_plays -- "<game folder>/StickFight_Data" FOLDER SEED
+  --worlds` writes `fights-WORLD-NUMBER.play` instead, a fight with weapons on every map of every world. These are kept in
+  `tools/character-recorder/matches`, and the progress map counts "Fights in them" by their recordings.
   `cargo run --release -p sf-game --example plays_on_every_map -- "<game folder>/StickFight_Data" FOLDER` writes the
   same short fight for each of the 120 maps, with four pictures of it. Their recordings lie beside those of the kept
   matches, and the progress map counts a map only when they are the same.

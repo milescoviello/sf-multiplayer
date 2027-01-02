@@ -19,6 +19,7 @@ pub struct Moment<'a> {
     pub is_in_the_menu: bool,
     pub plays_here: &'a [usize],
     pub happened: &'a mut Vec<Happening>,
+    pub(crate) falling_apart: &'a mut Vec<usize>,
     pub node: usize,
     pub seconds: f32,
     pub(crate) whole_frame: Frame,
@@ -137,7 +138,7 @@ impl Moment<'_> {
     }
 
     pub fn take_apart(&mut self) {
-        self.stage.take_apart(self.tree, None, self.added, self.node);
+        self.falling_apart.push(self.node);
     }
 
     pub fn set_layer(&mut self, layer: u8) {

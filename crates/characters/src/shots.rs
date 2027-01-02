@@ -398,7 +398,7 @@ impl Brawl {
         awakes: Option<UnityRandom>,
     ) -> bool {
         let root = instantiated_at(root);
-        let spared = spared.map(|spared| self.fighters[spared].layer);
+        let spared = spared.map(|spared| self.fighters[spared].own_layer);
         let bullets = self.shot_of(source).filter(|shot| !shot.flights.is_empty()).map(|shot| {
             let mask = |flight: &Flight| {
                 let own = flight.settings.forward;
@@ -705,6 +705,15 @@ mod tests {
             brawl.bursts.iter().map(|burst| burst.heard[0].is_some()).collect::<Vec<_>>()
         };
         assert_eq!((heard(false), heard(true)), (vec![true, true], vec![false]));
+    }
+
+    #[test]
+    fn a_shot_spares_its_shooter_alone_also_while_the_players_meet_nobody() {
+        let (mut stage, mut brawl) = someone_with(puppet());
+        brawl.join(&mut stage, vec3(0.0, 40.0, 20.0));
+        brawl.fighters.iter_mut().for_each(|fighter| fighter.set_collision(&mut stage, false));
+        brawl.fire(&mut stage, 1, GUN, Vec3::ZERO, ALONG);
+        assert_eq!(brawl.volleys[0].bullets[0].forward.mask, !(1 << brawl.fighters[1].own_layer));
     }
 
     #[test]
