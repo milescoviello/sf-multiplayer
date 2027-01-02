@@ -12,6 +12,7 @@ pub struct Settings {
     pub frames_per_decision: usize,
     pub longest_fight_seconds: f32,
     pub hidden: [usize; 2],
+    pub hidden_of_the_judge: [usize; 2],
     pub matches: MatchSettings,
     pub reward: RewardSettings,
     pub learning: LearningSettings,
@@ -50,11 +51,12 @@ pub struct RewardSettings {
 #[serde(default)]
 pub struct LearningSettings {
     pub rate: f32,
+    pub rate_of_the_judge: f32,
     pub discount: f32,
     pub trace: f32,
+    pub trace_of_the_judge: f32,
     pub clip: f32,
     pub exploration: f32,
-    pub value: f32,
     pub passes: usize,
     pub batch: usize,
     pub largest_gradient: f32,
@@ -83,6 +85,7 @@ impl Default for Settings {
             frames_per_decision: 2,
             longest_fight_seconds: 45.0,
             hidden: [256, 256],
+            hidden_of_the_judge: [512, 256],
             matches: MatchSettings::default(),
             reward: RewardSettings::default(),
             learning: LearningSettings::default(),
@@ -127,11 +130,12 @@ impl Default for LearningSettings {
     fn default() -> Self {
         Self {
             rate: 1e-4,
+            rate_of_the_judge: 3e-4,
             discount: 0.997,
             trace: 0.95,
+            trace_of_the_judge: 0.98,
             clip: 0.2,
             exploration: 0.003,
-            value: 0.5,
             passes: 3,
             batch: 16_384,
             largest_gradient: 0.5,
@@ -197,6 +201,8 @@ impl Settings {
             self.frames_per_decision,
             self.hidden[0],
             self.hidden[1],
+            self.hidden_of_the_judge[0],
+            self.hidden_of_the_judge[1],
             learning.passes,
             learning.batch,
             league.most_bots,
@@ -205,6 +211,7 @@ impl Settings {
         let sizes = [
             self.longest_fight_seconds,
             learning.rate,
+            learning.rate_of_the_judge,
             learning.clip,
             learning.largest_gradient,
             learning.largest_change,
@@ -221,7 +228,6 @@ impl Settings {
             reward.weapon,
             reward.guidance,
             learning.exploration,
-            learning.value,
         ];
         if counts.contains(&0) || league.keep_a_bot_every == 0 || learning.rounds_averaged == 0 {
             return Err("matches, decisions, frames, sizes, passes, batches and bots have to be at least 1".into());
@@ -235,6 +241,7 @@ impl Settings {
         let shares = [
             learning.discount,
             learning.trace,
+            learning.trace_of_the_judge,
             league.share_against_older_bots + league.share_against_the_fixed_opponent + league.share_against_rivals,
             league.share_against_the_fixed_opponent,
             league.share_against_rivals,

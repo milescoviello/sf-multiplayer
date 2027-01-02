@@ -49,18 +49,18 @@ impl Fighter {
 impl Head {
     pub fn of(fighter: &Fighter) -> Self {
         match fighter {
-            Fighter::Bot(bot) => Self::Bot(Arc::clone(bot), Box::new(Mind::of(&bot.network)), 1.0),
+            Fighter::Bot(bot) => Self::Bot(Arc::clone(bot), Box::new(Mind::of(bot.about.shapes)), 1.0),
             Fighter::Decisive(bot, decisiveness) => {
-                Self::Bot(Arc::clone(bot), Box::new(Mind::of(&bot.network)), *decisiveness)
+                Self::Bot(Arc::clone(bot), Box::new(Mind::of(bot.about.shapes)), *decisiveness)
             }
             Fighter::ThinkingAhead(bot, foresight) => {
-                Self::ThinkingAhead(Arc::clone(bot), Box::new(Mind::of(&bot.network)), *foresight)
+                Self::ThinkingAhead(Arc::clone(bot), Box::new(Mind::of(bot.about.shapes)), *foresight)
             }
             Fighter::ThinkingAside(bot, foresight) => {
                 Self::ThinkingAside(Thinker::new(Arc::clone(bot), *foresight, fastrand::u64(..)))
             }
             Fighter::ThinkingLate(bot, foresight, lead) => {
-                Self::ThinkingLate(Arc::clone(bot), Box::new(Mind::of(&bot.network)), *foresight, *lead, None)
+                Self::ThinkingLate(Arc::clone(bot), Box::new(Mind::of(bot.about.shapes)), *foresight, *lead, None)
             }
             Fighter::Sparring => Self::Sparring,
             Fighter::Instinct => Self::Instinct,
@@ -95,7 +95,7 @@ impl Head {
         if passes {
             let rest = arena.seconds_per_decision() - first;
             let moment = Moment { is_new: first <= 0.0, ..ahead.moment((choices, aims), seat, rest) };
-            *next = think_about(moment, seat, &bot.network, foresight, mind, random);
+            *next = think_about(moment, seat, &bot.brain, foresight, mind, random);
         }
     }
 
@@ -117,14 +117,14 @@ impl Head {
         match self {
             Self::Bot(bot, mind, decisiveness) => {
                 let aims = arena.look(seat, &mut mind.features);
-                (draw_decisively(mind.think(&bot.network, arena.urge(seat)).0, *decisiveness, random), aims)
+                (draw_decisively(mind.think(&bot.brain.mover, arena.urge(seat)), *decisiveness, random), aims)
             }
-            Self::ThinkingAhead(bot, mind, foresight) => foresight.choose(arena, seat, &bot.network, mind, random),
+            Self::ThinkingAhead(bot, mind, foresight) => foresight.choose(arena, seat, &bot.brain, mind, random),
             Self::ThinkingAside(thinker) => thinker.choose(arena, seat, random),
             Self::ThinkingLate(bot, mind, _, _, next) => {
                 let choice = next.take().unwrap_or_else(|| {
                     arena.look(seat, &mut mind.features);
-                    draw_decisively(mind.think(&bot.network, arena.urge(seat)).0, 1.0, random)
+                    draw_decisively(mind.think(&bot.brain.mover, arena.urge(seat)), 1.0, random)
                 });
                 (choice, aims(&arena.game, seat))
             }

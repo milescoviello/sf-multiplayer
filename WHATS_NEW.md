@@ -11,6 +11,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The list of maps shows the picture that was saved with the level, and a lock for a level without one.
 - The mouse wheel works in the level editor: it changes the size of the level and scrolls the list of levels.
 
+## 2027-01-01: bots judge better where their plans end
+
+- A bot has two networks now: one chooses what to do, the other only says who is ahead. Thinking ahead asks it from both sides, its
+  own and the enemy's, and trusts the mean. Trainings and bots from before cannot be loaded any more.
+
 ## 2027-01-01: bots turn back shots with a rested block
 
 - A block gets narrower each time it is pressed. In sight of a gun bots pressed it without a pause, and most shots went past it. Now

@@ -5,8 +5,8 @@ use sf_maps::UnityRandom;
 use crate::actions::{Choice, draw};
 use crate::aim::Aims;
 use crate::arena::{Arena, no_aims};
+use crate::bot::Brain;
 use crate::instinct::Drive;
-use crate::network::Network;
 use crate::rollout::Mind;
 use crate::training::in_parallel_from;
 use crate::weapons::kicks;
@@ -97,7 +97,7 @@ impl Decision {
 struct Situation<'a> {
     now: Arena,
     seat: usize,
-    network: &'a Network,
+    brain: &'a Brain,
 }
 
 struct Future {
@@ -113,11 +113,11 @@ impl Foresight {
         &self,
         arena: &Arena,
         seat: usize,
-        network: &Network,
+        brain: &Brain,
         mind: &mut Mind,
         random: &mut fastrand::Rng,
     ) -> (Choice, Aims) {
-        let decision = self.plan(arena, seat, network, mind, random);
+        let decision = self.plan(arena, seat, brain, mind, random);
         (decision.best(), decision.aims)
     }
 
@@ -125,22 +125,22 @@ impl Foresight {
         &self,
         arena: &Arena,
         seat: usize,
-        network: &Network,
+        brain: &Brain,
         mind: &mut Mind,
         random: &mut fastrand::Rng,
     ) -> Decision {
         let aims = arena.look(seat, &mut mind.features);
-        let mut ideas = self.ideas(arena, seat, network, mind, random);
+        let mut ideas = self.ideas(arena, seat, brain, mind, random);
         let mut now = arena.clone();
         now.eyes.routes.keep_the_ways();
         now.eyes.guess_the_choices_of_others(&arena.game, seat, arena.seconds_per_decision());
         now.pass_at_most(self.most_frames_a_second);
-        let situation = Situation { now, seat, network };
+        let situation = Situation { now, seat, brain };
         self.try_out(&mut ideas, situation, random);
         Decision { ideas, aims }
     }
 
-    fn try_out(&self, ideas: &mut [Idea], Situation { now, seat, network }: Situation, random: &mut fastrand::Rng) {
+    fn try_out(&self, ideas: &mut [Idea], Situation { now, seat, brain }: Situation, random: &mut fastrand::Rng) {
         let tries = self.tries_of_each.max(1);
         // Every idea meets the same luck, so what is left between them is their own doing.
         // The others are not copies of this bot: with one try in two against the instinct, 60 of 100 fights were won, 36 lost.
@@ -152,7 +152,7 @@ impl Foresight {
         let threads = self.threads.max(1);
         in_parallel_from(now, &mut futures, threads, |now, future| {
             if !self.is_over() {
-                self.play_on(future, now.clone(), seat, network);
+                self.play_on(future, now.clone(), seat, brain);
             }
         });
         let count = ideas.len();
@@ -172,12 +172,12 @@ impl Foresight {
         &self,
         arena: &Arena,
         seat: usize,
-        network: &Network,
+        brain: &Brain,
         mind: &mut Mind,
         random: &mut fastrand::Rng,
     ) -> Vec<Idea> {
         let urge = arena.urge(seat);
-        let (logits, _) = mind.think(network, urge);
+        let logits = mind.think(&brain.mover, urge);
         let mut ideas: Vec<Idea> = Vec::with_capacity(self.ideas + self.forced_ideas);
         for place in 0..self.ideas.max(1) + self.forced_ideas {
             let mut choice = draw(logits, random).0;
@@ -204,9 +204,9 @@ impl Foresight {
         ideas
     }
 
-    fn play_on(&self, future: &mut Future, mut ahead: Arena, seat: usize, network: &Network) {
+    fn play_on(&self, future: &mut Future, mut ahead: Arena, seat: usize, brain: &Brain) {
         let mut random = fastrand::Rng::with_seed(future.seed);
-        let mut mind = Mind::of(network);
+        let mut mind = Mind::of(brain.shapes());
         // What the game draws by chance next is nothing a player could know.
         ahead.game.stage.random = UnityRandom::new(random.i32(..));
         let (mut discount, mut worth) = (1.0, 0.0);
@@ -229,7 +229,7 @@ impl Foresight {
                     choices[player] = match (go_on[player], plan) {
                         (Some(as_before), _) => as_before,
                         (None, Some(plan)) => urge.as_planned(plan, ahead.driven(plan, player)),
-                        (None, None) => draw(mind.think(network, urge).0, &mut random).0,
+                        (None, None) => draw(mind.think(&brain.mover, urge), &mut random).0,
                     };
                 }
             }
@@ -244,7 +244,55 @@ impl Foresight {
                 return;
             }
         }
-        ahead.look(seat, &mut mind.features);
-        future.worth = Some(worth + discount * mind.think(network, ahead.urge(seat)).1);
+        future.worth = Some(worth + discount * worth_of(&ahead, seat, brain, &mut mind));
+    }
+}
+
+// What one of two wins the other loses, and the judge errs in another way from the other side. Both sides together know better who
+// wins, a correlation of 0.30 instead of 0.28, and won 252 to 218 fights against one alone.
+fn worth_of(arena: &Arena, seat: usize, brain: &Brain, mind: &mut Mind) -> f32 {
+    let mut of = |seat: usize| {
+        arena.look(seat, &mut mind.features);
+        mind.worth(&brain.judge)
+    };
+    let own = of(seat);
+    let mut others = (0..arena.players).filter(|other| *other != seat && arena.is_alive(*other));
+    let (Some(other), None) = (others.next(), others.next()) else { return own };
+    f32::midpoint(own, -of(other) - arena.promise(other) - arena.promise(seat))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sf_game::invented::files;
+
+    use super::worth_of;
+    use crate::actions::Choice;
+    use crate::arena::{Arena, no_aims};
+    use crate::bot::{Brain, Shapes};
+    use crate::eyes::Eyes;
+    use crate::rollout::Mind;
+    use crate::settings::Settings;
+    use crate::starts::Starts;
+
+    #[test]
+    fn what_a_position_is_worth_to_one_of_two_it_costs_the_other() {
+        let random = &mut fastrand::Rng::with_seed(3);
+        let settings = Settings { hidden: [4, 4], hidden_of_the_judge: [8, 8], ..Settings::default() };
+        let mut brain = Brain::new(Shapes::of(&settings), random);
+        brain.judge.weights.iter_mut().for_each(|weight| *weight += 0.1 * random.f32());
+        let sums = [2, 3].map(|players| {
+            let starts = Starts::new(&Arc::new(files()), &[(players, 1)], 1, random).expect("starts");
+            let game = starts.choose(players, random).expect("a fight");
+            let mut arena = Arena::around(game, &settings, Eyes::default(), 60.0, 5);
+            arena.step(&vec![Choice::default(); players], &no_aims(players));
+            let mut mind = Mind::of(brain.shapes());
+            let [one, other] = [0, 1].map(|seat| worth_of(&arena, seat, &brain, &mut mind) + arena.promise(seat));
+            assert!((one - other).abs() > 1e-4, "{one} and {other}");
+            (one + other).abs()
+        });
+        assert!(sums[0] < 1e-4, "two: {sums:?}");
+        assert!(sums[1] > 1e-4, "among three nobody's loss is the gain of one: {sums:?}");
     }
 }

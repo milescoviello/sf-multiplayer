@@ -10,16 +10,16 @@ use serde::{Deserialize, Serialize};
 use sf_world::GameFiles;
 
 use crate::arena::Arena;
-use crate::bot::{About, Bot, shape};
+use crate::bot::{About, Bot, Brain, Shapes};
 use crate::file;
 use crate::league::{League, OlderBot};
-use crate::learner::{Learner, Lesson};
-use crate::network::{Network, Shape};
+use crate::learner::{Learner, Lesson, Moments};
+use crate::network::Network;
 use crate::rollout::{Samples, Table, Tally};
 use crate::settings::Settings;
 use crate::starts::Starts;
 
-const KIND: &str = "sf-training 5";
+const KIND: &str = "sf-training 6";
 const SETTINGS: &str = "settings.toml";
 const STATE: &str = "training.state";
 const PROGRESS: &str = "progress.csv";
@@ -39,8 +39,8 @@ pub struct Totals {
 
 #[derive(Serialize, Deserialize)]
 struct Header {
-    shape: Shape,
-    steps: u64,
+    shapes: Shapes,
+    steps: [u64; 2],
     totals: Totals,
     rating: f32,
     older_bots: Vec<OlderBotOnDisk>,
@@ -113,12 +113,12 @@ impl Training {
     pub fn round(&mut self) -> Result<(Tally, Lesson), String> {
         let threads = self.settings.threads();
         self.starts.renew(self.settings.matches.new_starts_per_round, threads, &mut self.random)?;
-        let (network, league, settings) = (&self.learner.network, &self.league, &self.settings);
+        let (brain, league, settings) = (&self.learner.brain, &self.league, &self.settings);
         let starts = &self.starts;
         let frames_before = self.frames();
         let mut slowest_first: Vec<&mut Table> = self.tables.iter_mut().collect();
         slowest_first.sort_by_key(|table| std::cmp::Reverse(table.took));
-        in_parallel(&mut slowest_first, threads, |table| table.play(network, league, starts, settings));
+        in_parallel(&mut slowest_first, threads, |table| table.play(brain, league, starts, settings));
         let mut tally = Tally::default();
         for table in &mut self.tables {
             tally.add(std::mem::replace(&mut table.tally, Ok(Tally::default()))?);
@@ -140,7 +140,7 @@ impl Training {
         if self.totals.rounds.is_multiple_of(self.settings.league.keep_a_bot_every) {
             let name = self.totals.rounds;
             self.save_a_bot(&path_of_a_bot(&self.folder, name))?;
-            self.league.keep(name, self.learner.steady.clone(), self.settings.league.most_bots);
+            self.league.keep(name, self.learner.steady.mover.clone(), self.settings.league.most_bots);
         }
         Ok((tally, lesson))
     }
@@ -152,21 +152,25 @@ impl Training {
     fn save_a_bot(&self, path: &Path) -> Result<(), String> {
         let Self { settings, totals, learner, league, .. } = self;
         let Totals { rounds: round, decisions, .. } = *totals;
-        let about = About { shape: learner.steady.shape, settings: *settings, round, decisions, rating: league.rating };
+        let about =
+            About { shapes: learner.steady.shapes(), settings: *settings, round, decisions, rating: league.rating };
         Bot::save(path, &about, &learner.steady)
     }
 
     pub fn save(&self) -> Result<(), String> {
-        let Learner { network, steady, means, squares, steps } = &self.learner;
+        let Learner { brain, steady, mover, judge } = &self.learner;
         let older = |bot: &OlderBot| OlderBotOnDisk { name: bot.name, rating: bot.rating, lost_share: bot.lost_share };
         let header = Header {
-            shape: network.shape,
-            steps: *steps,
+            shapes: brain.shapes(),
+            steps: [mover.steps, judge.steps],
             totals: self.totals,
             rating: self.league.rating,
             older_bots: self.league.bots.iter().map(older).collect(),
         };
-        file::save(&self.folder.join(STATE), KIND, &header, &[&network.weights, means, squares, &steady.weights])?;
+        let [weights, steady] = [brain, steady].map(Brain::weights);
+        let moments = [[&mover.means[..], &judge.means], [&mover.squares, &judge.squares]];
+        let floats = [weights, steady, moments[0], moments[1]].concat();
+        file::save(&self.folder.join(STATE), KIND, &header, &floats)?;
         self.save_a_bot(&self.folder.join(NEWEST))
     }
 
@@ -271,30 +275,39 @@ fn starts_for(settings: &Settings) -> Vec<(usize, usize)> {
 
 fn begin(folder: &Path, settings: &Settings) -> Result<(Totals, Learner, League), String> {
     let mut random = fastrand::Rng::with_seed(settings.seed);
-    let network = Network::new(shape(settings), &mut random);
+    let shapes = Shapes::of(settings);
+    let brain = Brain::new(shapes, &mut random);
     let mut league = League::default();
-    let about = About { shape: network.shape, settings: *settings, round: 0, decisions: 0, rating: league.rating };
-    Bot::save(&path_of_a_bot(folder, 0), &about, &network)?;
-    league.keep(0, network.clone(), settings.league.most_bots);
-    Ok((Totals::default(), Learner::new(network), league))
+    let about = About { shapes, settings: *settings, round: 0, decisions: 0, rating: league.rating };
+    Bot::save(&path_of_a_bot(folder, 0), &about, &brain)?;
+    league.keep(0, brain.mover.clone(), settings.league.most_bots);
+    Ok((Totals::default(), Learner::new(brain), league))
 }
 
 fn load(folder: &Path, settings: &Settings) -> Result<(Totals, Learner, League), String> {
     let path = folder.join(STATE);
     let (header, floats): (Header, Vec<f32>) = file::load(&path, KIND)?;
-    let (shape, count) = (shape(settings), shape(settings).count_of_weights());
-    if header.shape != shape || floats.len() != 4 * count {
+    let shapes = Shapes::of(settings);
+    let count = shapes.count_of_weights();
+    if header.shapes != shapes || floats.len() != 4 * count {
         return Err(format!(
-            "{}: this training has a network of another size; take a new folder or the old `hidden`",
+            "{}: this training has networks of another size; take a new folder or the old `hidden` and `hidden_of_the_judge`",
             path.display()
         ));
     }
-    let part = |index: usize| floats[index * count..][..count].to_vec();
-    let network = |index: usize| Network { shape, weights: part(index) };
-    let learner =
-        Learner { network: network(0), means: part(1), squares: part(2), steady: network(3), steps: header.steps };
+    let part = |index: usize| Brain::from_weights(shapes, floats[index * count..][..count].to_vec());
+    let parts = (part(0), part(1), part(2), part(3));
+    let (Some(brain), Some(steady), Some(means), Some(squares)) = parts else {
+        return Err(format!("{}: it ends too early", path.display()));
+    };
+    let moments =
+        |means: Network, squares: Network, steps| Moments { means: means.weights, squares: squares.weights, steps };
+    let [steps_of_the_mover, steps_of_the_judge] = header.steps;
+    let mover = moments(means.mover, squares.mover, steps_of_the_mover);
+    let judge = moments(means.judge, squares.judge, steps_of_the_judge);
+    let learner = Learner { brain, steady, mover, judge };
     let older = |bot: &OlderBotOnDisk| {
-        let network = Arc::new(Bot::load(&path_of_a_bot(folder, bot.name))?.network);
+        let network = Arc::new(Bot::load(&path_of_a_bot(folder, bot.name))?.brain.mover);
         Ok(OlderBot { name: bot.name, rating: bot.rating, lost_share: bot.lost_share, network })
     };
     let bots = header.older_bots.iter().map(older).collect::<Result<_, String>>()?;

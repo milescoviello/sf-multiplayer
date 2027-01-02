@@ -367,6 +367,7 @@ fn settings() -> Settings {
         decisions_per_round_of_learning: 40,
         longest_fight_seconds: 1.0,
         hidden: [16, 16],
+        hidden_of_the_judge: [16, 16],
         matches: MatchSettings { starts: 4, new_starts_per_round: 1, ..MatchSettings::default() },
         learning: LearningSettings { batch: 64, ..LearningSettings::default() },
         league: LeagueSettings {
@@ -387,14 +388,15 @@ fn bots_learn_by_fighting_each_other_and_the_same_seed_makes_the_same_bot() {
     let files = Arc::new(files());
     let mut trainings =
         [&one, &other].map(|folder| Training::start(&files, &folder.0, Some(settings())).expect("a training"));
-    let first = trainings[0].learner.network.clone();
+    let first = trainings[0].learner.brain.clone();
     for _ in 0..3 {
         let [tally, _] = trainings.each_mut().map(|training| training.round().expect("a round").0);
         assert!(tally.fights > 0);
     }
     let [one, other] = &trainings;
-    assert_ne!(first, one.learner.network, "it learned something");
-    assert!(one.learner.network.weights.iter().all(|weight| weight.is_finite()));
+    assert_ne!(first.mover, one.learner.brain.mover, "it learned something");
+    assert_ne!(first.judge, one.learner.brain.judge, "it learned what a position is worth");
+    assert!(one.learner.brain.weights().into_iter().flatten().all(|weight| weight.is_finite()));
     assert_eq!(one.learner, other.learner);
     assert_eq!((one.totals.rounds, one.totals), (3, other.totals));
     assert_eq!(one.league.bots.iter().map(|bot| bot.name).collect::<Vec<_>>(), [0, 2]);
@@ -407,7 +409,7 @@ fn a_training_goes_on_where_it_was_stopped() {
     let mut before = Training::start(&files, &folder.0, Some(settings())).expect("a training");
     before.round().expect("a round");
     before.run(&AtomicBool::new(true)).expect("it stops at once and saves");
-    assert_eq!(Bot::load(&folder.0.join("newest.bot")).expect("a bot").network, before.learner.steady);
+    assert_eq!(Bot::load(&folder.0.join("newest.bot")).expect("a bot").brain, before.learner.steady);
     let mut after = Training::start(&files, &folder.0, None).expect("the same training");
     assert_eq!((after.settings, after.totals), (settings(), before.totals));
     assert_eq!(after.learner, before.learner);

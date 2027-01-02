@@ -161,7 +161,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   saves every minute and at the end, and the same command goes on where it stopped. FOLDER then holds `settings.toml`
   with every setting, `progress.csv` with a line every ten seconds, `newest.bot`, and in `bots/` the bot after every
   100 rounds; `0000000.bot` is the one that has learned nothing. A changed `settings.toml` counts from the next start;
-  only `hidden`, the size of the network, needs a new folder.
+  only `hidden` and `hidden_of_the_judge`, the sizes of the networks, need a new folder.
   - **Matches:** a fight begins as a copy of one that has just begun on one of the game's maps, and new ones are prepared
     all the time. `[matches]` says how many have three or four players, other rules (health, regeneration, weapon rate,
     pickup with full hands, a part of the weapons) or a delay, and how many begin in a situation to practise: both or one
@@ -180,7 +180,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     strike back from behind the block, throw a weapon up close or when it is almost empty. Otherwise it goes on with what it
     did before. Learning moves it away from there wherever something else wins more. An early version of the same rules, followed strictly and never changed, is the fixed opponent
     `sparring`.
-  - **What is saved** is the mean of the network over the last `rounds_averaged` rounds. The network itself jumps around
+  - **Two networks:** the mover chooses what to do. The judge only says what a position is worth: how much better or worse than
+    that a move turned out is what the mover learns from, and a bot that thinks ahead asks it where its futures end. Each learns at
+    a rate of its own, and the judge looks further ahead (`trace_of_the_judge`).
+  - **What is saved** is the mean of both over the last `rounds_averaged` rounds. The mover itself jumps around
     its strength: one bot won 47 % against a fixed opponent, the mean of the bots around it 58 %.
   - **Broken matches:** the physics of a match now and then ends in numbers that are none. Such a match is given up and
     counted, and the training goes on.
@@ -223,7 +226,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   - `sf-client "<game folder>/StickFight_Data" --bot-joins HOST:PORT LOBBY FOLDER` lets the newest bot of a training play in
     a lobby as one of its players. It thinks ahead, and says in the chat that it is a bot as soon as
     someone else is there.
-  - The learning is PPO with a network of two hidden layers, written for this and without a library. The same seed, settings
+  - The learning is PPO with two networks of two hidden layers each, written for this and without a library. The same seed, settings
     and number of threads give the same bot, unless the training was stopped in between.
 - **Two players on a slow line:** `cargo run --release -p sf-client --example ping_sync -- GAME_DATA [SECONDS] [DELAY_MS]
   [JITTER_MS] [LOST_PERCENT]` lets two clients without a window fight over a server of their own. One is 10 ms away, the

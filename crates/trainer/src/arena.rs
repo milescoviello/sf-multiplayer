@@ -341,7 +341,7 @@ impl Arena {
         let discount = self.settings.learning.discount;
         let after = if turn.ending.is_some() { vec![0.0; self.players] } else { self.promises() };
         for ((reward, before), now) in turn.rewards.iter_mut().zip(before).zip(after) {
-            *reward += self.settings.reward.guidance * (discount * now - before);
+            *reward += discount * now - before;
         }
         turn
     }
@@ -364,7 +364,11 @@ impl Arena {
     }
 
     fn promises(&self) -> Vec<f32> {
-        (0..self.players).map(|seat| self.eyes.routes.promise(&self.game, seat)).collect()
+        (0..self.players).map(|seat| self.promise(seat)).collect()
+    }
+
+    pub fn promise(&self, seat: usize) -> f32 {
+        self.settings.reward.guidance * self.eyes.routes.promise(&self.game, seat)
     }
 }
 
