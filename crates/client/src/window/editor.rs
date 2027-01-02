@@ -1,24 +1,25 @@
 use std::error::Error;
+use std::sync::Arc;
 use std::time::Instant;
 
 use glam::Vec2;
+use sf_game::Passed;
 use sf_game::tmp_input_field::KeyEvent;
 use sf_incontrol::{Input as _, KeyCode};
 use sf_level_editor::input::Input;
 use sf_level_editor::opening::Folders;
 use sf_maps::draw::EditorSounds;
 use sf_physics::math::{Vec3, vec3};
+use sf_world::GameFiles;
 
 use super::{LONGEST_FRAME, Viewer};
 use crate::event_system::Mouse;
-use crate::level_editor::{Heard, LevelEditor, Moved, on_the_screen};
+use crate::level_editor::{Heard, LevelEditor, Moved, Trial, on_the_screen};
 use crate::mixer::{Origin, Tone};
 use crate::noises::{Hum, SoundOfAThing};
 use crate::painter::Painter;
-use crate::particles::Obstacles;
 use crate::unity_input::UnityInput;
 
-const SECONDS_OF_A_FIXED_STEP: f32 = 0.01666;
 const MUSIC: Origin = Origin::Thing(0, 0);
 
 pub(super) struct EditorOnScreen {
@@ -28,7 +29,6 @@ pub(super) struct EditorOnScreen {
     is_silent: bool,
     time_scale: f32,
     unscaled_time: f32,
-    seconds_since_a_fixed_step: f32,
     pub keys: Vec<KeyEvent>,
     pub scrolled: f32,
 }
@@ -79,7 +79,11 @@ impl Viewer {
         let mut painter = Painter::new(open.painter.gpu.clone(), open.config.format, &mut self.art, None)?;
         let size = [open.config.width, open.config.height];
         let hands = Hands { unity: &self.inputs.unity, mouse: &self.mouse, from_below: Vec2::ZERO };
-        let editor = LevelEditor::open(&mut self.art, &mut painter, size, &folders, &hands)?;
+        let game_files = match &self.local_match {
+            Some(own) => Arc::clone(&own.game.files),
+            None => Arc::new(GameFiles::read(&self.game_data)?),
+        };
+        let editor = LevelEditor::open(&mut self.art, &mut painter, size, &folders, game_files, &hands)?;
         open.painter.wait();
         open.last_frame = Instant::now();
         self.local_match = None;
@@ -91,7 +95,6 @@ impl Viewer {
             is_silent: false,
             time_scale: 1.0,
             unscaled_time: 0.0,
-            seconds_since_a_fixed_step: 0.0,
             keys: vec![],
             scrolled: 0.0,
         });
@@ -123,9 +126,8 @@ impl Viewer {
             if self.cursor_is_over_the_window { open.in_the_picture(self.cursor) } else { Vec2::splat(-1.0) };
         mouse.scroll_delta = Vec2::new(0.0, std::mem::take(&mut own.scrolled));
         own.editor.stretch(size);
-        own.seconds_since_a_fixed_step += seconds;
-        while own.seconds_since_a_fixed_step >= SECONDS_OF_A_FIXED_STEP {
-            own.seconds_since_a_fixed_step -= SECONDS_OF_A_FIXED_STEP;
+        own.editor.clock.pass(seconds, unscaled_seconds);
+        while own.editor.clock.step_fixed_time(own.time_scale) {
             own.editor.fixed_update();
         }
         let moved = Moved {
@@ -141,9 +143,14 @@ impl Viewer {
             keys: &std::mem::take(&mut own.keys),
         };
         own.editor.update(&mut self.art, &moved)?;
+        let from_below = on_the_screen(mouse.position, size[1]);
+        self.inputs.under_the_mouse = own.editor.place_under_the_mouse(from_below);
+        let preferences = self.pause_manager.as_ref().map(|menu| menu.preferences.clone()).unwrap_or_default();
+        let passed = Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds, pause_time: 1.0 };
+        own.editor.try_out(&mut self.art, &passed, &mut self.inputs, &preferences)?;
         own.editor.show(&mut self.art, &mut open.painter)?;
         open.painter.step(seconds);
-        open.painter.move_the_particles(seconds, &Obstacles::default());
+        open.painter.move_the_particles(seconds, &own.editor.obstacles());
         let recording = open.painter.paint_the_editor(size, own.editor.picture(None));
         open.present(recording);
         own.editor.end_of_frame();
@@ -153,7 +160,8 @@ impl Viewer {
 
     fn hear_the_editor(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(own) = &mut self.editor else { return Ok(()) };
-        let mut one_shots = vec![];
+        let mut one_shots = own.editor.trial().map(Trial::take_one_shots).unwrap_or_default();
+        let hums = own.editor.trial().map(|trial| trial.hums()).unwrap_or_default();
         let mut goes_back = false;
         for heard in own.editor.heard() {
             match heard {
@@ -177,7 +185,8 @@ impl Viewer {
             speaker.pause(own.is_silent);
             let tone = Tone { volume: own.sounds.volume_of_the_song, ..Tone::default() };
             let sound = Some(own.sounds.song.clone());
-            speaker.hum(vec![Hum { origin: MUSIC, sound, loops: true, bus: own.sounds.song_bus, tone }]);
+            let music = Hum { origin: MUSIC, sound, loops: true, bus: own.sounds.song_bus, tone };
+            speaker.hum(hums.into_iter().chain([music]).collect());
         }
         if goes_back { self.leave_the_editor() } else { Ok(()) }
     }

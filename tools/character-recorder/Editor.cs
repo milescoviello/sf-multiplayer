@@ -19,6 +19,13 @@ namespace CharacterRecorder
     {
         private const int Seed = 1;
         private static readonly string[] Inputs = { "mouse", "wheel", "press", "release", "type" };
+        private static readonly Dictionary<string, KeyCode[]> Buttons = new Dictionary<string, KeyCode[]>
+        {
+            { "Horizontal", new[] { KeyCode.LeftArrow, KeyCode.A, KeyCode.RightArrow, KeyCode.D } },
+            { "Vertical", new[] { KeyCode.DownArrow, KeyCode.S, KeyCode.UpArrow, KeyCode.W } },
+            { "Submit", new[] { KeyCode.Return, KeyCode.KeypadEnter, KeyCode.Space } },
+            { "Cancel", new[] { KeyCode.Escape } },
+        };
         private static Editor _current;
 
         private readonly ILookup<string, string[]> _inputs;
@@ -46,6 +53,7 @@ namespace CharacterRecorder
             AccessTools.Field(typeof(EditorLoadSave), "m_SavePath").SetValue(null, Recorder.Levels + "/");
             Screen.SetResolution(_size[0], _size[1], false);
             Random.InitState(Seed);
+            Out.WriteLine(Match.TheClock());
             _opened = Time.frameCount;
             Recorder.FramesSoFar = () => Now;
             SceneManager.LoadScene("LevelEditor");
@@ -55,6 +63,8 @@ namespace CharacterRecorder
         {
             harmony.Patch(typeof(Input).GetProperty("mousePosition").GetGetMethod(), Own("MousePosition"));
             harmony.Patch(typeof(Input).GetMethod("GetAxis"), Own("GetAxis"));
+            harmony.Patch(typeof(Input).GetMethod("GetAxisRaw"), Own("GetAxisRaw"));
+            harmony.Patch(typeof(Input).GetMethod("GetButtonDown"), Own("GetButtonDown"));
             harmony.Patch(typeof(Input).GetProperty("mouseScrollDelta").GetGetMethod(), Own("MouseScrollDelta"));
             harmony.Patch(typeof(Input).GetMethod("GetMouseButton"), Own("GetMouseButton"));
             harmony.Patch(typeof(Input).GetMethod("GetMouseButtonDown"), Own("GetMouseButtonDown"));
@@ -85,6 +95,22 @@ namespace CharacterRecorder
         private static bool GetAxis(string axisName, ref float __result)
         {
             __result = axisName == "Mouse ScrollWheel" ? At("wheel", _current.Now).Sum(words => float.Parse(words[2])) : 0f;
+            return false;
+        }
+
+        private static bool GetAxisRaw(string axisName, ref float __result)
+        {
+            KeyCode[] keys;
+            if (!Buttons.TryGetValue(axisName, out keys)) return true;
+            __result = (IsHeld(keys[2]) || IsHeld(keys[3]) ? 1f : 0f) - (IsHeld(keys[0]) || IsHeld(keys[1]) ? 1f : 0f);
+            return false;
+        }
+
+        private static bool GetButtonDown(string buttonName, ref bool __result)
+        {
+            KeyCode[] keys;
+            if (!Buttons.TryGetValue(buttonName, out keys)) return true;
+            __result = keys.Any(key => Turned("press", key));
             return false;
         }
 
@@ -158,6 +184,7 @@ namespace CharacterRecorder
                 yield return null;
                 if (!Wants) break;
                 NextFrame();
+                Out.WriteLine(Match.TheUnscaledTime());
                 foreach (string[] words in At("type", Now)) Type(words[2]);
                 bool isWanted = _pictures.Contains(Now);
                 if (isWanted) NoteTheScene();

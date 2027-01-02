@@ -2,14 +2,18 @@ mod canvas;
 mod name_field;
 mod photograph;
 mod surroundings;
+mod trial;
 pub mod visit;
 
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use glam::{Mat4, Vec2, Vec3};
 use sf_game::tmp_input_field::KeyEvent;
+use sf_game::{Passed, Preferences, TimeManager};
+use sf_incontrol::KeyCode;
 use sf_level_editor::input::Input;
 use sf_level_editor::opening::{Folders, OpenEditor};
 use sf_level_editor::scene::{Scene, Thing};
@@ -20,10 +24,13 @@ use sf_maps::assets::{AssetFiles, EditorScene};
 use sf_maps::draw::{Art, LineLook};
 use sf_physics::math;
 use sf_stage::{Frame, PictureNoise};
+use sf_world::GameFiles;
 
-use crate::event_system::{self, Moment, Mouse, Scene as _};
+use crate::event_system::{Mouse, Scene as _, StandaloneInputModule};
+use crate::inputs::Inputs;
 use crate::line::Stroke;
-use crate::painter::{EditorPicture, MapNow, Painter, SeenByACamera};
+use crate::painter::{EditorPicture, Loose, MapNow, Painter, SeenByACamera};
+use crate::particles::Obstacles;
 use crate::render::SeenInTheLight;
 use crate::set_line_positions::{LineRenderer, SetLinePositions};
 use crate::view::clip_from_camera;
@@ -34,6 +41,7 @@ pub use surroundings::Heard;
 use canvas::Canvas;
 use photograph::get_pixel_bilinear;
 use surroundings::{Surroundings, Undeveloped};
+pub use trial::Trial;
 
 pub struct LevelEditor {
     files: AssetFiles,
@@ -44,6 +52,10 @@ pub struct LevelEditor {
     lines: Vec<(usize, LineLook)>,
     mouse: Vec2,
     gravity: f32,
+    game_files: Arc<GameFiles>,
+    trial: Option<Trial>,
+    standalone_input_module: StandaloneInputModule,
+    pub clock: TimeManager,
 }
 
 pub struct Moved<'a, I> {
@@ -55,6 +67,38 @@ pub struct Moved<'a, I> {
     pub keys: &'a [KeyEvent],
 }
 
+struct NoHands;
+
+impl Input for NoHands {
+    fn key(&self, _: KeyCode) -> bool {
+        false
+    }
+
+    fn key_down(&self, _: KeyCode) -> bool {
+        false
+    }
+
+    fn mouse_button(&self, _: i32) -> bool {
+        false
+    }
+
+    fn mouse_button_down(&self, _: i32) -> bool {
+        false
+    }
+
+    fn mouse_button_up(&self, _: i32) -> bool {
+        false
+    }
+
+    fn mouse_position(&self) -> math::Vec3 {
+        math::Vec3::ZERO
+    }
+
+    fn axis(&self, _: &str) -> f32 {
+        0.0
+    }
+}
+
 type Done = Result<(), Box<dyn Error>>;
 
 impl LevelEditor {
@@ -63,6 +107,7 @@ impl LevelEditor {
         painter: &mut Painter,
         size: [u32; 2],
         folders: &Folders,
+        game_files: Arc<GameFiles>,
         input: &impl Input,
     ) -> Result<Self, Box<dyn Error>> {
         let (scene, files): (EditorScene, AssetFiles) = art.editor_scene()?;
@@ -71,6 +116,8 @@ impl LevelEditor {
         let open = OpenEditor::open(&scene, surroundings, screen, folders, (input, &mut WithoutSteam))?;
         let canvas = Canvas::of(art, &files, &scene, &open)?;
         painter.meet_the_editor(art)?;
+        let camera_rig = art.camera_rig()?;
+        painter.meet_fighters(art, camera_rig)?;
         let gravity = art.gravity()?;
         let has_a_new_canvas = true;
         Ok(Self {
@@ -82,6 +129,10 @@ impl LevelEditor {
             lines: vec![],
             mouse: Vec2::ZERO,
             gravity,
+            clock: TimeManager::new(game_files.pack.physics.step_seconds),
+            game_files,
+            trial: None,
+            standalone_input_module: StandaloneInputModule::default(),
         })
     }
 
@@ -101,9 +152,10 @@ impl LevelEditor {
         let eye = self.open.world.eye_of(self.open.pause_camera);
         self.canvas.look_through(clip_from_pause, eye, self.open.world.screen);
         self.canvas.board.begin_a_frame(unscaled_seconds);
-        let moment = Moment { mouse, submit_and_cancel: [false; 2], realtime_since_startup: unscaled_time };
-        self.canvas.name_field.take_the_keys(keys.to_vec(), unscaled_time);
-        event_system::update(&mut self.canvas, moment);
+        self.canvas.name_field.shift_is_held = input.key(KeyCode::LeftShift) || input.key(KeyCode::RightShift);
+        self.canvas.name_field.time = self.clock.time as f32;
+        self.canvas.take_the_keys(keys.to_vec(), unscaled_time);
+        self.standalone_input_module.process(&mut self.canvas, input, mouse, unscaled_time);
         let done = self.canvas.hand_over_the_name(&mut self.open, input);
         self.open.go_on_after(done);
         for click in self.canvas.take_the_clicks() {
@@ -111,6 +163,7 @@ impl LevelEditor {
             self.open.go_on_after(done);
         }
         self.open.update(seconds, input, &mut WithoutSteam);
+        self.canvas.go_on_selecting_letters(mouse.position);
         self.canvas.color_the_texts();
         self.canvas.name_field.field.set_text(&self.open.editor.load_save_ui.save_name);
         self.canvas.name_field.late_update();
@@ -129,6 +182,7 @@ impl LevelEditor {
 
     pub fn set_the_dice(&mut self, state: [u32; 4]) {
         self.open.world.random = UnityRandom::from_state(state);
+        self.trial.iter_mut().for_each(|own| own.set_the_dice(UnityRandom::from_state(state)));
     }
 
     pub fn set_the_clock(&mut self, ticks: i64) {
@@ -146,7 +200,9 @@ impl LevelEditor {
 
     pub fn show(&mut self, art: &mut Art, painter: &mut Painter) -> Done {
         if std::mem::take(&mut self.has_a_new_canvas) {
-            painter.meet_screens(art, &[&self.canvas.board]);
+            let mut boards = vec![&self.canvas.board];
+            boards.extend(self.trial.iter().flat_map(Trial::boards));
+            painter.meet_screens(art, &boards);
         }
         for Undeveloped { photograph, prints } in std::mem::take(&mut self.open.world.outside.photographs) {
             self.develop(art, painter, photograph, prints)?;
@@ -167,7 +223,8 @@ impl LevelEditor {
             camera_from_world: Mat4::from_cols_array(&camera_from_world),
             clip_from_camera: clip_from_camera(half_height, aspect),
             light: self.light_at(eye),
-            ribbons: self.ribbons(),
+            players: vec![],
+            loose: Loose { ribbons: self.ribbons(), ..Loose::default() },
             size: size.map(|side| side as u32),
         };
         let pixels = painter.photograph(seen, offset_of_the_noise)?;
@@ -189,7 +246,7 @@ impl LevelEditor {
             painter.meet_ribbons(art, &materials);
             self.lines = scene.lines;
         }
-        let now = MapNow {
+        let as_built = MapNow {
             animated: seen.backgrounds.iter().copied().collect(),
             places: seen.objects.iter().cloned().enumerate().collect(),
             switched: seen.placed.iter().map(|own| own.is_active).enumerate().collect(),
@@ -197,9 +254,54 @@ impl LevelEditor {
             stand_ins: HashSet::new(),
             ..MapNow::default()
         };
+        let now = match &self.trial {
+            Some(trial) => trial.move_the_map(&seen.things, as_built),
+            None => as_built,
+        };
         painter.move_maps([None, Some(now)]);
         self.seen = seen;
         Ok(())
+    }
+
+    fn loose(&self) -> Loose<'_> {
+        let mut loose = self.trial.as_ref().map_or_else(Loose::default, Trial::loose);
+        loose.ribbons.extend(self.ribbons());
+        loose
+    }
+
+    pub fn try_out(&mut self, art: &mut Art, passed: &Passed, inputs: &mut Inputs, preferences: &Preferences) -> Done {
+        let world = &mut self.open.world;
+        if let Some(character) = world.outside.takes_control.take() {
+            let of_the_game = (art, &self.files, &self.game_files);
+            let mut trial = Trial::begin(character, world, self.clock, of_the_game)?;
+            trial.update(passed, inputs, preferences);
+            self.trial = Some(trial);
+            world.set_active(character, false);
+            self.has_a_new_canvas = true;
+            return Ok(());
+        }
+        if let Some(trial) = &mut self.trial {
+            trial.step(passed, inputs, preferences);
+            if trial.has_ended() {
+                self.open.end_the_play_test(&NoHands, &mut WithoutSteam);
+            }
+        }
+        if !self.open.editor.is_playtest_mode {
+            self.trial = None;
+        }
+        Ok(())
+    }
+
+    pub fn place_under_the_mouse(&self, from_below: Vec2) -> Vec2 {
+        trial::place_under_the_mouse(&self.open.world, from_below)
+    }
+
+    pub fn obstacles(&self) -> Obstacles {
+        self.trial.as_ref().map_or_else(Obstacles::default, Trial::obstacles)
+    }
+
+    pub fn trial(&mut self) -> Option<&mut Trial> {
+        self.trial.as_mut()
     }
 
     fn ribbons(&self) -> Vec<Stroke<'_>> {
@@ -222,7 +324,8 @@ impl LevelEditor {
                 camera_from_world,
                 clip_from_camera,
                 light: self.light_at(self.open.world.position(self.open.main_camera)),
-                ribbons: self.ribbons(),
+                players: self.trial.iter().flat_map(Trial::players).collect(),
+                loose: self.loose(),
                 size: rect.size.map(|side| side.round() as u32),
             },
             from: rect.from.map(|side| side.round() as u32),

@@ -36,6 +36,7 @@ use crate::welcome_handler;
 use crate::workshop_data::WorkshopData;
 use crate::workshop_item_creator::WorkshopItemCreator;
 use crate::workshop_level_manager::WorkshopLevelManager;
+use crate::workshop_state_handler;
 use crate::world::{Outside, World};
 
 pub struct Folders {
@@ -315,6 +316,12 @@ impl<O: Outside> OpenEditor<O> {
         editor.run_the_coroutines(engine);
         start_the_backgrounds(editor, engine.scene);
         engine.scene.shine_the_lasers();
+    }
+
+    pub fn end_the_play_test(&mut self, input: &impl Input, steam: &mut impl Steam) {
+        let engine = &mut Engine { input, scene: &mut self.world, steam };
+        let done = workshop_state_handler::exit_play_mode(&mut self.editor, engine);
+        note_what_failed(engine.scene, done);
     }
 
     pub fn end_the_frame(&mut self) {

@@ -20,6 +20,7 @@ pub struct Player {
     pub limbs: Limbs,
     pub head: Vec3,
     pub color: [f32; 4],
+    pub color_of_the_head: [f32; 4],
     pub material: usize,
     pub is_hurt: bool,
     pub fade_sprite: FadeSprite,
@@ -139,7 +140,7 @@ impl Figures {
     fn head(&self, drawing: &mut Drawing<'_>, player: &Player) -> Option<Draw> {
         let (shape, world) = self.head.as_ref().zip(self.figure.head_at(player.head))?;
         let own = SetColorWhenDamaged { is_red: player.is_hurt };
-        let [red, green, blue, alpha] = own.sprite_color(player.color);
+        let [red, green, blue, alpha] = own.sprite_color(player.color_of_the_head);
         let color = [red, green, blue, alpha * player.fade_sprite.alpha].map(in_a_byte);
         let mut data =
             self.numbers.data((shape.material, SPRITE_QUEUE), shape.layer, world.transform_point3(shape.middle));

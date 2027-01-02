@@ -3,6 +3,17 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: mouse and keyboard in the menus of the level editor
+
+- In the level editor of the client without Unity a click puts the caret into the name of the level, a drag selects, also
+  beyond the edges of the field, and a double click selects a word. The arrow keys and WASD go from button to button, and
+  Enter presses one.
+
+## 2027-01-02: try out a level in the level editor
+
+- PLAY in the level editor of the client without Unity works: a fighter falls into the level and runs,
+  jumps, punches and pushes things as in the game. Escape goes back to building, and so does a death after two seconds.
+
 ## 2027-01-02: bots waste fewer bullets
 
 - A bot fires only when nothing stands where its barrel points, and not just when it sees the enemy. 27 instead of 20 % of its shots

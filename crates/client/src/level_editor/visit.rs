@@ -2,8 +2,10 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::Arc;
 
 use glam::Vec2;
+use sf_game::{Passed, Preferences};
 use sf_incontrol::KeyCode;
 use sf_level_editor::input::Input;
 use sf_level_editor::opening::Folders;
@@ -12,16 +14,18 @@ use sf_maps::UnityRandom;
 use sf_maps::draw::Art;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::PictureNoise;
+use sf_world::GameFiles;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
-use super::{LevelEditor, Moved, on_the_screen};
+use super::{LevelEditor, Moved, Trial, on_the_screen};
 use crate::event_system::Mouse;
-use crate::particles::Obstacles;
+use crate::inputs::Inputs;
 use crate::picture;
 use crate::pictures::{PictureWindow, SIZE};
+use crate::unity_input::key_named;
 
 const SECONDS_OF_A_FRAME: f32 = 1.0 / 60.0;
 const TICKS_WHEN_THE_RECORDER_OPENS_THE_EDITOR: i64 = 636_503_616_000_000_000;
@@ -46,6 +50,7 @@ pub struct Visit {
     typed: Vec<(usize, String)>,
     pictures: Vec<usize>,
     frames: Vec<RecordedFrame>,
+    clock: Option<[f64; 2]>,
     now: usize,
 }
 
@@ -66,6 +71,7 @@ impl Visit {
             typed: vec![],
             pictures: vec![],
             frames: vec![],
+            clock: None,
             now: 0,
         };
         for line in lines.lines() {
@@ -88,6 +94,12 @@ impl Visit {
             let words: Vec<&str> = line.split(' ').collect();
             match words[0] {
                 "step" => frame.fixed_steps += 1,
+                "clock" => {
+                    let bits = |place: usize| -> Read<f64> {
+                        Ok(f64::from_bits(u64::from_str_radix(&word::<String>(&words, place)?, 16)?))
+                    };
+                    own.clock = Some([bits(1)?, bits(2)?]);
+                }
                 "frame" => {
                     let bits = |place: usize| -> Read<f32> {
                         Ok(f32::from_bits(u32::from_str_radix(
@@ -96,6 +108,10 @@ impl Visit {
                         )?))
                     };
                     (frame.unscaled_seconds, frame.unscaled_time) = (bits(3)?, bits(4)?);
+                }
+                "unscaled" => {
+                    let time = u64::from_str_radix(&word::<String>(&words, 1)?, 16)?;
+                    frame.unscaled_time = f64::from_bits(time) as f32;
                 }
                 "random" => {
                     for (place, part) in frame.random_at_its_end.iter_mut().enumerate() {
@@ -111,6 +127,10 @@ impl Visit {
 
     fn is_turned(&self, name: &str, down: bool) -> bool {
         self.turned.iter().any(|(frame, is_down, key)| *frame == self.now && *is_down == down && key == name)
+    }
+
+    fn turned_now(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.turned.iter().filter(|(frame, ..)| *frame == self.now).map(|(_, is_down, key)| (key.as_str(), *is_down))
     }
 
     fn is_held(&self, name: &str) -> bool {
@@ -173,16 +193,19 @@ fn noise_of_the_cameras(random_at_the_end: [u32; 4]) -> PictureNoise {
     PictureNoise { screenshot_camera, main_camera: offset(), camera_pause: offset() }
 }
 
+fn line_of(path: &str, is_active: bool, position: [f32; 3], turn: Quat, scale: [f32; 3]) -> String {
+    let bits = |parts: &[f32]| parts.iter().map(|part| format!("{:08x}", part.to_bits())).collect::<Vec<_>>().join(" ");
+    let (place, turn, scale) = (bits(&position), bits(&[turn.x, turn.y, turn.z, turn.w]), bits(&scale));
+    format!("{path}\t{}\t{place}\t{turn}\t{scale}\n", u8::from(is_active))
+}
+
 fn note(editor: &LevelEditor, thing: Thing, path: &str, lines: &mut Vec<String>) {
     let world = &editor.open.world;
     let object = world.object(thing);
     let (Transform { rotation, position }, on_the_canvas) = (object.place(), editor.canvas.place_of(thing));
     let position = on_the_canvas.map_or(position.to_array(), |(place, _)| place.to_array());
     let is_active = on_the_canvas.map_or(world.is_on(thing), |(_, is_on)| is_on);
-    let Quat { x, y, z, w } = rotation;
-    let bits = |parts: &[f32]| parts.iter().map(|part| format!("{:08x}", part.to_bits())).collect::<Vec<_>>().join(" ");
-    let (place, turn, scale) = (bits(&position), bits(&[x, y, z, w]), bits(&object.scale().to_array()));
-    lines.push(format!("{path}\t{}\t{place}\t{turn}\t{scale}\n", u8::from(is_active)));
+    lines.push(line_of(path, is_active, position, rotation, object.scale().to_array()));
     for (place, below) in world.children(thing).into_iter().enumerate() {
         note(editor, below, &format!("{path}/{place} {}", world.name(below)), lines);
     }
@@ -193,6 +216,11 @@ fn notes_of(editor: &LevelEditor) -> String {
     for root in editor.open.world.roots() {
         note(editor, root, &editor.open.world.name(root), &mut lines);
     }
+    for (limb, own) in editor.trial.iter().flat_map(Trial::limbs) {
+        let Transform { position, rotation } = own.place();
+        let path = format!("Character(Clone)/0 Rigidbodies/{limb}");
+        lines.push(line_of(&path, true, position.to_array(), rotation, own.scale().to_array()));
+    }
     lines.concat()
 }
 
@@ -200,6 +228,8 @@ struct Guide {
     art: Art,
     visit: Visit,
     folder: PathBuf,
+    game_files: Arc<GameFiles>,
+    inputs: Inputs,
     open: Option<(PictureWindow, LevelEditor)>,
     result: Read<()>,
 }
@@ -208,7 +238,9 @@ pub fn replay(game_data: &Path, play: &Path, folder: PathBuf) -> Read<()> {
     std::fs::create_dir_all(&folder)?;
     let [lines, steps] = ["play", "steps"].map(|kind| std::fs::read_to_string(play.with_extension(kind)));
     let visit = Visit::read(&lines?, &steps?)?;
-    let mut guide = Guide { art: Art::open(game_data)?, visit, folder, open: None, result: Ok(()) };
+    let game_files = Arc::new(GameFiles::read(game_data)?);
+    let inputs = Inputs::without_pads();
+    let mut guide = Guide { art: Art::open(game_data)?, visit, folder, game_files, inputs, open: None, result: Ok(()) };
     EventLoop::new()?.run_app(&mut guide)?;
     guide.result
 }
@@ -224,7 +256,9 @@ impl Guide {
         }
         std::fs::create_dir_all(levels.join("CustomLevels"))?;
         self.visit.now = 1;
-        let editor = LevelEditor::open(&mut self.art, &mut window.painter, self.visit.size, &folders, &self.visit)?;
+        let size = self.visit.size;
+        let game_files = Arc::clone(&self.game_files);
+        let editor = LevelEditor::open(&mut self.art, &mut window.painter, size, &folders, game_files, &self.visit)?;
         self.open = Some((window, editor));
         Ok(())
     }
@@ -236,6 +270,11 @@ impl Guide {
         if let Some(before) = self.visit.now.checked_sub(2) {
             editor.set_the_dice(self.visit.frames[before].random_at_its_end);
         }
+        if let Some(times) = self.visit.clock.take() {
+            editor.clock = editor.clock.at(times);
+        }
+        editor.clock.pass(SECONDS_OF_A_FRAME, frame.unscaled_seconds);
+        while editor.clock.step_fixed_time(1.0) {}
         editor.set_the_clock(TICKS_WHEN_THE_RECORDER_OPENS_THE_EDITOR + self.visit.now as i64);
         (0..frame.fixed_steps).for_each(|_| editor.fixed_update());
         let moved = Moved {
@@ -250,9 +289,22 @@ impl Guide {
             editor.write_the_name(letters);
         }
         editor.update(&mut self.art, &moved)?;
+        for (name, is_down) in self.visit.turned_now() {
+            let key = key_named(name).ok_or_else(|| format!("no key is called {name}"))?;
+            self.inputs.unity.change(key, is_down);
+        }
+        self.inputs.begin_a_frame(SECONDS_OF_A_FRAME);
+        self.inputs.under_the_mouse = editor.place_under_the_mouse(self.visit.at());
+        let passed = Passed {
+            seconds: SECONDS_OF_A_FRAME,
+            unscaled_seconds: frame.unscaled_seconds,
+            realtime_seconds: SECONDS_OF_A_FRAME,
+            pause_time: 1.0,
+        };
+        editor.try_out(&mut self.art, &passed, &mut self.inputs, &Preferences::default())?;
         editor.show(&mut self.art, &mut window.painter)?;
         window.painter.step(SECONDS_OF_A_FRAME);
-        window.painter.move_the_particles(SECONDS_OF_A_FRAME, &Obstacles::default());
+        window.painter.move_the_particles(SECONDS_OF_A_FRAME, &editor.obstacles());
         let noise = noise_of_the_cameras(frame.random_at_its_end);
         let recording = window.painter.paint_the_editor(self.visit.size, editor.picture(Some(noise)));
         let pixels = window.keep(recording)?;
@@ -263,6 +315,7 @@ impl Guide {
             window.show();
         }
         editor.end_of_frame();
+        self.inputs.unity.end_of_frame();
         self.visit.now += 1;
         Ok(true)
     }

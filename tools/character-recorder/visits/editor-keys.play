@@ -1,0 +1,16 @@
+editor
+steps 250
+mouse 20 930 140
+press 24 Mouse0
+release 27 Mouse0
+press 40 RightArrow
+release 42 RightArrow
+press 60 Return
+release 62 Return
+press 80 DownArrow
+release 170 DownArrow
+press 190 LeftArrow
+release 192 LeftArrow
+press 210 KeypadEnter
+release 212 KeypadEnter
+pictures 30 46 63 70 84 100 115 130 160 200 214 235

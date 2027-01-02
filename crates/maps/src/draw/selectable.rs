@@ -2,7 +2,7 @@ use super::Art;
 use super::screen::{calls, record, text};
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::extract::start_scene::reference;
-use crate::managed::{Record, Value};
+use crate::managed::{Record, ScriptSettings, Value};
 use crate::unity::{Pointer, Result, fail};
 
 #[derive(Clone, Debug)]
@@ -144,7 +144,10 @@ impl Art {
         let Some(part) = button.or(toggle).or(script(raw, "TMP_InputField")).or(script(raw, "Scrollbar")) else {
             return Ok(None);
         };
-        let settings = self.settings.read(&self.files, &part.at)?.values;
+        let ScriptSettings { enabled, values: settings, .. } = self.settings.read(&self.files, &part.at)?;
+        if !enabled {
+            return Ok(None);
+        }
         let element = |settings: &Record, name: &str| {
             branch.owner_beside(index, &self.files, &part.at, reference(settings, name)?)
         };

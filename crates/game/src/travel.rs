@@ -331,7 +331,7 @@ impl Game {
         }
     }
 
-    fn size_what_was_built_by_hand(&mut self, built: Option<&BuiltByHand>) {
+    pub(crate) fn size_what_was_built_by_hand(&mut self, built: Option<&BuiltByHand>) {
         const ROOT: usize = 0;
         let (Some(built), Some(level)) = (built, self.brawl.levels.get_mut(&MAP)) else { return };
         level.act_at(&mut self.stage, ROOT, 0.0, |own| {

@@ -22,6 +22,7 @@ pub struct Head {
     pub sprite: usize,
     pub material: usize,
     pub layer: (i16, i16),
+    pub color: [f32; 4],
 }
 
 pub struct Figure {
@@ -67,7 +68,7 @@ impl Figure {
             let Look::Sprite(look) = &drawable.look else { return None };
             let material = drawable.materials.first().copied().flatten()?;
             let layer = (drawable.layer, drawable.order);
-            Some(Head { node: place_of(node)?, sprite: look.sprite?, material, layer })
+            Some(Head { node: place_of(node)?, sprite: look.sprite?, material, layer, color: look.color })
         });
         let bodies = named(scene, "Rigidbodies").map_or_else(Vec::new, |parent| {
             let bodies = (0..scene.nodes.len()).filter(|node| scene.nodes[*node].parent == Some(parent));

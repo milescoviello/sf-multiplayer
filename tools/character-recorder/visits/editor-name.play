@@ -1,0 +1,34 @@
+editor
+steps 290
+mouse 20 1070 86
+press 24 Mouse0
+release 27 Mouse0
+type 40 red.green_blue.and-yellow.map
+mouse 50 1000 86
+press 54 Mouse0
+release 57 Mouse0
+mouse 86 1010 86
+press 90 Mouse0
+release 91 Mouse0
+press 92 Mouse0
+release 93 Mouse0
+mouse 110 1090 86
+press 112 LeftShift
+press 114 Mouse0
+release 117 Mouse0
+release 119 LeftShift
+mouse 130 960 86
+press 134 Mouse0
+mouse 138 990 86
+mouse 142 1040 86
+mouse 150 1120 86
+mouse 156 1225 86
+mouse 164 1300 86
+mouse 210 860 86
+release 250 Mouse0
+mouse 262 1018 86
+press 266 Mouse0
+release 267 Mouse0
+press 268 Mouse0
+release 269 Mouse0
+pictures 47 60 96 122 136 145 153 159 168 180 200 214 240 256 272

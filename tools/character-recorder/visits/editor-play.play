@@ -1,0 +1,37 @@
+editor
+steps 760
+mouse 20 250 956
+press 24 Mouse0
+release 27 Mouse0
+mouse 30 500 400
+press 34 Mouse0
+mouse 37 1100 440
+mouse 46 1700 480
+release 50 Mouse0
+mouse 58 250 919
+press 62 Mouse0
+release 65 Mouse0
+mouse 68 1000 700
+press 72 Mouse0
+release 75 Mouse0
+press 80 Escape
+release 82 Escape
+mouse 90 1735 104
+press 94 Mouse0
+release 97 Mouse0
+mouse 150 1500 700
+press 200 D
+release 260 D
+press 270 W
+release 275 W
+press 320 Mouse0
+release 325 Mouse0
+press 360 A
+release 420 A
+press 440 Space
+release 445 Space
+press 480 D
+release 660 D
+press 700 Escape
+release 702 Escape
+pictures 92 97 98 99 100 101 103 105 110 115 120 703 720 750

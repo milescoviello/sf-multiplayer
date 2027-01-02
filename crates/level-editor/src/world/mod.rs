@@ -538,6 +538,7 @@ impl<O: Outside> World<O> {
                 scale: own.local.scale.to_array(),
                 material: own.material.clone(),
                 made_as_number: self.first_of_its_copy(*thing).0,
+                size_of_the_prefab: own.made_from.map(|prefab| self.things[prefab].local.scale.to_array()),
                 has_lost_its_colliders: self.has_lost_its_colliders(*thing),
                 box_collider: self
                     .box_of(*thing)

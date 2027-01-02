@@ -2,7 +2,7 @@ use std::error::Error;
 use std::path::Path;
 
 use sf_game::{LocalWorkshopWrapper, MapWrapper, deserialize_level};
-use sf_maps::assets::{AssetFiles, Assets};
+use sf_maps::assets::{AssetFiles, Placed};
 use sf_maps::draw::{Art, MadeTree, Scene};
 use sf_maps::editor::SaveableLevelObject;
 use sf_maps::{BuiltByHand, EffectNumbers, GameMap, MapPack, NodeId, Source, Tree};
@@ -21,17 +21,29 @@ pub struct OwnLevels {
 fn take_the_sizes_of_the_prefabs(
     tree: &mut Tree,
     places_in_file: &[NodeId],
-    built: &CustomMap,
-    assets: &Assets,
+    things: &[Placed],
 ) -> Vec<(NodeId, [f32; 3])> {
     let mut sizes = vec![];
     for (number, (node, place)) in tree.nodes.iter_mut().zip(places_in_file).enumerate() {
-        let Some(placed) = built.things.get(*place as usize).filter(|own| own.parent == Some(0)) else { continue };
-        if let Some(prefab) = placed.of {
-            sizes.push((number as NodeId, std::mem::replace(&mut node.scale, assets.things[prefab].scale)));
+        let Some(placed) = things.get(*place as usize).filter(|own| own.parent == Some(0)) else { continue };
+        if let Some(size) = placed.size_of_the_prefab {
+            sizes.push((number as NodeId, std::mem::replace(&mut node.scale, size)));
         }
     }
     sizes
+}
+
+pub fn map_of(
+    things: &[Placed],
+    name: &str,
+    moves_to: [f32; 3],
+    (art, files, effect_numbers): (&Art, &AssetFiles, &EffectNumbers),
+) -> sf_maps::Result<GameMap> {
+    let MadeTree { mut tree, places_in_file, goes_at_once } = art.tree_of(files, effect_numbers, name, things)?;
+    let sizes_after_it_was_made = take_the_sizes_of_the_prefabs(&mut tree, &places_in_file, things);
+    let built_by_hand =
+        Some(BuiltByHand { seeds_from_the_clock: false, sizes_after_it_was_made, goes_at_once, moves_to });
+    Ok(GameMap { name: name.to_owned(), tree, places_in_file, built_by_hand, ..GameMap::default() })
 }
 
 impl OwnLevels {
@@ -51,21 +63,14 @@ impl OwnLevels {
             let map_size = saved.map_size_unless_missing();
             let seeds_from_the_clock = saved.objects.iter().any(SaveableLevelObject::has_valid_seed);
             let built = CustomMap::build(&assets, saved, MapWrapper::default())?;
-            let MadeTree { mut tree, places_in_file, goes_at_once } =
-                art.tree_of(&own.files, effect_numbers, &level.map_name, &built.things)?;
-            let sizes_after_it_was_made = take_the_sizes_of_the_prefabs(&mut tree, &places_in_file, &built, &assets);
-            let built_by_hand =
-                Some(BuiltByHand { seeds_from_the_clock, sizes_after_it_was_made, goes_at_once, moves_to: COMES_FROM });
+            let mut map = map_of(&built.things, &level.map_name, COMES_FROM, (art, &own.files, effect_numbers))?;
+            map.built_by_hand.iter_mut().for_each(|own| own.seeds_from_the_clock = seeds_from_the_clock);
             pack.maps.push(GameMap {
                 scene: FIRST_NUMBER_BEYOND_THE_SCENES + own.built.len() as u32,
-                name: level.map_name.clone(),
                 spawn_points: built.spawn_points.clone(),
                 map_size,
-                tree,
-                places_in_file,
-                built_by_hand,
                 source: Some(Source::Folder(level.map_path.clone())),
-                ..GameMap::default()
+                ..map
             });
             own.built.push(built);
         }

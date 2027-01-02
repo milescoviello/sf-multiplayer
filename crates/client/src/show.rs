@@ -8,6 +8,7 @@ use sf_maps::draw::{Art, Voice};
 use sf_stage::Frame;
 
 use crate::announcer::Announcer;
+use crate::board::Board;
 use crate::bombs::Bombs;
 use crate::boss_bars::BossBars;
 use crate::count_downs::CountDowns;
@@ -73,6 +74,16 @@ impl Ghost {
 }
 
 impl Props {
+    pub fn boards(&self) -> Vec<&Board> {
+        let mut boards: Vec<&Board> = self.talk.iter().flat_map(Talk::boards).collect();
+        boards.extend(self.bombs.iter().flat_map(Bombs::boards));
+        boards.extend(self.count_downs.iter().flat_map(CountDowns::boards));
+        boards.extend(self.boss_bars.iter().flat_map(BossBars::boards));
+        boards.extend(self.shields.iter().flat_map(Shields::boards));
+        boards.extend(self.announcer.iter().map(|announcer| &announcer.board));
+        boards
+    }
+
     pub fn of(art: &mut Art) -> Result<Self, Box<dyn Error>> {
         let gravity = art.gravity()?;
         let shots = art.shots()?;
@@ -313,6 +324,7 @@ impl Show {
             limbs: fight.limbs(slot)?,
             head: fight.head(slot)?,
             color: self.color(slot),
+            color_of_the_head: self.color(slot),
             material: self.props.materials[usize::from(slot) % self.props.materials.len()],
             is_hurt: fight.is_hurt(slot),
             fade_sprite: FadeSprite { alpha: 1.0 },

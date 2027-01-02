@@ -102,6 +102,12 @@ impl MatchView {
         self.coming.is_none() && matches!(self.shown, Drawn::Room { .. })
     }
 
+    pub fn try_out(&mut self, map: &GameMap, scene: &Scene, game: &Game) {
+        self.map_sounds.enter(scene);
+        self.map_sounds.arrive(&map.places_in_file, game.brawl.levels.get(&MAP));
+        self.shown = Drawn::Map { scene: map.scene, places_in_file: map.places_in_file.clone() };
+    }
+
     pub fn enter(&mut self, scene: &Scene, game: &Game) {
         const NOT_DRAWN: NodeId = NodeId::MAX;
         self.map_sounds.enter(scene);
@@ -350,7 +356,7 @@ impl MatchView {
         } else {
             let is_in_the_room = matches!(self.shown, Drawn::Room { .. });
             let playing = game.particles_that_play_in_the_room().filter(|_| is_in_the_room).collect();
-            let level = if game.manager.still_in_menu { START } else { MAP };
+            let level = if game.manager.still_in_menu && game.play_test.is_none() { START } else { MAP };
             let cues = self.cues.clone();
             [None, Some(MapNow { playing_particles: playing, cues, ..self.shown.places(&fight, level) })]
         }

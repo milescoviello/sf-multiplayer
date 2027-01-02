@@ -10,7 +10,7 @@ pub(super) fn execute(
     by: Option<InputButton>,
 ) -> bool {
     let Some(target) = target.filter(|target| can_handle_event(scene, *target, event)) else { return false };
-    if reacts_to(scene.board(), target, event) {
+    if reacts_to(scene, target, event) {
         selectable::react(scene, target, event, by);
     }
     call_the_trigger(scene, target, event);
@@ -35,8 +35,7 @@ fn call_the_trigger(scene: &mut impl Scene, target: usize, event: EventTriggerTy
 }
 
 fn can_handle_event(scene: &mut impl Scene, element: usize, event: EventTriggerType) -> bool {
-    let board = scene.board();
-    board.is_seen(element) && (reacts_to(board, element, event) || board.triggers(element).is_some())
+    scene.board().is_seen(element) && (reacts_to(scene, element, event) || scene.board().triggers(element).is_some())
 }
 
 pub(super) fn execute_hierarchy(

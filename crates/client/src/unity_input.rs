@@ -15,6 +15,15 @@ pub enum Key {
 
 const AXIS_PER_PIXEL: f32 = 0.5;
 
+pub fn key_named(name: &str) -> Option<Key> {
+    match name {
+        "Mouse0" => Some(Key::Mouse(MouseButton::Left)),
+        "Mouse1" => Some(Key::Mouse(MouseButton::Right)),
+        "Mouse2" => Some(Key::Mouse(MouseButton::Middle)),
+        _ => KEYS.iter().find(|(_, own)| format!("{own:?}") == name).map(|(key, _)| Key::Board(*key)),
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct UnityInput {
     keys: HashSet<KeyCode>,

@@ -8,8 +8,10 @@ use crate::board::Board;
 mod execute_events;
 mod pointer;
 mod selectable;
+mod standalone_input_module;
 
 pub use pointer::{InputButton, Mouse, PointerEventData};
+pub use standalone_input_module::StandaloneInputModule;
 
 use execute_events::{execute, execute_hierarchy, get_event_handler};
 
@@ -36,6 +38,16 @@ pub trait Scene {
 
     fn ray_through(&self, _: Vec2) -> Option<Ray> {
         None
+    }
+
+    fn is_an_input_field(&self, _: usize) -> bool {
+        false
+    }
+
+    fn select_letters(&mut self, _: EventTriggerType, _: Ray) {}
+
+    fn has_used_the_keys(&self) -> bool {
+        false
     }
 }
 

@@ -4,8 +4,8 @@ use sf_maps::draw::{Frame, ScrollView, Scrollbar};
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::script::{clamp, dot, lerp, turn_vector};
 
-use super::Board;
 use super::rect_transform::are_alike;
+use super::{Board, Branch};
 
 const ACROSS: usize = 0;
 const DOWN: usize = 1;
@@ -145,15 +145,18 @@ impl Board {
         }
     }
 
-    fn local_point(&self, element: usize, mouse: Ray) -> Vec2 {
+    pub(super) fn local_point(&self, element: usize, mouse: Ray) -> Vec2 {
         let branch = self.lay_alone(element).branch;
+        let math::Vec3 { x, y, .. } = branch.inverse_point(Self::world_point(&branch, mouse));
+        Vec2::new(x, y)
+    }
+
+    pub(super) fn world_point(branch: &Branch, mouse: Ray) -> math::Vec3 {
         let Transform { position, rotation } = branch.place();
         let toward_the_eye = turn_vector(rotation, vec3(0.0, 0.0, -1.0));
         let distance = -dot(toward_the_eye, position);
         let away = rounded(-f64::from(dot(mouse.origin, toward_the_eye)) - f64::from(distance));
-        let there = mouse.origin + mouse.direction * (away / dot(mouse.direction, toward_the_eye));
-        let math::Vec3 { x, y, .. } = branch.inverse_point(there);
-        Vec2::new(x, y)
+        mouse.origin + mouse.direction * (away / dot(mouse.direction, toward_the_eye))
     }
 
     fn with_the_scrolling(&mut self, mut act: impl FnMut(&mut Scrolling, &mut Self)) {
