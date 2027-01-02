@@ -395,7 +395,8 @@ impl Brawl {
             for (what, awakes) in happened.into_iter().zip(awakes) {
                 let birth = Birth { awakes, sticky: None };
                 match what {
-                    Happening::Make { effect, place, .. } => {
+                    Happening::Make { effect, place, hears_who_is_to_blame, .. } => {
+                        let by = by.filter(|_| hears_who_is_to_blame);
                         self.make_from(stage, Source::Effect(usize::from(effect)), (place.position, place), by, birth);
                     }
                     Happening::Spawn { spawnable, place, .. } if stage.side.makes_shared_things() => {

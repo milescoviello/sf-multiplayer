@@ -334,6 +334,19 @@ fn a_shot_with_a_random_clip_draws_it_as_it_is_fired() {
 }
 
 #[test]
+fn a_shot_from_an_update_starts_only_after_everybody_has_updated() {
+    let mut range = range_with_a_shot_of(vec![node(None, vec![Part::PlayRandomClip { clips: 9, enabled: true }])]);
+    range.brawl.volleys.clear();
+    let moment = Moment { seconds: 0.02, real_seconds: 0.02 };
+    let underway = range.brawl.start_the_update(&mut range.stage, moment);
+    range.brawl.fire(&mut range.stage, 0, GUN, Vec3::ZERO, ALONG);
+    let clip = |range: &Range| range.brawl.volleys.iter().map(|volley| volley.clip_at_the_start).collect::<Vec<_>>();
+    let before = clip(&range);
+    range.brawl.finish_the_update(&mut range.stage, underway);
+    assert!(before == [None] && clip(&range)[0].is_some(), "{before:?} {:?}", clip(&range));
+}
+
+#[test]
 fn a_clip_that_a_hit_in_a_step_switches_on_is_drawn_once_in_the_frame_of_the_step() {
     let hit = Impact {
         never_stops: false,

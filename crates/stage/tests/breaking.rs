@@ -152,7 +152,7 @@ fn an_object_is_spawned_at_every_call_unless_it_can_only_be_called_once() {
         let (mut stage, mut level) = level(vec![node("Clock", None, [0.0; 3], vec![timer.clone()]), nest]);
         play(&mut stage, &mut level, 40);
         let turned = level.happened.iter().map(|happening| match happening {
-            Happening::Make { effect: 3, place, by: 1 } => place.rotation.w,
+            Happening::Make { effect: 3, place, by: 1, .. } => place.rotation.w,
             other => panic!("{other:?}"),
         });
         turned.collect::<Vec<_>>()

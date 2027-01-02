@@ -258,7 +258,7 @@ impl Brawl {
 
     pub fn step(&mut self, stage: &mut Stage) {
         self.move_bodies(stage);
-        self.swing(stage);
+        self.go_on_after_the_step(stage);
     }
 
     pub fn move_bodies(&mut self, stage: &mut Stage) {
@@ -302,6 +302,13 @@ impl Brawl {
         self.begin_what_was_made(stage);
     }
 
+    fn remove_what_leaves(&mut self, stage: &mut Stage) {
+        self.levels.values_mut().for_each(|level| level.remove_what_leaves(stage));
+        self.devices.values_mut().for_each(|device| device.level.remove_what_leaves(stage));
+        self.hear_the_devices(stage);
+        self.hear_the_levels(stage);
+    }
+
     pub fn show_objects_between_steps(&mut self, stage: &mut Stage, share_of_a_step: f32) {
         if stage.scene.is_smoothing() {
             stage.scene.show_objects_between_steps(share_of_a_step);
@@ -327,7 +334,8 @@ impl Brawl {
     }
 
     /// Unity goes on with what waits for the end of a step in the order in which it began to wait.
-    pub fn swing(&mut self, stage: &mut Stage) {
+    /// The engine first starts what a step made, then goes on with the punches and last removes what was destroyed.
+    pub fn go_on_after_the_step(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         self.queue_the_punches();
         let punches = self.fighters.iter().enumerate().filter(|(_, fighter)| fighter.is_here());
@@ -340,6 +348,7 @@ impl Brawl {
             self.queue_the_punches();
             self.hear_the_shakes_of_the_fighters();
         }
+        self.remove_what_leaves(stage);
         self.shake_the_camera(&mut stage.scene);
     }
 
@@ -362,7 +371,10 @@ impl Brawl {
         let seconds = frame.seconds;
         for whose in self.order_of_updates(devices_made_before) {
             match whose {
-                Whose::Held(index) => self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds),
+                Whose::Held(index) => {
+                    self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds);
+                    self.hear_the_shakes_of_the_fighters();
+                }
                 Whose::Lying(body) => {
                     self.loose.get_mut(&body).into_iter().for_each(|loose| loose.update(stage, seconds));
                 }
@@ -462,6 +474,7 @@ impl Brawl {
         let Underway { moment, acts, .. } = *underway;
         if self.fighters[index].is_here() {
             self.fighters[index].update_from_the_controller_on(&self.anatomy, stage, moment, acts, &statics);
+            self.hear_the_shakes_of_the_fighters();
             self.make_what_was_shot(stage, index);
         }
     }

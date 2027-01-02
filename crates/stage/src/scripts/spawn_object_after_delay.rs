@@ -39,8 +39,9 @@ impl SpawnObjectAfterDelay {
         self.done = true;
         let place = moment.object().place();
         let place = Transform { rotation: self.spawn_rotation.unwrap_or(place.rotation), ..place };
-        let by = moment.node;
-        moment.happened.extend(self.object_to_spawn.map(|effect| Happening::Make { effect, place, by }));
+        let (by, hears_who_is_to_blame) = (moment.node, true);
+        let made = self.object_to_spawn.map(|effect| Happening::Make { effect, place, by, hears_who_is_to_blame });
+        moment.happened.extend(made);
         if self.remove_self {
             moment.destroy(moment.node);
         }

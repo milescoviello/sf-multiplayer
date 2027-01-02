@@ -35,7 +35,8 @@ impl RayCastForward {
         Self { speed: own.speed, mask: own.mask, own, last_position: Vec3::ZERO }
     }
 
-    pub(crate) fn start(own: draw::RayCastForward, bullet: &mut Bullet, holder: &Holder, random: &mut UnityRandom) {
+    pub(crate) fn start(bullet: &mut Bullet, holder: &Holder, random: &mut UnityRandom) {
+        let own = bullet.forward.own;
         bullet.stand_at(vec3(0.0, bullet.at.y, bullet.at.z), holder);
         if !own.ignore_rotation {
             bullet.turn_to(scattered(bullet.turn, own.spread, random), holder);
@@ -159,9 +160,11 @@ mod tests {
         flight.settings.forward.speed = 60.0;
         let [y, z, turn_y, turn_z] = [0x3fba_e370, 0x409e_77f9, 0x3f7f_c922, 0x3d27_91d9].map(f32::from_bits);
         let root = Transform { position: vec3(0.0, y, z), rotation: Quat { x: 0.0, y: turn_y, z: turn_z, w: 0.0 } };
-        let mut bullet = Bullet::new(0, &flight, &root, 0, &mut UnityRandom::new(0));
+        let mut bullet = Bullet::new(0, &flight, &root, 0);
+        let holder = Holder::new(&flight, &root, vec3(1.0, 1.0, 1.0));
+        RayCastForward::start(&mut bullet, &holder, &mut UnityRandom::new(0));
         for wanted in RECORDED_PLACES_AND_DIRECTIONS {
-            RayCastForward::move_on(&mut bullet, &Holder::new(&flight, &root, vec3(1.0, 1.0, 1.0)));
+            RayCastForward::move_on(&mut bullet, &holder);
             let toward = bullet.toward();
             assert_eq!([bullet.at.y, bullet.at.z, toward.y, toward.z].map(f32::to_bits), wanted);
         }

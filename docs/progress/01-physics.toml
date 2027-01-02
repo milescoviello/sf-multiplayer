@@ -21,7 +21,7 @@ scenes = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive
   "joint-tilted-pair", "projected-chain", "projected-from-the-world", "projected-frozen", "limit-arm", "limit-chain",
   "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted", "chains-in-two-tasks",
   "chains-that-meet", "joint-made-later", "joint-that-holds-nothing", "joint-made-while-others-part",
-  "joint-from-a-new-body", "joint-gone-before-sleep", "joint-gone-while-asleep"]
+  "joint-from-a-new-body", "joint-gone-before-sleep", "joint-gone-while-asleep", "joint-below-a-mirror"]
 
 [[section.group]]
 name = "Motion"

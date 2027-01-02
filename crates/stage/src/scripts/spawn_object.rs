@@ -24,8 +24,9 @@ impl SpawnObject {
         if self.own.identity_rotation {
             place = Transform { rotation: Quat::IDENTITY, ..place };
         }
-        let by = moment.node;
-        moment.happened.extend(self.own.obj.map(|effect| Happening::Make { effect, place, by }));
+        let (by, hears_who_is_to_blame) = (moment.node, false);
+        let made = self.own.obj.map(|effect| Happening::Make { effect, place, by, hears_who_is_to_blame });
+        moment.happened.extend(made);
         if self.own.can_only_be_called_once {
             self.done = true;
         }

@@ -85,7 +85,7 @@ impl Frame {
 #[derive(Clone, Debug)]
 pub enum Happening {
     Spawn { spawnable: u16, place: Transform, degrees: Vec3, is_shared: bool, removed_off_screen: bool },
-    Make { effect: EffectId, place: Transform, by: usize },
+    Make { effect: EffectId, place: Transform, by: usize, hears_who_is_to_blame: bool },
     Break { node: usize, force: Vec3, multiplier: f32 },
     Gone { node: usize },
     Choose { node: usize, chosen: Vec<usize> },
@@ -629,6 +629,7 @@ impl Level {
         let seconds = self.frame.seconds;
         self.copies.values_mut().for_each(|copy| copy.go_on_after_the_updates(stage));
         self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
+        self.remove_what_leaves(stage);
         self.follow_the_cues(stage, seconds);
         self.run(stage, seconds, |script, moment| script.play_clips(moment));
         self.late_update(stage, seconds);
@@ -646,6 +647,7 @@ impl Level {
         !self.leaving.is_empty()
     }
 
+    /// Unity destroys at the next of three moments: after a physics step, after all updates or after all late updates.
     pub fn remove_what_leaves(&mut self, stage: &mut Stage) {
         for top in std::mem::take(&mut self.falling_apart) {
             stage.take_apart(&mut self.tree, None, &mut self.added, top);
