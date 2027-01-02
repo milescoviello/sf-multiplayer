@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: bots turn back shots with a rested block
+
+- A block gets narrower each time it is pressed. In sight of a gun bots pressed it without a pause, and most shots went past it. Now
+  they wait for the shot and block in the frame after it. With bare hands they lose a third less health to a marksman.
+
 ## 2027-01-01: fights on every map, compared with the game
 
 - Two players with random weapons fought on each of the 120 maps in the game, and the same fights were played here. Most of

@@ -91,7 +91,13 @@ Read in the game's code and measured. Lengths are in units of the game.
   the block the enemy really holds, which wins 74.1 % of 2,000 fights against the same bot without either; one around the own aim
   67.9. A punch has few frames at low rates, where the swing is worth less: against the same bot without it 54 % at 30
   frames a second, 58 at 60, 63 at 144, 73 at 240 and 67 at 360.
-- Only bots do these two in every frame (`Aims::has_reflexes`). `sparring`, `rivals` and people in the futures do not.
+- **A block waits rested until something comes** (`against_what_comes` in `aim.rs`). In sight of a gun it used to be pressed again and
+  again, and covered 12 degrees instead of 40. Now the choice to block means to be on guard: the button goes down in the frame
+  after a shot or a punch began, and stays down for its 0.3 s, because the next one can begin only then. Bare hands against a
+  marksman, 4,800 fights: 10.2 instead of 11.9 % lost for a trained bot, 13.4 instead of 16.6 for the instinct, a third less
+  health a second. It also points at the bullet and not at the shooter. Let go as soon as the first bullet was past, 72 % of
+  the damage came from the next ones. Grenades and sprays still get through.
+- Only bots do these three in every frame (`Aims::has_reflexes`). `sparring`, `rivals` and people in the futures do not.
 - **A frame handles the punch before the block.** Pressed together, both begin: the punch goes out from behind a fresh block. Worth
   it when a punch is coming, 64 instead of 60.5 %. With every punch it wears the block out, 54 %.
 - **Whoever punched first cannot be hurt for 0.3 s by a punch that began later.** The later one is thrown back. So in a brawl
@@ -205,8 +211,8 @@ ahead shows only in a duel: coming for the helpless 116 : 120, running while hel
 - A network of 512 x 512 instead of 256 x 256, widened so that it played the same at first: 50.0 to 49.5 % after 2.5 hours.
 - An extra taste for weapons when thinking ahead, and an aim that never leaves the enemy: no difference.
 - Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it.
-- Against a gun: a block toward the barrel instead of the aim, toward the bullet in flight, let go for one frame instead of a
-  decision, or never let go too early. 66 to 68 % each, like without.
+- Against a gun, decided 30 times a second: a block toward the barrel instead of the aim, toward the bullet in flight, let go for
+  one frame instead of a decision, or never let go too early. 66 to 68 % each, like without. In every frame it does help.
 - Thinking ahead for 0.4 s instead of 0.27 with exact futures: 56 to 64. Before that, 0.6 or 0.27 s instead of 0.4, four
   tries instead of two, or drawing its own moves more decisively: 47 to 51 of 100 fights each.
 - Throwing a gun at the own feet instead of firing its last bullet, to take it again with a full magazine: 48.5 instead of 48.9 %.
