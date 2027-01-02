@@ -520,6 +520,21 @@ fn a_held_body_forgets_the_forces_it_got_before() {
 }
 
 #[test]
+fn a_held_body_that_is_let_go_keeps_the_speed_with_which_it_was_led() {
+    let mut scene = Scene::new(Settings { gravity: Vec3::ZERO, ..Settings::default() });
+    let own = crate_at(&mut scene, 0.0, 0.0);
+    scene.bodies[own].velocity = vec3(0.0, 9.0, 0.0);
+    scene.set_kinematic(own, true);
+    assert_eq!(scene.bodies[own].velocity, Vec3::ZERO);
+    scene.lead(own, vec3(0.0, 0.0, 0.5));
+    run(&mut scene, 1);
+    let led = scene.bodies[own].velocity;
+    scene.set_kinematic(own, false);
+    assert!(led.z > 1.0);
+    assert_eq!(scene.bodies[own].velocity, led);
+}
+
+#[test]
 fn objects_show_between_two_steps_while_their_bodies_stay_true() {
     let mut scene = Scene::new(Settings { gravity: Vec3::ZERO, ..Settings::default() });
     let own = crate_at(&mut scene, 0.0, 0.0);
