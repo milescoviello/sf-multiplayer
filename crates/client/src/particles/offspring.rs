@@ -2,6 +2,7 @@ use glam::{Affine3A, Mat3A, Vec3};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Offspring, ParticleSystem};
 
+use super::colors::{Color, multiplied};
 use super::emission::{Births, Emission};
 use super::{Cradle, Emitter, FIXED_STEP, amount};
 
@@ -19,7 +20,7 @@ pub struct Conceived {
     place: Vec3,
     moves: Vec3,
     size: Vec3,
-    color: [f32; 4],
+    color: Color,
     births: Births,
     left: f32,
 }
@@ -97,7 +98,7 @@ impl Emitter {
                 born.start_size *= conceived.size;
             }
             if how.inherits_color {
-                born.start_color = std::array::from_fn(|part| born.start_color[part] * conceived.color[part]);
+                born.start_color = multiplied(born.start_color, conceived.color);
             }
         }
         self.set_out(first, &births, moves);

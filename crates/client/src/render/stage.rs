@@ -229,6 +229,10 @@ impl Stage {
         world
     }
 
+    pub fn placed_with(&self, places: &HashMap<usize, Object>) -> Vec<Affine3A> {
+        self.placed.with(places)
+    }
+
     pub fn sprites_of_each_background(&self) -> BTreeMap<usize, Vec<Color>> {
         let mut found: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for ((background, _), color) in &self.backgrounds {

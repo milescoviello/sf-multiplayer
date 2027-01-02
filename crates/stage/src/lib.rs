@@ -158,6 +158,10 @@ impl Added {
         self.colliders.iter().filter_map(|own| self.bodies[own.node])
     }
 
+    fn shapes_by_node(&self) -> impl Iterator<Item = (ShapeId, usize)> {
+        self.colliders.iter().filter_map(|own| Some((own.solid?.0, own.node)))
+    }
+
     fn shapes(&self) -> impl DoubleEndedIterator<Item = ShapeId> {
         self.colliders.iter().filter_map(|own| own.solid.map(|(solid, ..)| solid))
     }

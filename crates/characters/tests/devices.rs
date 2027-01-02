@@ -570,6 +570,7 @@ fn an_effect_without_bullets_draws_the_numbers_of_its_animations_once() {
         flights: vec![],
         events: vec![],
         animations: vec![],
+        spins: vec![],
         seconds: 1.0,
         flight_with_the_speaker: None,
     };

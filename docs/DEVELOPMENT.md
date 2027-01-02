@@ -259,8 +259,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `NAME-FRAME.png` and the engine's numbers beside its `.steps`, the places in the list of renderers for each picture
   (`NAME-LEVEL-places-FRAME.tsv`, `NAME-LEVEL-places-FRAME-next.tsv` for a second copy of the map that comes next,
   `NAME-hands-places-FRAME.tsv` for the pieces of weapons in hand), with the noise
-  that the match draws and again without particles, unless the match has the line `particles`: those are only good to
-  look at, as they fly by chance. With the line `overlays` a picture also shows what the engine lays over the window after
+  that the match draws and again without particles, unless the match has the line `particles`. Then every particle system
+  of the game has seed 1, and so it has in the client while it follows a recording. With the line `overlays` a picture also shows what the engine lays over the window after
   the last camera, such as the picture of a map in the list. With the `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the
   same frames, and `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME`
   prints one

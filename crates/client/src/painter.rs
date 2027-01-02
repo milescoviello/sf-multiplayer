@@ -12,12 +12,12 @@ use sf_physics::unity::{Local, Object};
 use sf_stage::{Look, PictureNoise};
 
 use crate::back_ground::BackGround;
-use crate::board::{Board, Sheet, middle_of};
+use crate::board::{Board, Sheet, drawn_as_one, middle_of};
 use crate::devices::{self, things};
 use crate::figure::in_hand;
 use crate::gestures::effects;
 use crate::line::{CameraMatrices, Stroke};
-use crate::particles::{Emitter, Obstacles};
+use crate::particles::{Carrier, Emitter, Obstacles};
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
 use crate::render::{
@@ -64,6 +64,8 @@ pub struct Loose<'a> {
 #[derive(Default)]
 pub struct MapNow {
     pub places: HashMap<usize, Object>,
+    pub before_they_moved: HashMap<usize, Object>,
+    pub speeds: HashMap<usize, Option<Vec3>>,
     pub animated: HashMap<usize, Local>,
     pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,
@@ -79,9 +81,12 @@ fn by_their_numbers<T>(all: HashMap<usize, T>, number: impl Fn(usize) -> Option<
 impl MapNow {
     #[must_use]
     pub fn with_numbers(self, number: impl Fn(usize) -> Option<usize>) -> Self {
-        let Self { places, animated, switched, looks, stand_ins, playing_particles, cues } = self;
+        let Self { places, before_they_moved, speeds, animated, switched, looks, stand_ins, playing_particles, cues } =
+            self;
         Self {
             places: by_their_numbers(places, &number),
+            before_they_moved: by_their_numbers(before_they_moved, &number),
+            speeds: by_their_numbers(speeds, &number),
             animated: by_their_numbers(animated, &number),
             switched: by_their_numbers(switched, &number),
             looks: by_their_numbers(looks, &number),
@@ -116,6 +121,8 @@ struct Map {
     sparks: Sparks,
     swarm: Swarm,
     particles: Vec<usize>,
+    moves_to: Option<Vec<Affine3A>>,
+    was_hidden: bool,
     slid: Vec3,
     backgrounds: Vec<BackGround>,
     nodes_of_the_backgrounds: Vec<usize>,
@@ -185,6 +192,12 @@ pub struct Painter {
 }
 
 impl Map {
+    fn let_the_particles_follow(&mut self) {
+        if let Some(world) = self.moves_to.take() {
+            self.swarm.place(&self.particles, &world, self.slid);
+        }
+    }
+
     fn go_on_from(&mut self, before: Self, nodes_before: &[Option<usize>]) {
         let place_before = |node: usize, all: &[usize]| all.iter().position(|own| Some(*own) == nodes_before[node]);
         for (own, node) in self.backgrounds.iter_mut().zip(&self.nodes_of_the_backgrounds) {
@@ -265,7 +278,17 @@ impl Painter {
         let start = |sprites| BackGround::start(nowhere, unit, sprites, self.last_applied_scale);
         let (at, sprites): (_, Vec<_>) = stage.sprites_of_each_background().into_iter().unzip();
         let backgrounds = sprites.into_iter().map(start).collect();
-        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, backgrounds, nodes_of_the_backgrounds: at }
+        Map {
+            stage,
+            sparks,
+            swarm,
+            particles,
+            moves_to: None,
+            was_hidden: false,
+            slid: Vec3::ZERO,
+            backgrounds,
+            nodes_of_the_backgrounds: at,
+        }
     }
 
     pub fn show(&mut self, art: &Art, scene: &Scene, gravity: f32) {
@@ -398,7 +421,8 @@ impl Painter {
     }
 
     fn move_objects(mut map: Map, now: MapNow) -> Map {
-        let MapNow { places, animated, switched, looks, stand_ins, playing_particles, cues } = now;
+        let MapNow { places, before_they_moved, speeds, animated, switched, looks, stand_ins, playing_particles, cues } =
+            now;
         for particle in map.stage.switch_materials(&looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
@@ -406,13 +430,24 @@ impl Painter {
         }
         map.stage.switch_nodes(&switched);
         map.stage.put_copies_in_place_of(&stand_ins);
+        let before = (!before_they_moved.is_empty()).then(|| {
+            let mut before = places.clone();
+            before.extend(before_they_moved);
+            before
+        });
         let world = map.stage.place_nodes(places, animated);
-        map.swarm.place(&map.particles, &world, map.slid);
+        let before = before.map(|before| map.stage.placed_with(&before));
+        map.swarm.place(&map.particles, before.as_ref().unwrap_or(&world), map.slid);
         for (emitter, node) in map.particles.iter().enumerate() {
             let shows = map.stage.with_all_above(*node).any(|node| stand_ins.contains(&node));
             map.swarm.let_a_stand_in_show(emitter, shows);
+            let body = map.stage.with_all_above(*node).find(|node| speeds.contains_key(node));
+            map.swarm.emitters[emitter].hang_on(body.and_then(|body| {
+                Some(Carrier { at: Vec3::from(world[body].translation) + map.slid, speed: speeds[&body]? })
+            }));
         }
         map.swarm.switch(&map.particles, map.stage.shown());
+        map.was_hidden |= map.stage.shown().first() == Some(&false);
         for (node, emitter) in map.particles.iter().zip(&mut map.swarm.emitters) {
             if playing_particles.contains(node) {
                 emitter.keep_playing();
@@ -429,6 +464,7 @@ impl Painter {
                 }
             }
         }
+        map.moves_to = before.map(|_| world);
         map
     }
 
@@ -439,14 +475,22 @@ impl Painter {
         map.stage.slide(map.slid, &map.backgrounds);
     }
 
-    /// The engine moves the particles after the scripts, so what a script switches on or moves counts in the same frame.
-    /// The next map has its colliders in the physics only for the two frames before it hides.
+    pub fn has_cold_particles(&self) -> bool {
+        self.map.iter().chain(&self.next_map).flat_map(|map| &map.swarm.emitters).any(Emitter::is_cold)
+    }
+
+    /// The engine begins with the particles after the updates, so what a script switches on counts in the same frame. The next
+    /// map has its colliders in the physics only for the two frames before it hides.
     pub fn move_the_particles(&mut self, seconds: f32, obstacles: &Obstacles) {
         if let Some(next) = &mut self.next_map {
             next.swarm.warm_up(obstacles);
+            next.let_the_particles_follow();
         }
         let Some(map) = &mut self.map else { return };
+        let cold = map.particles.iter().zip(&mut map.swarm.emitters).filter(|(_, own)| map.was_hidden && own.is_cold());
+        cold.for_each(|(node, emitter)| emitter.warm_up(&obstacles.awake_before(*node)));
         map.swarm.step(seconds, self.time, obstacles);
+        map.let_the_particles_follow();
     }
 
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: &Loose<'_>) -> Recording {
@@ -508,7 +552,7 @@ impl Painter {
             draws.extend(shots.flat_map(|own| own.draws(drawing, loose.emitters.iter().copied(), seen_from)));
         }
         let mut things: Vec<_> = draws.into_iter().map(|draw| (draw.data, Thing::Draw(draw))).collect();
-        let canvases = loose.sheets.iter().filter(|canvas| !canvas.is_empty());
+        let canvases = loose.sheets.iter().flat_map(|screen| drawn_as_one(screen));
         things.extend(canvases.map(|canvas| (RenderObjectData::of_a_canvas(middle_of(canvas)), Thing::Canvas(canvas))));
         things.sort_by(|(a, _), (b, _)| a.in_the_order_of_drawing(b, self.view.distance_of_the_eye()));
         let mut stage = self.map.as_ref().map(|map| (&map.stage, map.stage.begin(drawing)));

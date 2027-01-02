@@ -129,6 +129,8 @@ pub struct Strips {
 
 #[derive(Clone, Debug)]
 pub struct ParticleSystem {
+    pub random_seed: u32,
+    pub use_auto_random_seed: bool,
     pub seconds: f32,
     pub speed: f32,
     pub loops: bool,
@@ -385,12 +387,13 @@ pub fn particle_system(
     let data = &mut data;
     data.pointer()?;
     let [seconds, speed] = data.floats()?;
-    let [loops, prewarmed, plays_on_awake, _own_seed] = [data.flag()?, data.flag()?, data.flag()?, data.flag()?];
+    let [loops, prewarmed, plays_on_awake, use_auto_random_seed] =
+        [data.flag()?, data.flag()?, data.flag()?, data.flag()?];
     let delay = amount(data)?;
     let in_world = data.i32()? == 1;
     data.pointer()?;
     let scaling = data.i32()?;
-    data.i32()?;
+    let random_seed = data.i32()?.cast_unsigned();
     data.script_bool()?;
     let (start_lifetime, start_speed, start_color) = (amount(data)?, amount(data)?, tint(data)?);
     let (size, rotation) = (axes(data)?, axes(data)?);
@@ -437,6 +440,8 @@ pub fn particle_system(
     let noise = on.then_some(noise(data)?);
     skip_modules_by_speed(data)?;
     Ok(ParticleSystem {
+        random_seed,
+        use_auto_random_seed,
         seconds,
         speed,
         loops,

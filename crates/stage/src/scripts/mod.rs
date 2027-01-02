@@ -183,6 +183,9 @@ pub trait Script: Copied + Send {
     fn after_the_updates(&mut self, _: &mut Moment) {}
     fn play_clips(&mut self, _: &mut Moment) {}
     fn late_update(&mut self, _: &mut Moment) {}
+    fn moves_late(&self, _own: usize) -> Option<usize> {
+        None
+    }
     fn end_of_frame(&mut self, _: &mut Moment) {}
     fn waits_for_the_end_of_the_frame(&self) -> bool {
         false

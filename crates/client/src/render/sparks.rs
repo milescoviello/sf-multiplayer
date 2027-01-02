@@ -7,7 +7,7 @@ use super::surfaces::{Instance, Surface, Surfaces, Vertex};
 use super::uploads::Uploaded;
 use super::{Draw, Drawing, Gpu, RuntimeNumbers};
 use crate::line::CameraMatrices;
-use crate::particles::{Emitter, Particle};
+use crate::particles::{Emitter, Particle, Tails, moves};
 
 const TOWARDS_VIEWER: Vec3 = Vec3::NEG_X;
 const SCREEN_RIGHT: Vec3 = Vec3::NEG_Z;
@@ -46,11 +46,6 @@ fn square() -> ([Vertex; 4], [u32; 6]) {
 fn facing(turned: f32) -> Quat {
     let camera = Quat::from_mat3a(&Mat3A::from_cols(SCREEN_RIGHT.into(), Vec3::Y.into(), (-TOWARDS_VIEWER).into()));
     camera * Quat::from_rotation_z(-turned)
-}
-
-fn moves(by: Vec3) -> bool {
-    const HARDLY: f32 = 1e-5;
-    by.length_squared() > HARDLY
 }
 
 /// The engine finds what lies across from where the camera stands, so a streak into the depth leans.
@@ -166,11 +161,10 @@ impl Sparks {
                 own.filter_map(|own| strip.draw(drawing, &self.numbers, &own.outline, own.color)).collect::<Vec<_>>()
             }));
             let instances = kind.instances(emitter, eye);
-            let places = || instances.iter().map(|own| Vec3::from(own.rows.map(|row| row[3])));
-            let low = places().fold(Vec3::INFINITY, Vec3::min);
-            let high = places().fold(Vec3::NEG_INFINITY, Vec3::max);
+            let is_stretched = matches!(kind.shape, ParticleShape::Stretched);
+            let tails = is_stretched.then_some(Tails { by_size: kind.stretch, by_speed: kind.stretch_by_speed });
             Some(Draw {
-                data: self.numbers.data((kind.material, kind.paint.queue), kind.layer, (low + high) / 2.0),
+                data: self.numbers.data((kind.material, kind.paint.queue), kind.layer, emitter.middle(tails)),
                 surface: Surface { shading: kind.paint.shading, mirrored: false },
                 image: kind.image.clone(),
                 vertices: self.vertices.clone(),

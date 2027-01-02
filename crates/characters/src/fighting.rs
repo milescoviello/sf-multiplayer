@@ -13,7 +13,7 @@ use sf_stage::{Added, Stage};
 use super::anatomy::{Anatomy, Limb};
 use super::block_handler::BlockHandler;
 use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direction, length, position};
-use super::fighter::{Event, FIRST_LAYER, Fighter, FightingState, Held, Piece};
+use super::fighter::{Event, FIRST_LAYER, Fighter, FightingState, Held};
 use super::loose::{Emptied, KEPT_LAYERS, Toss, lay};
 use super::network::PackageFire;
 use super::punch_force::PunchForce;
@@ -581,13 +581,8 @@ impl Fighting {
     fn come_out(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, rig: Rig) {
         fighter.play_one_shot(&mut stage.random, Clips::Swings, fighter.fighting.swings, 0.5);
         fighter.fighting.since_punch = 0.0;
-        let piece = match rig {
-            Rig::Limb(limb) => Piece::Limb(limb),
-            Rig::Weapon(_) => Piece::Weapon,
-        };
-        fighter.events.push(Event::Swung(piece));
         if let Some(body) = fighter.body_of(rig) {
-            PunchForce::set_punch(fighter, body);
+            PunchForce::set_punch(fighter, &stage.scene, body);
         }
         fighter.fighting.is_swinging = true;
         if let Rig::Weapon(weapon) = rig {

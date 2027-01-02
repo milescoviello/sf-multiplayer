@@ -513,9 +513,15 @@ fn a_laser_reaches_to_the_first_thing_it_sees() {
     let laser = node("Laser", [0.0; 3], sees);
     let spark = node("Spark", [0.0; 3], vec![]);
     let wall = node("Wall", [0.0, 0.0, 7.5], vec![block([4.0, 4.0, 1.0], true)]);
-    let (_, level) = level(vec![laser, spark, wall]);
+    let (mut stage, mut level) = level(vec![laser, spark, wall]);
     assert_eq!(level.tree.nodes[0].scale[2], 7.0);
     assert_eq!(level.tree.nodes[1].position, [0.0, 0.0, 7.0]);
+    let before = |level: &Level| level.places_before_the_late_update().to_vec();
+    level.tree.nodes[0].position[2] = 1.0;
+    level.late_update(&mut stage, FRAME_SECONDS);
+    assert_eq!(before(&level).iter().find(|(node, _)| *node == 1).map(|(_, own)| own.position.z), Some(7.0));
+    level.late_update(&mut stage, FRAME_SECONDS);
+    assert!(before(&level).iter().all(|(node, own)| *own == sf_stage::local(&level.tree.nodes[*node])));
 }
 
 #[test]

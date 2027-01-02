@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
 use sf_maps::draw::Scene;
 use sf_physics::math::{self, Transform, vec3};
-use sf_physics::unity::{Local, Object};
+use sf_physics::unity::{Local, Object, look_along};
 
 const BACKGROUND_AT: math::Vec3 = vec3(15.0, 0.0, 0.0);
 
@@ -39,6 +39,11 @@ pub fn facing(toward: Vec2) -> Quat {
     let forward = Vec3::new(0.0, toward.x, toward.y).normalize_or(Vec3::Z);
     let right = Vec3::Y.cross(forward).normalize_or(Vec3::X);
     Quat::from_mat3a(&Mat3A::from_cols(right.into(), forward.cross(right).into(), forward.into()))
+}
+
+pub fn turned_along(way: math::Vec3) -> Quat {
+    let math::Quat { x, y, z, w } = look_along(way);
+    Quat::from_xyzw(x, y, z, w)
 }
 
 pub fn matrix_of(object: &Object) -> Affine3A {

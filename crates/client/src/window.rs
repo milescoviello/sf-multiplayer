@@ -202,10 +202,10 @@ fn viewer_of_a_script(
     game_data: &Path,
     (script, levels): (Script, WorkshopMapsLoader),
 ) -> Result<Viewer, Box<dyn Error>> {
-    const SEED: i32 = 1;
-    let mut art = Art::open(game_data)?;
+    const SEED: u32 = 1;
+    let mut art = Art::open(game_data)?.with_one_seed_for_all_particles(SEED);
     let mut local_match = LocalMatch::with_levels(levels, &mut art, game_data)?;
-    local_match.game.stage.random = UnityRandom::new(SEED);
+    local_match.game.stage.random = UnityRandom::new(SEED.cast_signed());
     local_match.follow_a_script(script);
     let mut viewer = Viewer::new(game_data, art, 0, None, None);
     viewer.saved_choices = SavedChoices::of_a_first_start(&local_match.game)?;
@@ -423,7 +423,8 @@ impl Viewer {
             speaker.hum(view.hums());
         }
         open.painter.slide(view.map_slid_to(game));
-        open.painter.move_the_particles(times.seconds, &Obstacles::of(&game.stage.scene));
+        let obstacles = view.obstacles(game, open.painter.has_cold_particles());
+        open.painter.move_the_particles(times.seconds, &obstacles);
         open.painter.view.shaken_to = Fight::of(game).eye(shake);
         let loading = self.loading_screen.as_ref().map(|own| own.board.sheets(None));
         let loose = || {

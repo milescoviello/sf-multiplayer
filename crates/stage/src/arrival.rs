@@ -1,7 +1,7 @@
 use sf_maps::{Collider, Node, Part, Tree};
 use sf_physics::math::{Quat, Vec3};
 use sf_physics::unity::Object;
-use sf_physics::{Scene, Shown};
+use sf_physics::{Scene, ShapeId, Shown};
 
 use crate::hierarchy::from_the_leaves;
 use crate::level::{Frame, Level};
@@ -244,8 +244,16 @@ impl Level {
     }
 
     pub fn nodes_that_show(&self, node: usize) -> &[Node] {
+        &self.who_shows(node).tree.nodes
+    }
+
+    pub fn shapes_that_stand_still(&self) -> impl Iterator<Item = (ShapeId, usize)> {
+        self.added.shapes_by_node().filter(|(_, node)| self.body_with(*node).is_none())
+    }
+
+    pub fn who_shows(&self, node: usize) -> &Self {
         let copy = self.copies.iter().find(|(tied, _)| is_under(&self.tree.nodes, node, **tied));
-        copy.map_or(&self.tree.nodes, |(_, copy)| &copy.tree.nodes)
+        copy.map_or(self, |(_, copy)| copy)
     }
 
     pub(crate) fn take_the_copies_away(&mut self, stage: &mut Stage) {

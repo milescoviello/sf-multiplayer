@@ -107,6 +107,7 @@ pub struct Shot {
     pub flights: Vec<Flight>,
     pub events: Vec<ShotEvents>,
     pub animations: Vec<Option<ShotAnimation>>,
+    pub spins: Vec<(usize, [f32; 3])>,
     pub seconds: f32,
     pub flight_with_the_speaker: Option<usize>,
 }
@@ -136,9 +137,12 @@ impl Art {
                 events.push(own);
             }
         }
-        let mut animations = Vec::new();
-        for raw in &hierarchy.nodes {
+        let (mut animations, mut spins) = (Vec::new(), Vec::new());
+        for (node, raw) in hierarchy.nodes.iter().enumerate() {
             animations.push(self.animation(&hierarchy, raw)?);
+            if let Some(spin) = self.enabled_script(raw, "Spin")? {
+                spins.push((node, spin.vector("spinVector")?));
+            }
         }
         let seconds = self.enabled_script(&hierarchy.nodes[0], "RemoveAfterSeconds")?;
         let seconds = seconds.map_or(Ok(f32::MAX), |script| script.number("time"))?;
@@ -147,7 +151,7 @@ impl Art {
         let flight_with_the_speaker =
             above.filter_map(|node| flights.iter().position(|flight: &Flight| flight.node == node)).last();
         let scene = self.read(&hierarchy)?.copy_of(0);
-        Ok(Shot { scene, flights, events, animations, seconds, flight_with_the_speaker })
+        Ok(Shot { scene, flights, events, animations, spins, seconds, flight_with_the_speaker })
     }
 
     fn speaker(&self, hierarchy: &Hierarchy, node: usize) -> Result<Option<usize>> {

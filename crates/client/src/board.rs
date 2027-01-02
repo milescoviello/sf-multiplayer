@@ -20,6 +20,7 @@ mod live;
 pub mod rect_transform;
 mod scrolling;
 mod selectable;
+mod sheet;
 mod typed;
 
 use branch::Branch;
@@ -28,45 +29,9 @@ use live::{Live, Rect};
 use scrolling::Scrolling;
 use selectable::Reactions;
 pub use selectable::{Pressed, Selectable};
+use sheet::Corners;
+pub use sheet::{Ink, Sheet, drawn_as_one, middle_of};
 use typed::Typed;
-
-type Corners = [Vec3; 4];
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Ink {
-    Image,
-    Letters { sharpness: f32, edge: f32 },
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Sheet {
-    pub image: Option<usize>,
-    pub ink: Ink,
-    pub color: [f32; 4],
-    pub place: Affine3A,
-    pub quads: Vec<[(Vec3, Vec2); 4]>,
-    pub masks: Vec<Corners>,
-    pub element: usize,
-}
-
-impl Sheet {
-    fn corners(&self) -> impl Iterator<Item = Vec3> + '_ {
-        self.quads.iter().flatten().map(|(at, _)| self.place.transform_point3(*at))
-    }
-
-    fn is_in_view(&self, clip_from_world: Mat4) -> bool {
-        let corners = || self.corners().map(|at| clip_from_world.project_point3(at));
-        let is_beside = |axis: usize| corners().all(|at| at[axis] < -1.0) || corners().all(|at| at[axis] > 1.0);
-        !is_beside(0) && !is_beside(1)
-    }
-}
-
-pub fn middle_of(canvas: &[Sheet]) -> Vec3 {
-    let corners = || canvas.iter().flat_map(Sheet::corners);
-    let low = corners().fold(Vec3::INFINITY, Vec3::min);
-    let high = corners().fold(Vec3::NEG_INFINITY, Vec3::max);
-    (low + high) * 0.5
-}
 
 fn cut_to_a_byte(color: f32) -> f32 {
     (color.clamp(0.0, 1.0) * 255.0).floor() / 255.0
@@ -589,7 +554,7 @@ impl Board {
     fn all_sheets(&self) -> Vec<Sheet> {
         let seen = self.are_seen();
         let laid = self.lay_out(&seen);
-        let (mut solid, mut sheets) = (Vec::new(), Vec::new());
+        let (mut meshes, mut solid, mut sheets) = (Vec::new(), Vec::new(), Vec::new());
         for (index, (element, Laid { world, rect, cuts, .. })) in self.screen.elements.iter().zip(&laid).enumerate() {
             if !seen[index] {
                 continue;
@@ -615,14 +580,21 @@ impl Board {
                 let place = |corner: Corner| (in_its_place.transform_point3(corner.at.extend(0.0)), corner.uv);
                 let quads: Vec<_> = quads.into_iter().map(|quad| quad.map(place)).collect();
                 if !quads.is_empty() {
-                    let sheet =
-                        Sheet { image, ink, color, place: drawn_with, quads, masks: cuts.clone(), element: index };
-                    if is_solid { solid.push(sheet) } else { sheets.push(sheet) }
+                    let origin = in_its_place.translation.into();
+                    let (place, masks) = (drawn_with, cuts.clone());
+                    let element = index;
+                    let sheet = Sheet { image, ink, color, place, origin, quads, masks, element, is_a_mesh_of_its_own };
+                    match (is_a_mesh_of_its_own, is_solid) {
+                        (true, _) => meshes.push(sheet),
+                        (false, true) => solid.push(sheet),
+                        (false, false) => sheets.push(sheet),
+                    }
                 }
             }
         }
-        solid.append(&mut sheets);
-        solid
+        meshes.append(&mut solid);
+        meshes.append(&mut sheets);
+        meshes
     }
 
     pub fn raycast(&self, cursor: Vec2, clip_from_world: Mat4, size: [u32; 2]) -> Option<usize> {

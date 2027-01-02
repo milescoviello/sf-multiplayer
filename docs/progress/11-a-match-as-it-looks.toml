@@ -77,6 +77,84 @@ parts = [
 "the weapon 64" = ["frames/every-weapon-64-*"]
 
 [[section.group]]
+name = "Shots, hits and sparks of each weapon"
+parts = [
+  "the sparks of the weapons 0 to 3", "the sparks of the weapons 4 to 7", "the sparks of the weapons 8 to 11",
+  "the sparks of the weapons 12 to 15", "the sparks of the weapons 16 to 19", "the sparks of the weapons 20 to 23",
+  "the sparks of the weapons 24 to 27", "the sparks of the weapons 28 to 31", "the sparks of the weapons 32 to 35",
+  "the sparks of the weapons 36 to 39", "the sparks of the weapons 40 to 43", "the sparks of the weapons 44 to 47",
+  "the sparks of the weapons 48 to 51", "the sparks of the weapons 52 to 55", "the sparks of the weapons 56 to 59",
+  "the sparks of the weapons 60 to 63", "the sparks of the weapon 64",
+]
+[section.group.proofs]
+"the sparks of the weapons 0 to 3" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 4 to 7" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 8 to 11" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 12 to 15" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 16 to 19" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 20 to 23" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 24 to 27" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 28 to 31" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 32 to 35" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 36 to 39" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 40 to 43" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 44 to 47" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 48 to 51" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 52 to 55" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 56 to 59" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapons 60 to 63" = "crates/client/src/particles/mod.rs#pub fn step"
+"the sparks of the weapon 64" = "crates/client/src/particles/mod.rs#pub fn step"
+[section.group.compared_in]
+"the sparks of the weapons 0 to 3" = ["frames/sparks-of-weapon-00-to-03-*"]
+"the sparks of the weapons 4 to 7" = ["frames/sparks-of-weapon-04-to-07-*"]
+"the sparks of the weapons 8 to 11" = ["frames/sparks-of-weapon-08-to-11-*"]
+"the sparks of the weapons 12 to 15" = ["frames/sparks-of-weapon-12-to-15-*"]
+"the sparks of the weapons 16 to 19" = ["frames/sparks-of-weapon-16-to-19-*"]
+"the sparks of the weapons 20 to 23" = ["frames/sparks-of-weapon-20-to-23-*"]
+"the sparks of the weapons 24 to 27" = ["frames/sparks-of-weapon-24-to-27-*"]
+"the sparks of the weapons 28 to 31" = ["frames/sparks-of-weapon-28-to-31-*"]
+"the sparks of the weapons 32 to 35" = ["frames/sparks-of-weapon-32-to-35-*"]
+"the sparks of the weapons 36 to 39" = ["frames/sparks-of-weapon-36-to-39-*"]
+"the sparks of the weapons 40 to 43" = ["frames/sparks-of-weapon-40-to-43-*"]
+"the sparks of the weapons 44 to 47" = ["frames/sparks-of-weapon-44-to-47-*"]
+"the sparks of the weapons 48 to 51" = ["frames/sparks-of-weapon-48-to-51-*"]
+"the sparks of the weapons 52 to 55" = ["frames/sparks-of-weapon-52-to-55-*"]
+"the sparks of the weapons 56 to 59" = ["frames/sparks-of-weapon-56-to-59-*"]
+"the sparks of the weapons 60 to 63" = ["frames/sparks-of-weapon-60-to-63-*"]
+"the sparks of the weapon 64" = ["frames/sparks-of-weapon-64-*"]
+
+[[section.group]]
+name = "What is in the air of the worlds"
+parts = [
+  "lights and fires on the maps 1, 2 and 92",
+  "sand in the air of the maps 8 and 11",
+  "leaves in the air of the maps 23 and 28",
+  "snow on the maps 50, 105, 108, 112, 116, 120 and 123",
+  "the glow over the maps 71 and 72",
+  "lava and embers on the maps 81, 84, 85, 87 and 90",
+  "sparks on the maps 95, 98 and 101",
+  "the glow of the lasers on the maps 59, 62 and 66",
+]
+[section.group.proofs]
+"lights and fires on the maps 1, 2 and 92" = "crates/client/src/particles/mod.rs#pub fn step"
+"sand in the air of the maps 8 and 11" = "crates/client/src/particles/mod.rs#pub fn step"
+"leaves in the air of the maps 23 and 28" = "crates/client/src/particles/mod.rs#pub fn step"
+"snow on the maps 50, 105, 108, 112, 116, 120 and 123" = "crates/client/src/particles/mod.rs#pub fn step"
+"the glow over the maps 71 and 72" = "crates/client/src/particles/mod.rs#pub fn step"
+"lava and embers on the maps 81, 84, 85, 87 and 90" = "crates/client/src/particles/mod.rs#pub fn step"
+"sparks on the maps 95, 98 and 101" = "crates/client/src/particles/mod.rs#pub fn step"
+"the glow of the lasers on the maps 59, 62 and 66" = "crates/client/src/particles/mod.rs#pub fn step"
+[section.group.compared_in]
+"lights and fires on the maps 1, 2 and 92" = ["frames/air-of-map-001-*", "frames/air-of-map-002-*", "frames/air-of-map-092-*"]
+"sand in the air of the maps 8 and 11" = ["frames/air-of-map-008-*", "frames/air-of-map-011-*"]
+"leaves in the air of the maps 23 and 28" = ["frames/air-of-map-023-*", "frames/air-of-map-028-*"]
+"snow on the maps 50, 105, 108, 112, 116, 120 and 123" = ["frames/air-of-map-050-*", "frames/air-of-map-105-*", "frames/air-of-map-108-*", "frames/air-of-map-112-*", "frames/air-of-map-116-*", "frames/air-of-map-120-*", "frames/air-of-map-123-*"]
+"the glow over the maps 71 and 72" = ["frames/air-of-map-071-*", "frames/air-of-map-072-*"]
+"lava and embers on the maps 81, 84, 85, 87 and 90" = ["frames/air-of-map-081-*", "frames/air-of-map-084-*", "frames/air-of-map-085-*", "frames/air-of-map-087-*", "frames/air-of-map-090-*"]
+"sparks on the maps 95, 98 and 101" = ["frames/air-of-map-095-*", "frames/air-of-map-098-*", "frames/air-of-map-101-*"]
+"the glow of the lasers on the maps 59, 62 and 66" = ["frames/air-of-map-059-*", "frames/air-of-map-062-*", "frames/air-of-map-066-*"]
+
+[[section.group]]
 name = "Frames of the menu"
 parts = [
   "the pause menu over the blurred picture", "the weapons to choose from", "the maps to choose from", "the settings of the game",

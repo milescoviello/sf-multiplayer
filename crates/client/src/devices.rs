@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use fastrand::Rng;
-use glam::{Affine3A, Vec2, Vec3};
+use glam::{Affine3A, Quat, Vec3};
 use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
 use sf_maps::{CallAction, NodeId};
@@ -14,8 +14,8 @@ use crate::line::Stroke;
 use crate::map_sounds::OneShotOnTheMap;
 use crate::mixer::Tone;
 use crate::noises::Hum;
-use crate::particles::{Emitter, Obstacles};
-use crate::place::{facing, matrix_of};
+use crate::particles::{Carrier, Emitter, Obstacles};
+use crate::place::matrix_of;
 use crate::set_line_positions::{LineRenderer, SetLinePositions};
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
@@ -27,12 +27,13 @@ pub struct Saw {
     pub voice: usize,
     pub volume: f32,
     pub cutoff: f32,
-    pub hits: Vec<(Vec3, Vec3)>,
+    pub hits: Vec<(Vec3, Quat)>,
 }
 
 #[derive(Clone, Debug)]
 pub struct LevelNow {
     pub places: HashMap<usize, Object>,
+    pub before_they_moved: HashMap<usize, Object>,
     pub switched: HashMap<usize, bool>,
 }
 
@@ -44,14 +45,17 @@ pub struct Made {
     pub thing: Thing,
     pub root: Object,
     pub bodies: Vec<Option<Object>>,
+    pub speeds: Vec<Option<Vec3>>,
     pub lines_through: Option<Vec<Option<Vec3>>>,
     pub is_hurting: bool,
     pub size: f32,
     pub hole: Option<f32>,
+    pub sucks_with: Option<f32>,
     pub beams: Vec<f32>,
     pub moved_parts: Vec<Object>,
     pub switched_parts: Vec<bool>,
     pub on_the_root: Vec<(usize, Object)>,
+    pub before_it_moved: Vec<(usize, Object)>,
     pub switched_on: Vec<usize>,
     pub switched_off: Vec<usize>,
     pub flashes: u32,
@@ -67,14 +71,17 @@ impl Made {
             thing,
             root,
             bodies: vec![],
+            speeds: vec![],
             lines_through: None,
             is_hurting: false,
             size: 1.0,
             hole: None,
+            sucks_with: None,
             beams: vec![],
             moved_parts: vec![],
             switched_parts: vec![],
             on_the_root: vec![],
+            before_it_moved: vec![],
             switched_on: vec![],
             switched_off: vec![],
             flashes: 0,
@@ -92,7 +99,7 @@ pub struct Lit {
     pub device: u64,
     pub beam: usize,
     pub at: Vec3,
-    pub toward: Vec2,
+    pub turn: Quat,
 }
 
 struct Kind {
@@ -121,6 +128,7 @@ struct Shown {
     is_on: Option<Vec<bool>>,
     saw: Option<Saw>,
     world: Vec<Affine3A>,
+    beams: Vec<f32>,
     lines_through: HashMap<usize, Vec3>,
     seen: Seen,
     is_hurting: bool,
@@ -129,7 +137,7 @@ struct Shown {
     switched_off: Vec<usize>,
     switched_parts: Vec<bool>,
     flashes: u32,
-    hole: Option<f32>,
+    sucks_with: Option<f32>,
 }
 
 pub struct Devices {
@@ -304,6 +312,19 @@ impl Kind {
         of_the_saw().or_else(moved_part).or_else(on_the_root)
     }
 
+    fn world_before_the_late_update(&self, made: &Made, beams: Vec<f32>) -> Option<Vec<Affine3A>> {
+        if let Some(level) = made.level.as_ref().filter(|level| !level.before_they_moved.is_empty()) {
+            let mut places = self.in_the_scene(&level.places);
+            places.extend(self.in_the_scene(&level.before_they_moved));
+            return Some(self.sight.placed.with(&places));
+        }
+        let has_moved = !made.before_it_moved.is_empty() || beams != made.beams;
+        has_moved.then(|| {
+            let before = made.before_it_moved.iter().chain(&made.on_the_root).cloned();
+            self.world(&Made { beams, on_the_root: before.collect(), ..made.clone() })
+        })
+    }
+
     fn world(&self, made: &Made) -> Vec<Affine3A> {
         if let Some(level) = &made.level {
             return self.sight.placed.with(&self.in_the_scene(&level.places));
@@ -329,7 +350,8 @@ impl Kind {
             objects[*node] = above.holding(Local { position, ..objects[*node].own() });
         }
         let mut world: Vec<Affine3A> = objects.iter().map(matrix_of).collect();
-        for (beam, end) in &self.beam_ends {
+        let has_ends = self.beams.is_empty() || !made.beams.is_empty();
+        for (beam, end) in self.beam_ends.iter().filter(|_| has_ends) {
             world[*end].translation = world[*beam].transform_point3(Vec3::Z).into();
         }
         world
@@ -384,6 +406,7 @@ impl Devices {
                 saw: None,
                 seen: kind.sight.begin(&world, self.gravity, &mut self.random),
                 world: vec![],
+                beams: vec![],
                 lines_through: HashMap::new(),
                 is_hurting: false,
                 age: 0.0,
@@ -391,7 +414,7 @@ impl Devices {
                 switched_off: vec![],
                 switched_parts: vec![],
                 flashes: 0,
-                hole: None,
+                sucks_with: None,
             });
             shown.age += seconds;
             shown.is_on =
@@ -409,8 +432,8 @@ impl Devices {
             for what in self.told.remove(&made.id).unwrap_or_default() {
                 kind.hear(shown, &is_on, made.id, &what);
             }
-            (shown.flashes, shown.hole) = (made.flashes, made.hole);
-            if let Some((size, (_, sucks))) = made.hole.zip(kind.hole)
+            (shown.flashes, shown.sucks_with) = (made.flashes, made.sucks_with.or(shown.sucks_with));
+            if let Some((size, (_, sucks))) = made.sucks_with.zip(kind.hole)
                 && let Some(emitter) = shown.seen.emitter(&kind.sight, sucks)
             {
                 emitter.set_emission_rate(size * 200.0);
@@ -423,20 +446,33 @@ impl Devices {
             if let Some(saw) = &made.saw
                 && let Some(particle) = kind.sources.iter().position(|source| *source == saw.particle)
             {
-                for _ in &saw.hits {
-                    shown.seen.spray(&kind.sight, particle, world[particle], 1);
+                let (scale, ..) = world[particle].to_scale_rotation_translation();
+                for (at, turn) in &saw.hits {
+                    let place = Affine3A::from_scale_rotation_translation(scale, *turn, *at);
+                    shown.seen.spray(&kind.sight, particle, place, 1);
                 }
             }
-            shown.seen.step(&kind.sight, &world, seconds, obstacles);
-            (shown.world, shown.is_hurting) = (world, made.is_hurting);
-            let through = made.lines_through.iter().flatten().zip(&kind.bodies);
-            shown.lines_through = through.filter_map(|(place, node)| Some((*node, (*place)?))).collect();
             for lit in lit.iter().filter(|lit| lit.device == made.id) {
-                let place = Affine3A::from_rotation_translation(facing(lit.toward), lit.at);
+                let place = Affine3A::from_rotation_translation(lit.turn, lit.at);
                 for spray in kind.sprays.get(lit.beam).into_iter().flatten() {
                     shown.seen.spray(&kind.sight, spray.node, place, spray.particles);
                 }
             }
+            shown.seen.hang_on(&kind.sight, &kind.bodies, |body| {
+                let speed = (*made.speeds.get(body)?)?;
+                Some(Carrier { at: world[kind.bodies[body]].translation.into(), speed })
+            });
+            let beams = std::mem::replace(&mut shown.beams, made.beams.clone());
+            match kind.world_before_the_late_update(made, beams) {
+                Some(before) => {
+                    shown.seen.step(&kind.sight, &before, seconds, obstacles);
+                    shown.seen.follow(&kind.sight, &world);
+                }
+                None => shown.seen.step(&kind.sight, &world, seconds, obstacles),
+            }
+            (shown.world, shown.is_hurting) = (world, made.is_hurting);
+            let through = made.lines_through.iter().flatten().zip(&kind.bodies);
+            shown.lines_through = through.filter_map(|(place, node)| Some((*node, (*place)?))).collect();
         }
     }
 
@@ -473,7 +509,7 @@ impl Devices {
                 });
                 let hums = kind.sight.hums(&shown.seen, *id, |node| kind.is_shown(node, shown));
                 hums.map(move |(node, mut hum)| {
-                    hum = match shown.hole.filter(|_| kind.holds_the_hole(node)) {
+                    hum = match shown.sucks_with.filter(|_| kind.holds_the_hole(node)) {
                         Some(size) => Hum { tone: Tone { volume: size / 2.0, ..hum.tone }, ..hum },
                         None => hum,
                     };
@@ -509,6 +545,8 @@ impl Devices {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use sf_characters::Source;
     use sf_maps::draw::{Amount, LineLook, Node, OneShots, ParticleSystem, Particles, Scene, Voice};
     use sf_maps::sound::{Bus, SoundId};
@@ -637,6 +675,35 @@ mod tests {
     }
 
     #[test]
+    fn a_saw_throws_a_spark_from_every_cut() {
+        const SPARKS: usize = 41;
+        let system = ParticleSystem { per_second: Amount::Constant(0.0), in_world: true, ..rain() };
+        let scene = Scene {
+            nodes: vec![node(None, true), node(Some(0), true)],
+            particles: vec![Particles { node: 1, system, look: billboard() }],
+            sources: vec![40, SPARKS],
+            ..Scene::default()
+        };
+        let thing = Thing::InHand(43);
+        let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, 0.0);
+        let cuts = [glam::vec3(0.0, 1.0, 2.0), glam::vec3(0.0, -3.0, 4.0)];
+        let saw = Saw {
+            locals: HashMap::new(),
+            particle: SPARKS,
+            voice: 0,
+            volume: 0.0,
+            cutoff: 0.0,
+            hits: cuts.map(|at| (at, glam::Quat::IDENTITY)).into(),
+        };
+        let made = Made { saw: Some(saw), ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) };
+        devices.follow(&[made], &[], 1e-4, &Obstacles::default());
+        let emitter = devices.shown.get_mut(&1).and_then(|own| own.seen.emitter(&devices.kinds[&thing].sight, 1));
+        let sparks: Vec<_> = emitter.expect("the sparks").particles.iter().map(|spark| spark.position).collect();
+        assert_eq!(sparks.len(), cuts.len());
+        assert!(sparks.iter().zip(cuts).all(|(spark, cut)| spark.distance(cut) < 0.01), "{sparks:?}");
+    }
+
+    #[test]
     fn a_black_hole_sucks_in_more_the_larger_it_is() {
         let system = ParticleSystem { per_second: Amount::Constant(500.0), ..rain() };
         let nodes = vec![node(None, true), node(Some(0), true), node(Some(1), true)];
@@ -645,7 +712,7 @@ mod tests {
         let thing = Thing::Made(Source::Effect(14));
         let born_in_a_second = |size: f32| {
             let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
-            let hole = Made { hole: Some(size), ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) };
+            let hole = Made { sucks_with: Some(size), ..Made::new(1, thing, at(vec3(0.0, 0.0, 0.0))) };
             (0..=60).for_each(|_| devices.follow(std::slice::from_ref(&hole), &[], 1.0 / 60.0, &Obstacles::default()));
             let particles = devices.shown.get_mut(&1).and_then(|own| own.seen.emitter(&devices.kinds[&thing].sight, 2));
             particles.expect("the splinters").particles.len()
@@ -724,7 +791,11 @@ mod tests {
         let mut devices =
             Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places(Source::Spawned, &[vec![0, 2]]);
         let hung = |away: f32| at(vec3(0.0, 0.0, away));
-        let level = LevelNow { places: [(0, hung(-8.0)), (1, hung(-3.0))].into(), switched: [(1, false)].into() };
+        let level = LevelNow {
+            places: [(0, hung(-8.0)), (1, hung(-3.0))].into(),
+            before_they_moved: HashMap::new(),
+            switched: [(1, false)].into(),
+        };
         devices.follow(
             &[Made { level: Some(level), ..Made::new(1, thing, hung(-8.0)) }],
             &[],

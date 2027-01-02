@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{CharacterPart, Result};
-use sf_physics::math::Quat;
+use sf_physics::math::{Quat, Vec3};
 use sf_physics::{Push, Scene};
 use sf_stage::{Wobble, WobbleRotation};
 
@@ -15,6 +15,10 @@ use crate::{FromScript, read};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Wings {
     pub root: usize,
+    #[serde(skip)]
+    pub at: Option<Vec3>,
+    #[serde(skip)]
+    pub was_at: Option<Vec3>,
     pub on_the_head: Option<usize>,
     pub add_force_by_wobble: AddForceByWobble,
     pub wobble: Wobble,
@@ -51,6 +55,10 @@ impl FromScript for WobbleRotation {
 }
 
 impl Wings {
+    pub(crate) fn late_update(&mut self, torso: Vec3) {
+        self.was_at = self.at.replace(torso);
+    }
+
     pub(crate) fn read(parts: &[CharacterPart]) -> Result<Self> {
         fn first<S: FromScript>(parts: &[CharacterPart]) -> Result<Option<S>> {
             parts.iter().find_map(|part| read::<S>(part).transpose()).transpose()
@@ -64,6 +72,8 @@ impl Wings {
         });
         Ok(Self {
             root,
+            at: None,
+            was_at: None,
             on_the_head: parts.iter().position(is_on_the_head),
             wobble_rotations: wobble_rotations.collect::<Result<_>>()?,
             add_force_by_wobble: first(parts)?.unwrap_or_default(),

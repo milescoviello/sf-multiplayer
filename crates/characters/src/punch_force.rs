@@ -89,11 +89,13 @@ impl PunchForce {
         self.effect_cd += seconds;
     }
 
-    pub(crate) fn set_punch(fighter: &mut Fighter, body: BodyId) {
+    pub(crate) fn set_punch(fighter: &mut Fighter, scene: &Scene, body: BodyId) {
         let Some(own) = fighter.punch_force_of(body) else { return };
         (own.me_counter, own.has_hit_ground_yet) = (0.0, false);
         fighter.fighting.attacked_targets.clear();
         fighter.fighting.attacked_non_target_rigs.clear();
+        let at = scene.place_of_the_object(body).position;
+        fighter.events.push(Event::Swung { at, toward: fighter.aim.forward });
     }
 
     pub(crate) fn on_collision_enter(brawl: &mut Brawl, stage: &mut Stage, collision: &Collision) {

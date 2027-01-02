@@ -14,6 +14,10 @@ pub struct FollowTransform {
 }
 
 impl Script for FollowTransform {
+    fn moves_late(&self, own: usize) -> Option<usize> {
+        Some(own)
+    }
+
     fn late_update(&mut self, moment: &mut Moment) {
         let there = moment.position(self.target) * self.multiplier;
         if self.local {

@@ -169,6 +169,7 @@ pub struct Level {
     pub drawn_when_awake: BTreeMap<(usize, usize), f32>,
     pub snake_draws_from: Option<UnityRandom>,
     pub(crate) distances_to_hit: BTreeMap<usize, f32>,
+    places_before_the_late_update: Vec<(usize, Local)>,
     wobbles: BTreeMap<usize, f32>,
     triggers: Arc<[usize]>,
     leaving: Vec<usize>,
@@ -268,6 +269,7 @@ impl Level {
             drawn_when_awake: BTreeMap::new(),
             snake_draws_from: None,
             distances_to_hit: BTreeMap::new(),
+            places_before_the_late_update: vec![],
             wobbles: BTreeMap::new(),
             triggers: triggers(tree),
             leaving: vec![],
@@ -297,7 +299,16 @@ impl Level {
         (0..self.tree.nodes.len()).filter(|node| self.tree.nodes[*node].parent.is_none()).collect()
     }
 
+    /// The engine begins to move the particles before the scripts run their `LateUpdate`, so they come out where things
+    /// were until then.
+    pub fn places_before_the_late_update(&self) -> &[(usize, Local)] {
+        &self.places_before_the_late_update
+    }
+
     pub fn late_update(&mut self, stage: &mut Stage, seconds: f32) {
+        for (node, before) in &mut self.places_before_the_late_update {
+            *before = local(&self.tree.nodes[*node]);
+        }
         self.run(stage, seconds, |script, moment| script.late_update(moment));
     }
 
@@ -471,10 +482,17 @@ impl Level {
     fn add_script(&mut self, node: usize, script: Box<dyn Script>) {
         self.joined += 1;
         let index = self.scripts.len();
+        self.note_what_moves_late(node, &*script);
         self.orders.push((0, 0));
         self.join(index);
         self.scripts_at[node].push(index);
         self.scripts.push((node, Some(script)));
+    }
+
+    fn note_what_moves_late(&mut self, node: usize, script: &dyn Script) {
+        if let Some(moved) = script.moves_late(node) {
+            self.places_before_the_late_update.push((moved, local(&self.tree.nodes[moved])));
+        }
     }
 
     fn join(&mut self, script: usize) {
@@ -698,6 +716,7 @@ impl Level {
                     self.orders.push((execution_order(&part), file_order));
                     self.join(index);
                     self.scripts_at[node].push(index);
+                    self.note_what_moves_late(node, &*script);
                     self.scripts.push((node, Some(script)));
                     self.note_if_it_waits(index);
                 }

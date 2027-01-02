@@ -129,6 +129,7 @@ pub struct Game {
     pub stopped_clock: Option<i64>,
     pub play_test: Option<PlayTest>,
     unfinished_seconds: Option<f32>,
+    has_ended_the_last_frame: bool,
     pub clock: TimeManager,
 }
 
@@ -220,6 +221,7 @@ impl Game {
             stopped_clock: None,
             play_test: None,
             unfinished_seconds: None,
+            has_ended_the_last_frame: false,
             clock: TimeManager::new(files.pack.physics.step_seconds),
             files,
         })
@@ -260,8 +262,8 @@ impl Game {
     }
 
     pub fn fixed_update(&mut self, passed: &Passed) {
-        self.forget_the_last_frame();
-        self.end_of_frame();
+        self.end_the_last_frame();
+        self.has_ended_the_last_frame = false;
         self.manager.routines_to_resume = self.manager.routines.len();
         self.realtime += f64::from(passed.realtime_seconds);
         self.realtime_seconds = passed.realtime_seconds;
@@ -271,6 +273,14 @@ impl Game {
         self.pass_the_fixed_steps(passed);
         self.unscaled_seconds = passed.unscaled_seconds;
         self.chat.field.on_update_selected(self.realtime as f32);
+    }
+
+    /// What happens at the end of a frame is not drawn before the next one.
+    pub(crate) fn end_the_last_frame(&mut self) {
+        if !std::mem::replace(&mut self.has_ended_the_last_frame, true) {
+            self.forget_the_last_frame();
+            self.end_of_frame();
+        }
     }
 
     fn forget_the_last_frame(&mut self) {

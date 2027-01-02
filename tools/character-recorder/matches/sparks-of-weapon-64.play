@@ -1,0 +1,17 @@
+match
+particles
+steps 390
+pictures 108 120 138
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 20 0 move -1 0
+at 50 0 move 0 0
+at 60 0 aim 1 0.05
+at 60 1 aim -1 0
+at 90 0 take 64
+at 104 0 press punch
+at 124 0 release punch
