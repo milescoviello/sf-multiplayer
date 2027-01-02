@@ -3,7 +3,7 @@ use sf_maps::{CharacterPart, Node, Part, Result, Shape, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
 
-use crate::anatomy::{body_part, random_durations_below};
+use crate::anatomy::{awake_below, body_part, random_durations};
 use crate::saw::Saw;
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
@@ -35,7 +35,6 @@ pub struct Armament {
     pub shot: Option<Shot>,
     pub draws_when_a_shot_awakes: usize,
     pub saw: Option<Saw>,
-    pub durations_of_what_it_needs: Vec<f32>,
     pub durations_of_its_parts: Vec<f32>,
 }
 
@@ -100,10 +99,9 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         own
     });
     let saw = Saw::of(parts, &settings.needed_objects)?;
-    let needed = settings.needed_objects.iter().map(|needed| random_durations_below(parts, *needed, |_| true));
-    let durations_of_what_it_needs = needed.collect::<Result<Vec<_>>>()?.concat();
     let events = events(parts, weapon)?;
-    let durations_of_its_parts = random_durations_below(parts, weapon, |part| !events.has_part(part))?;
+    let its_parts = awake_below(parts, weapon).filter(|part| !events.has_part(*part));
+    let durations_of_its_parts = random_durations(its_parts.map(|part| &parts[part]))?;
     let punch_forces = kept.iter().enumerate();
     let punch_forces = punch_forces
         .filter_map(|(node, part)| read::<PunchForce>(&parts[*part]).transpose().map(|own| Ok((node, own?))));
@@ -129,7 +127,6 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         shot: None,
         draws_when_a_shot_awakes: 0,
         saw,
-        durations_of_what_it_needs,
         durations_of_its_parts,
         body_part: read(part)?,
     })

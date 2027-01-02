@@ -42,6 +42,7 @@ fn saw() -> Saw {
         spin_start_curve: Curve { keys: vec![] },
         volume: 0.0,
         cutoff: 0.0,
+        spikes: vec![],
     }
 }
 

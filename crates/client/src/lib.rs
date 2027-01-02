@@ -42,6 +42,7 @@ pub mod laser_audio_handler;
 pub mod letters;
 pub mod level_editor;
 pub mod line;
+pub mod lines_of_weapons;
 pub mod link;
 pub mod loading_screen;
 pub mod loading_screen_manager;

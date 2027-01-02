@@ -152,13 +152,10 @@ impl Weapon {
             WeaponPart::invoke(&mut held.parts, &armament.events.swing_event, frame, random);
             (held.can_shoot, held.since_shot) = (false, counter);
         }
-        let mut draw_once = |durations: &[f32]| {
-            for longest in durations.iter().filter(|_| !held.is_awake) {
-                random.between(0.0, *longest);
-            }
-        };
-        draw_once(&armament.durations_of_what_it_needs);
-        draw_once(&armament.durations_of_its_parts);
+        held.saw.iter_mut().flat_map(|saw| &mut saw.spikes).for_each(|spike| spike.on_enable(frame, random));
+        for longest in armament.durations_of_its_parts.iter().filter(|_| !held.is_awake) {
+            random.between(0.0, *longest);
+        }
         held.parts.iter_mut().for_each(|part| part.awake(random));
         Held {
             is_awake: true,

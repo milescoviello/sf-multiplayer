@@ -24,6 +24,13 @@ pub type Limbs = [Object; Limb::ALL.len()];
 pub const OF_A_LEVEL: u64 = 1 << 61;
 
 #[derive(Clone, Copy, Debug)]
+pub struct Lying {
+    pub model: Model,
+    pub place: Affine3A,
+    pub place_of_lines: Affine3A,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Seat {
     pub slot: u8,
     pub fighter: usize,
@@ -117,11 +124,15 @@ impl<'a> Fight<'a> {
         scene.parents.get(&body).unwrap_or(&world).holding(own)
     }
 
-    pub fn limbs(&self, slot: u8) -> Option<Limbs> {
-        let bodies = &self.fighter(slot)?.bodies;
+    /// The lines of a fighter are laid in `Update`, and the hand goes to a weapon in a coroutine after that.
+    pub fn limbs_when_the_lines_are_laid(&self, slot: u8) -> Option<Limbs> {
+        let fighter = self.fighter(slot)?;
         let Anatomy { tree, nodes, .. } = &self.brawl.anatomy;
-        let limb = |limb: usize| self.object(bodies[limb], local(&tree.nodes[nodes[limb]]).scale);
-        Some(Limb::ALL.map(|own| limb(own as usize)))
+        Some(Limb::ALL.map(|limb| {
+            let (body, scale) = (fighter.bodies[limb as usize], local(&tree.nodes[nodes[limb as usize]]).scale);
+            let before = fighter.hand_before_the_grab.filter(|_| limb == Limb::RightHand);
+            before.map_or_else(|| self.object(body, scale), |before| Object::alone(&before).with_scale(scale))
+        }))
     }
 
     pub fn is_hurt(&self, slot: u8) -> bool {
@@ -195,10 +206,15 @@ impl<'a> Fight<'a> {
             let nodes = self.brawl.device_tree(device.source).map_or(&[][..], |tree| &tree.nodes);
             let has_body = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::Body(_)));
             let place = |body: &Option<BodyId>| body.map(|body| self.stage.scene.place_of_the_object(body));
-            let bodies = nodes.iter().zip(device.bodies()).filter(|(node, _)| has_body(node));
+            let bodies = nodes.iter().zip(device.bodies()).filter(|(node, _)| has_body(node)).map(|(_, body)| *body);
+            let object = |body: BodyId| self.object(body, ONE);
+            let before = device.level.scale_before_it_shrank();
+            let before =
+                before.map(|scale| move |body: BodyId| object(body).with_the_root_scaled(scale).place().position);
             let root = device.bodies().first().and_then(place).unwrap_or_else(|| device.root());
             Made {
-                bodies: bodies.map(|(_, body)| body.map(|body| self.object(body, ONE))).collect(),
+                lines_through: before.map(|before| bodies.clone().map(|body| Some(drawn(before(body?)))).collect()),
+                bodies: bodies.map(|body| body.map(object)).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),
                 hole: device.size_of_the_hole(),
@@ -349,13 +365,19 @@ impl<'a> Fight<'a> {
         })
     }
 
-    pub fn lying(&self) -> impl Iterator<Item = (BodyId, Model, Affine3A)> {
+    pub fn lying(&self) -> impl Iterator<Item = (BodyId, Lying)> {
         let loose = self.brawl.loose.values().filter(|own| own.rotor().is_none() || own.paper.is_some());
-        let loose = loose.map(|own| (Model::Dropped(own.weapon as u8), own.body, own.scale()));
-        let empties = self.brawl.empties.iter().map(|(body, own)| (Model::Held(own.weapon as u8), *body, own.scale()));
-        loose
-            .chain(empties)
-            .map(|(model, body, scale)| (body, model, self.place_of(body) * Affine3A::from_scale(drawn(scale))))
+        let loose =
+            loose.map(|own| (Model::Dropped(own.weapon as u8), own.body, own.scale(), own.scale_before_it_shrank()));
+        let empties = self
+            .brawl
+            .empties
+            .iter()
+            .map(|(body, own)| (Model::Held(own.weapon as u8), *body, own.scale(), own.scale_before_it_shrank()));
+        loose.chain(empties).map(|(model, body, scale, before)| {
+            let place = |scale| self.place_of(body) * Affine3A::from_scale(drawn(scale));
+            (body, Lying { model, place: place(scale), place_of_lines: place(before.unwrap_or(scale)) })
+        })
     }
 
     pub fn places_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Object> {

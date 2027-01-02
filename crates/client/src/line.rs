@@ -42,7 +42,7 @@ struct LineData {
 
 struct Strip<'a> {
     camera: &'a CameraMatrices,
-    corners: Vec<Vec2>,
+    corners: Vec<Vec3>,
     across: Vec<f32>,
 }
 
@@ -195,8 +195,7 @@ fn angle([x, y]: Pair) -> f32 {
 
 impl Strip<'_> {
     fn add(&mut self, [x, y]: Pair, depth: f32, across: f32) {
-        let [up, along] = [1, 2].map(|row| through(&self.camera.world_from_camera, [x, y, depth], row));
-        self.corners.push(Vec2::new(along, up));
+        self.corners.push([0, 1, 2].map(|row| through(&self.camera.world_from_camera, [x, y, depth], row)).into());
         self.across.push(across);
     }
 
@@ -304,8 +303,7 @@ impl Line<'_> {
         let triangles = (2..corners.len() as u32).map(facing_one_way).collect();
         let low = self.points.iter().copied().fold(Vec3::INFINITY, Vec3::min);
         let high = self.points.iter().copied().fold(Vec3::NEG_INFINITY, Vec3::max);
-        let middle = (low + high) / 2.0;
-        Outline { corners, places_in_the_texture, triangles, middle: Vec2::new(middle.z, middle.y) }
+        Outline { corners, places_in_the_texture, triangles, middle: (low + high) / 2.0 }
     }
 }
 #[cfg(test)]
@@ -320,9 +318,14 @@ mod tests {
         View::default().camera_matrices()
     }
 
+    fn seen(outline: &Outline) -> Vec<Vec2> {
+        outline.corners.iter().map(|corner| Vec2::new(corner.z, corner.y)).collect()
+    }
+
     fn turned_areas(outline: &Outline) -> impl Iterator<Item = f32> {
-        outline.triangles.iter().map(|triangle| {
-            let [a, b, c] = triangle.map(|corner| outline.corners[corner as usize]);
+        let corners = seen(outline);
+        outline.triangles.iter().map(move |triangle| {
+            let [a, b, c] = triangle.map(|corner| corners[corner as usize]);
             (b - a).perp_dot(c - a) / 2.0
         })
     }
@@ -336,7 +339,7 @@ mod tests {
     }
 
     fn reach(outline: &Outline, toward: Vec2) -> f32 {
-        outline.corners.iter().map(|corner| corner.dot(toward)).fold(f32::MIN, f32::max)
+        seen(outline).iter().map(|corner| corner.dot(toward)).fold(f32::MIN, f32::max)
     }
 
     #[test]
@@ -371,7 +374,7 @@ mod tests {
         let (sharp, smooth) = (bent(0), bent(8));
         assert!((reach(&sharp, Vec2::new(1.0, -1.0)) - 5.0).abs() < 1e-4, "a miter reaches the outer corner");
         let inside = Vec2::new(3.5, 0.5);
-        let farthest = smooth.corners.iter().map(|corner| corner.distance(inside)).filter(|away| *away < 1.5);
+        let farthest = seen(&smooth).into_iter().map(|corner| corner.distance(inside)).filter(|away| *away < 1.5);
         assert!((farthest.fold(0.0, f32::max) - 1.0).abs() < 1e-4, "the rim lies one width around the inner corner");
     }
 
@@ -398,7 +401,9 @@ mod tests {
         assert!(outline(3).corners.iter().all(|corner| corner.is_finite()));
         let sharp = outline(0);
         assert!((reach(&sharp, Vec2::Y) - 1.0).abs() < 1e-5);
-        let before_the_depth = sharp.corners.iter().filter(|corner| (corner.x - 3.0).abs() < 0.1);
+        let in_the_depth = sharp.corners.iter().filter(|corner| (corner.x - 1.0).abs() < 1e-5);
+        assert!(in_the_depth.clone().count() > 1 && in_the_depth.clone().all(|corner| (corner.z - 3.0).abs() < 1e-5));
+        let before_the_depth = sharp.corners.iter().filter(|corner| (corner.z - 3.0).abs() < 0.1);
         let widest = before_the_depth.map(|corner| corner.y.abs()).fold(0.0, f32::max);
         assert!((widest - 0.25).abs() < 1e-3, "{widest}");
     }

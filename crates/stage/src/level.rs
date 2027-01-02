@@ -160,6 +160,7 @@ pub struct Level {
     orders: Vec<(i32, i64)>,
     turns: BTreeMap<Turn, usize>,
     shrinking: BTreeSet<usize>,
+    scale_before_it_shrank: Option<Vec3>,
     updates_left: VecDeque<usize>,
     wait_for_the_end_of_the_frame: Vec<usize>,
     pub(crate) is_loading_a_scene: bool,
@@ -258,6 +259,7 @@ impl Level {
             orders: vec![],
             turns: BTreeMap::new(),
             shrinking: BTreeSet::new(),
+            scale_before_it_shrank: None,
             updates_left: VecDeque::new(),
             wait_for_the_end_of_the_frame: vec![],
             is_loading_a_scene: false,
@@ -430,6 +432,10 @@ impl Level {
         self.shrinking.insert(self.scripts.len());
         let scale = vector(self.tree.nodes[node].scale);
         self.add_script(node, Box::new(ShrinkOverTime::default().started_at(scale)));
+    }
+
+    pub fn scale_before_it_shrank(&self) -> Option<Vec3> {
+        self.scale_before_it_shrank
     }
 
     pub fn is_shrinking(&self) -> bool {
@@ -612,6 +618,7 @@ impl Level {
     }
 
     pub fn go_on_shrinking(&mut self, stage: &mut Stage, seconds: f32) {
+        self.scale_before_it_shrank = self.is_shrinking().then(|| vector(self.tree.nodes[0].scale));
         for index in self.in_turn(|script| self.shrinking.contains(script)) {
             self.run_one(stage, index, seconds, &|script, moment| script.update(moment));
         }

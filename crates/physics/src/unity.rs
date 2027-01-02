@@ -129,6 +129,15 @@ impl Object {
     }
 
     #[must_use]
+    pub fn with_the_root_scaled(&self, scale: Vec3) -> Self {
+        let mut scaled = self.clone();
+        if let Some(root) = scaled.own_and_parents.last_mut() {
+            root.scale = scale;
+        }
+        scaled
+    }
+
+    #[must_use]
     pub fn holding_at(&self, place: &Transform, scale: Vec3) -> Self {
         self.holding(self.local(place, scale))
     }

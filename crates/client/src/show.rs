@@ -5,7 +5,8 @@ use std::sync::Arc;
 use glam::{Affine3A, Quat, Vec3};
 use sf_characters::{Burst, Event, Source};
 use sf_maps::draw::{Art, Voice};
-use sf_stage::Frame;
+use sf_physics::math::vec3;
+use sf_stage::{Frame, ShrinkOverTime};
 
 use crate::announcer::Announcer;
 use crate::board::Board;
@@ -14,11 +15,12 @@ use crate::boss_bars::BossBars;
 use crate::count_downs::CountDowns;
 use crate::devices::{Devices, Lit, things};
 use crate::fade_sprite::FadeSprite;
-use crate::fight::{Fight, SawHit, drawn};
+use crate::fight::{Fight, Lying, SawHit, drawn};
 use crate::figure::in_hand;
 use crate::flame_audio_handler::FlameAudioHandler;
 use crate::gestures::{Gesture, Gestures};
 use crate::ghost_platform_sound::GhostPlatformSound;
+use crate::lines_of_weapons::LinesOfWeapons;
 use crate::map_sounds::{hum_of, source_of, taken_from};
 use crate::mixer::Origin;
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
@@ -35,6 +37,7 @@ pub struct Props {
     pub materials: Vec<usize>,
     pub shots: Shots,
     pub devices: Devices,
+    pub lines_of_weapons: LinesOfWeapons,
     pub gestures: Gestures,
     pub announcer: Option<Announcer>,
     pub talk: Option<Talk>,
@@ -101,6 +104,7 @@ impl Props {
             materials: art.player_materials()?,
             gestures: Gestures::new(&character, devices.sparks, gravity),
             devices,
+            lines_of_weapons: LinesOfWeapons::new(&held, &dropped),
             shots: drawn,
             announcer: Some(Announcer::new(art)?),
             talk: Some(Talk::new(art)?),
@@ -117,7 +121,24 @@ impl Props {
 
 struct FadingCopy {
     player: Player,
-    whole_for_frames: u8,
+    hangs_from: Vec3,
+    head: Vec3,
+    shrinks: Option<ShrinkOverTime>,
+}
+
+impl FadingCopy {
+    /// The lines of a copy stay where they are: they go from place to place in the world, whatever size the copy has.
+    fn update(&mut self, seconds: f32) -> bool {
+        if let Some(shrinks) = &mut self.shrinks {
+            let size = shrinks.shrink(vec3(1.0, 1.0, 1.0), seconds).x;
+            self.player.head = self.hangs_from + (self.head - self.hangs_from) * size;
+            self.player.size_of_the_head = size;
+            if shrinks.is_gone() {
+                return false;
+            }
+        }
+        self.player.fade_sprite.update(seconds)
+    }
 }
 
 pub struct Show {
@@ -169,9 +190,18 @@ impl Show {
     }
 
     /// A copy of a fighter has the lines that were drawn last, as the script that sets them runs later in the frame.
-    pub fn leave_a_trail(&mut self, slot: u8, whole_for_frames: u8) {
-        let player = self.drawn_last.get(&slot).cloned();
-        self.copies.extend(player.map(|player| FadingCopy { player, whole_for_frames }));
+    pub fn leave_a_trail(&mut self, fight: &Fight, slot: u8) {
+        let player = self.drawn_last.get(&slot).cloned().zip(fight.fighter(slot));
+        self.copies.extend(player.map(|(player, fighter)| {
+            let (hangs_from, head) = (drawn(fighter.holder.place().position), player.head);
+            FadingCopy { player, hangs_from, head, shrinks: None }
+        }));
+    }
+
+    pub fn shrink_the_copies(&mut self) {
+        for copy in &mut self.copies {
+            copy.shrinks.get_or_insert_default();
+        }
     }
 
     pub fn remember_who_is_drawn(&mut self, fight: &Fight) {
@@ -180,11 +210,7 @@ impl Show {
     }
 
     fn fade_the_copies(&mut self, seconds: f32) {
-        self.copies.retain_mut(|FadingCopy { player, whole_for_frames }| {
-            let Some(left) = whole_for_frames.checked_sub(1) else { return player.fade_sprite.update(seconds) };
-            *whole_for_frames = left;
-            true
-        });
+        self.copies.retain_mut(|copy| copy.update(seconds));
     }
 
     pub fn tell(&mut self, fight: &Fight, slot: u8, event: &Event) {
@@ -194,7 +220,7 @@ impl Show {
                 fight.slot_of(*target).into_iter().for_each(|slot| self.block(fight, slot));
             }
             Event::PlayedOneShot(played) => self.sound(slot, Noise::OneShot(*played)),
-            Event::LeftATrail => self.leave_a_trail(slot, 1),
+            Event::LeftATrail => self.leave_a_trail(fight, slot),
             Event::SawHit { at, normal } => {
                 self.saw_hits.push(SawHit { slot, at: drawn(*at), normal: drawn(*normal) });
             }
@@ -295,7 +321,7 @@ impl Show {
         self.heads = fight.seats.iter().filter_map(|seat| Some((seat.slot, fight.head(seat.slot)?))).collect();
     }
 
-    pub fn loose(&self, lying: impl Iterator<Item = (Model, Affine3A)>) -> Loose<'_> {
+    pub fn loose(&self, lying: impl Iterator<Item = Lying>) -> Loose<'_> {
         let Props { shots, devices, gestures, announcer, talk, bombs, count_downs, boss_bars, shields, .. } =
             &self.props;
         let texts = announcer.iter().map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
@@ -304,10 +330,19 @@ impl Show {
         let texts = boss_bars.iter().flat_map(BossBars::sheets).chain(texts);
         let sheets = shields.iter().flat_map(Shields::sheets).chain(texts);
         let crown = self.crown_at.map(|at| (Model::Crown, Affine3A { translation: at.into(), ..self.props.crown }));
+        let lying: Vec<_> = lying.collect();
+        let strings = lying.iter().flat_map(|own| self.props.lines_of_weapons.strokes(own.model, own.place_of_lines));
+        let strings = strings.collect::<Vec<_>>();
         Loose {
-            models: lying.chain(shots.models()).chain(devices.models()).chain(crown).collect(),
+            models: lying
+                .iter()
+                .map(|own| (own.model, own.place))
+                .chain(shots.models())
+                .chain(devices.models())
+                .chain(crown)
+                .collect(),
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
-            ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
+            ribbons: shots.ribbons().chain(devices.ribbons()).chain(strings).collect(),
             sheets: sheets.collect(),
             menu: Arc::default(),
             noise: None,
@@ -321,13 +356,49 @@ impl Show {
 
     fn player(&self, fight: &Fight, slot: u8) -> Option<Player> {
         Some(Player {
-            limbs: fight.limbs(slot)?,
+            limbs: fight.limbs_when_the_lines_are_laid(slot)?,
             head: fight.head(slot)?,
             color: self.color(slot),
             color_of_the_head: self.color(slot),
             material: self.props.materials[usize::from(slot) % self.props.materials.len()],
             is_hurt: fight.is_hurt(slot),
+            size_of_the_head: 1.0,
             fade_sprite: FadeSprite { alpha: 1.0 },
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+    use sf_characters::Limb;
+    use sf_physics::unity::Object;
+    use sf_stage::ShrinkOverTime;
+
+    use super::FadingCopy;
+    use crate::fade_sprite::FadeSprite;
+    use crate::render::Player;
+
+    #[test]
+    fn the_head_of_a_copy_shrinks_toward_its_root_when_the_round_is_over() {
+        let head = Vec3::new(0.0, 4.0, 2.0);
+        let player = Player {
+            limbs: std::array::from_fn::<_, { Limb::ALL.len() }, _>(|_| Object::world()),
+            head,
+            size_of_the_head: 1.0,
+            color: [1.0; 4],
+            color_of_the_head: [1.0; 4],
+            material: 0,
+            is_hurt: false,
+            fade_sprite: FadeSprite { alpha: 1.0 },
+        };
+        let mut copy = FadingCopy { player, hangs_from: Vec3::new(0.0, 8.0, 0.0), head, shrinks: None };
+        assert!(copy.update(0.125));
+        assert_eq!((copy.player.head, copy.player.size_of_the_head), (head, 1.0));
+        copy.shrinks = Some(ShrinkOverTime::default());
+        assert!(copy.update(0.25));
+        assert_eq!((copy.player.head, copy.player.size_of_the_head), (Vec3::new(0.0, 5.0, 1.5), 0.75));
+        assert_eq!(copy.player.fade_sprite.alpha, 0.25);
+        assert!(!copy.update(0.125 + 0.015_625));
     }
 }

@@ -273,4 +273,5 @@ fn what_shrinks_starts_from_its_size_before_the_frame_ends() {
     level.tree.nodes[0].scale = [3.0; 3];
     level.go_on_shrinking(&mut stage, 0.25);
     assert_eq!(level.tree.nodes[0].scale, [0.75; 3]);
+    assert_eq!(level.scale_before_it_shrank(), Some(vec3(3.0, 3.0, 3.0)));
 }

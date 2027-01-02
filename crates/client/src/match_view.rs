@@ -7,7 +7,7 @@ use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening as Heard, MapSound};
 
 use crate::announcer::Announcer;
-use crate::fight::{Fight, OF_A_LEVEL, drawn, flat};
+use crate::fight::{Fight, Lying, OF_A_LEVEL, drawn, flat};
 use crate::gestures::Gesture;
 use crate::map_sounds::{MapSounds, OneShotOnTheMap};
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
@@ -252,8 +252,12 @@ impl MatchView {
             Happening::ReadyUp | Happening::MatchEnds { .. } => None,
             Happening::LeftATrail { player } => {
                 if let Some(slot) = Fight::of(game).slot_of(player) {
-                    self.show.leave_a_trail(slot, 0);
+                    self.show.leave_a_trail(&Fight::of(game), slot);
                 }
+                None
+            }
+            Happening::WhatGoesWithTheLevelShrinks => {
+                self.show.shrink_the_copies();
                 None
             }
         }
@@ -398,9 +402,10 @@ impl MatchView {
     pub fn loose(&self, game: &Game) -> Loose<'_> {
         let fight = Fight::of(game);
         let paper_of = |body| game.brawl.loose.get(&body).and_then(|own| own.paper);
-        let lying = fight
-            .lying()
-            .map(|(body, model, place)| (paper_of(body).map_or(model, |paper| Model::Present(paper as u8)), place));
+        let lying = fight.lying().map(|(body, own)| Lying {
+            model: paper_of(body).map_or(own.model, |paper| Model::Present(paper as u8)),
+            ..own
+        });
         self.show.loose(lying)
     }
 

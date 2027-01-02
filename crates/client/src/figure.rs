@@ -35,10 +35,10 @@ pub struct Figure {
 
 #[derive(Default)]
 pub struct Outline {
-    pub corners: Vec<Vec2>,
+    pub corners: Vec<Vec3>,
     pub places_in_the_texture: Vec<Vec2>,
     pub triangles: Vec<[u32; 3]>,
-    pub middle: Vec2,
+    pub middle: Vec3,
 }
 
 fn named(scene: &Scene, name: &str) -> Option<usize> {

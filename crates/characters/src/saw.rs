@@ -8,8 +8,9 @@ use sf_physics::script::{clamp, turn_turn};
 use sf_physics::unity::{Local, Object, stored_rotation};
 use sf_stage::{Added, Stage};
 
-use super::anatomy::Limb;
+use super::anatomy::{Limb, awake_below};
 use super::armory::tree;
+use super::weapon_events::{CalledPart, WeaponPart};
 use super::{FromScript, Spin, read};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -32,6 +33,7 @@ pub struct Saw {
     pub spin_start_curve: Curve,
     pub volume: f32,
     pub cutoff: f32,
+    pub spikes: Vec<CalledPart>,
 }
 
 #[derive(Clone, Debug)]
@@ -45,6 +47,7 @@ pub struct SawState {
     pub spin_delay: f32,
     pub particle: Option<Local>,
     pub hangs: Object,
+    pub(crate) spikes: Vec<WeaponPart>,
     shell: Tree,
     shell_root: usize,
     added: Option<Added>,
@@ -65,6 +68,7 @@ impl SawState {
             spin_started: f32::from(saw.spin_seconds_to_start == 0.0),
             spin_delay: saw.spin_seconds_before_starting,
             particle: None,
+            spikes: saw.spikes.iter().map(WeaponPart::new).collect(),
         }
     }
 
@@ -82,6 +86,7 @@ impl SawState {
     }
 
     pub(crate) fn switch_off(&mut self, stage: &mut Stage, holder: &Object) {
+        self.spikes.iter_mut().for_each(WeaponPart::on_disable);
         if let Some(mut added) = self.added.take() {
             stage.set_active(&mut self.shell, Some(holder.pose()), &mut added, (self.shell_root, false));
         }
@@ -139,6 +144,9 @@ pub fn object_for(anatomy: &crate::Anatomy, saw: &Saw, state: &SawState, node: u
     }
     let mut object = state.hangs.clone();
     for (node, mut own) in chain.into_iter().rev() {
+        if let Some(spike) = state.spikes.iter().find(|spike| spike.part == node) {
+            own.scale = spike.scale;
+        }
         if node == saw.spin {
             own.rotation = stored_rotation(turn_turn(own.rotation, state.spin));
         }
@@ -201,6 +209,7 @@ impl Saw {
             spin_start_curve: spin_values.curve("startCurve")?.clone(),
             volume: audio.volume,
             cutoff: audio.cutoff,
+            spikes: CalledPart::animated(parts, awake_below(parts, root))?,
         }))
     }
 
