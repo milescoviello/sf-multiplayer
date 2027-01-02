@@ -42,6 +42,7 @@ pub struct TmpInputField {
     pub clipboard: String,
     pub letters_of_the_font: BTreeSet<char>,
     pub events: Vec<KeyEvent>,
+    pub on_focus_select_all: bool,
     is_selected: bool,
     allow_input: bool,
     should_activate_next_update: bool,
@@ -116,7 +117,14 @@ impl TmpInputField {
         self.anchored_x = 0.0;
     }
 
+    pub fn activate(&mut self) {
+        self.should_activate_next_update = true;
+    }
+
     fn activate_input_field_internal(&mut self) {
+        if self.on_focus_select_all {
+            self.select_all();
+        }
         (self.is_selected, self.allow_input, self.was_canceled) = (true, true, false);
         self.original_text.clone_from(&self.text);
         self.set_caret_visible();

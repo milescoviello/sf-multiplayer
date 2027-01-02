@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: the level editor opens in the client
+
+- EDITOR in the menu of the client without Unity opens the game's level editor: place, move, turn and delete things
+  and weapons, choose a theme, save, load and delete levels, with its sounds. It saves the same files as the game, and
+  the two open each other's levels. In recorded visits every picture of the tools, themes, dialogs and lists is the same
+  as in the game. PLAY does not try the level out yet (issue 910).
+
 ## 2027-01-01: bots whose blocks hold, and whose punches go around yours
 
 - The game compares a block with the direction the attacker aims in when the fist arrives, not with where they stand. Bots now turn

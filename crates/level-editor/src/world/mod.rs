@@ -1,33 +1,38 @@
 mod box_cast;
+mod matrices;
 mod scene;
+mod seen;
 mod sight;
 
 use std::collections::HashMap;
+use std::io;
 use std::rc::Rc;
 
 use sf_maps::Joint;
-use sf_maps::assets::{Asset, AssetPart, Assets, Placed};
+use sf_maps::assets::{Asset, AssetPart, Assets, EditorScene, Placed};
 use sf_physics::Form;
 use sf_physics::casts::{self, Hit};
-use sf_physics::math::{Quat, Vec3, vec3};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, Outline, form, place_in_world};
 
 use crate::editor_system_ui::BackToTheGame;
-use crate::scene::{Bounds, BoxCollider, Component, Level, Picture, PropSpecialBehaviour, Thing};
+use crate::laser_special_behaviour::{FARTHEST, LaserSpecialBehaviour, Shines};
+use crate::scene::{Bounds, BoxCollider, Component, Level, Picture, PropSpecialBehaviour, Scene as _, Thing};
 use crate::spike_rotate_from_normal::SpikeRotateFromNormal;
 
-pub use sight::Camera;
+pub use seen::{Photograph, Seen};
+pub use sight::{Camera, Eye};
 
 const ONE: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 const ANY_DISTANCE: f32 = f32::MAX;
+const LASER: &str = "LaserSpecialBehaviour";
 
 pub trait Outside {
     fn take_local_control(&mut self, thing: Thing);
     fn init_ground_weapon_that_stays(&mut self, thing: Thing);
     fn init_network_index(&mut self, thing: Thing, index: u16);
-    fn photograph(&mut self, camera: Thing) -> Picture;
-    fn get_pixel_bilinear(&self, picture: Picture, u: f32, v: f32) -> [f32; 4];
-    fn encode_to_png(&mut self, size: [i32; 2], pixels: &[[f32; 4]]) -> Vec<u8>;
+    fn photograph(&mut self, photograph: Photograph) -> Picture;
+    fn write_scaled(&mut self, path: &str, picture: Picture, size: [i32; 2]) -> io::Result<()>;
     fn play_one_shot(&mut self, clip: Option<&str>);
     fn set_preference(&mut self, key: &str, value: i32);
     fn unscaled_time(&self) -> f32;
@@ -50,12 +55,15 @@ enum PartKind {
     Script(Rc<str>),
     Collider { shape: Shape, is_enabled: bool },
     MeshRenderer(Bounds),
+    SpriteRenderer(Bounds),
+    ParticleSystemRenderer,
     OtherRenderer,
     ConfigurableJoint(Box<Joint>),
     OtherJoint,
     ConstantForce,
     Rigidbody,
     MapInfo(Vec<Thing>),
+    Camera(Camera),
     NetworkSyncableObject,
 }
 
@@ -78,10 +86,18 @@ struct Own {
     local: Local,
     parts: Vec<Component>,
     enables_after_a_frame: Option<Thing>,
+    laser: Option<Laser>,
+    layer: u8,
     behaviour: Option<PropSpecialBehaviour>,
     material: Option<String>,
     start_scale: Option<Vec3>,
     animation: Animation,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Laser {
+    target: Option<Thing>,
+    mask: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -97,7 +113,6 @@ pub struct World<O> {
     doomed_parts: Vec<Component>,
     weapons: HashMap<i32, Thing>,
     cube: Thing,
-    cameras: HashMap<Thing, Camera>,
     main_camera: Option<Thing>,
     pub screen: [i32; 2],
     pub random: sf_maps::UnityRandom,
@@ -132,19 +147,26 @@ fn shape(collider: &sf_maps::Shape) -> Shape {
     }
 }
 
+fn bounds(middle: &[f32; 3], half: &[f32; 3]) -> Bounds {
+    Bounds { center: Vec3::from_array(*middle), extents: Vec3::from_array(*half) }
+}
+
 fn part_of_an_asset(part: &AssetPart) -> PartKind {
     match part {
         AssetPart::Script { name, .. } if &**name == "NetworkSyncableObject" => PartKind::NetworkSyncableObject,
         AssetPart::Script { name, .. } => PartKind::Script(name.clone()),
         AssetPart::Collider(own) => PartKind::Collider { shape: shape(&own.shape), is_enabled: own.enabled },
-        AssetPart::MeshRenderer { middle, half } => {
-            PartKind::MeshRenderer(Bounds { center: Vec3::from_array(*middle), extents: Vec3::from_array(*half) })
-        }
+        AssetPart::MeshRenderer { middle, half } => PartKind::MeshRenderer(bounds(middle, half)),
+        AssetPart::SpriteRenderer { middle, half } => PartKind::SpriteRenderer(bounds(middle, half)),
+        AssetPart::ParticleSystemRenderer => PartKind::ParticleSystemRenderer,
         AssetPart::OtherRenderer => PartKind::OtherRenderer,
         AssetPart::ConfigurableJoint(joint) => PartKind::ConfigurableJoint(joint.clone()),
         AssetPart::OtherJoint => PartKind::OtherJoint,
         AssetPart::ConstantForce => PartKind::ConstantForce,
         AssetPart::Body => PartKind::Rigidbody,
+        AssetPart::Camera { view, near, far, half_height } => {
+            PartKind::Camera(Camera { view: *view, near: *near, far: *far, half_height: *half_height })
+        }
     }
 }
 
@@ -153,6 +175,7 @@ fn special_behaviour(script: &str) -> Option<PropSpecialBehaviour> {
         "SpikeRotateFromNormal" => Some(PropSpecialBehaviour::Spike(SpikeRotateFromNormal::default())),
         "EditorCollider" => Some(PropSpecialBehaviour::EditorCollider),
         "ProprFlipAroundYIndeadOfX" => Some(PropSpecialBehaviour::FlipAroundYInsteadOfX),
+        LASER => Some(PropSpecialBehaviour::Laser),
         _ => None,
     }
 }
@@ -170,6 +193,8 @@ impl Own {
             local: Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: ONE },
             parts: vec![],
             enables_after_a_frame: None,
+            laser: None,
+            layer: 0,
             behaviour: None,
             material: None,
             start_scale: None,
@@ -181,18 +206,22 @@ impl Own {
         let thing = |index: &usize| Thing(*index as u32);
         let scripts = || {
             asset.parts.iter().filter_map(|part| match part {
-                AssetPart::Script { name, enables } => Some((&**name, enables)),
+                AssetPart::Script { name, points_at, mask } => Some((&**name, points_at.as_ref().map(thing), *mask)),
                 _ => None,
             })
         };
+        let points_at = |script: &str| scripts().find(|(name, ..)| *name == script);
+
         Self {
             made_from: Some(index),
             below: asset.children.iter().map(thing).collect(),
             is_on: asset.is_active,
             is_an_asset: true,
             local: local(asset.position, asset.rotation, asset.scale),
-            enables_after_a_frame: scripts().find_map(|(_, enables)| enables.as_ref().map(thing)),
-            behaviour: scripts().find_map(|(name, _)| special_behaviour(name)),
+            enables_after_a_frame: points_at("EnableAfterFrame").and_then(|(_, object, _)| object),
+            laser: points_at(LASER).map(|(_, target, mask)| Laser { target, mask }),
+            layer: asset.layer,
+            behaviour: scripts().find_map(|(name, ..)| special_behaviour(name)),
             ..Self::new(&asset.name)
         }
     }
@@ -208,7 +237,6 @@ impl<O: Outside> World<O> {
             doomed_parts: vec![],
             weapons: assets.weapons.iter().map(|own| (own.index, Thing(own.thing as u32))).collect(),
             cube: Thing(assets.cube as u32),
-            cameras: HashMap::new(),
             main_camera: None,
             screen: [0; 2],
             random: sf_maps::UnityRandom::new(0),
@@ -220,6 +248,27 @@ impl<O: Outside> World<O> {
             asset.parts.iter().for_each(|part| world.add(own, part_of_an_asset(part)));
         }
         world
+    }
+
+    pub fn of_the_editor(scene: &EditorScene, outside: O) -> Self {
+        let mut world = Self::new(&scene.assets, outside);
+        for root in &scene.roots {
+            for thing in world.all_below(Thing(*root as u32)) {
+                world.own_mut(thing).is_an_asset = false;
+            }
+        }
+        let is_it = |thing: &Thing| world.own(*thing).name == "Main Camera" && !world.own(*thing).is_an_asset;
+        world.main_camera = (0..world.things.len() as u32).map(Thing).find(is_it);
+        world
+    }
+
+    pub fn roots(&self) -> Vec<Thing> {
+        let all = (0..self.things.len() as u32).map(Thing);
+        let is_a_root = |thing: &Thing| {
+            let own = self.own(*thing);
+            own.above.is_none() && !own.is_gone && !own.is_an_asset
+        };
+        all.filter(is_a_root).collect()
     }
 
     fn own(&self, thing: Thing) -> &Own {
@@ -283,7 +332,8 @@ impl<O: Outside> World<O> {
     fn twin(&mut self, of: Thing, above: Option<Thing>, twins: &mut HashMap<Thing, Thing>) -> Thing {
         let source = self.own(of).clone();
         let kinds: Vec<_> = self.parts_of(of).map(|(_, part)| part.kind.clone()).collect();
-        let made = self.put(Own { above, below: vec![], parts: vec![], is_an_asset: false, ..source.clone() });
+        let (parts, below, start_scale) = (vec![], vec![], None);
+        let made = self.put(Own { above, below, parts, start_scale, is_an_asset: false, ..source.clone() });
         for kind in kinds {
             self.add(made, kind);
         }
@@ -300,7 +350,9 @@ impl<O: Outside> World<O> {
         let made = self.twin(of, None, &mut twins);
         for twin in twins.values() {
             let own = self.own_mut(*twin);
-            own.enables_after_a_frame = own.enables_after_a_frame.map(|own| twins.get(&own).copied().unwrap_or(own));
+            let twin_of = |own: Thing| twins.get(&own).copied().unwrap_or(own);
+            own.enables_after_a_frame = own.enables_after_a_frame.map(twin_of);
+            own.laser = own.laser.map(|laser| Laser { target: laser.target.map(twin_of), ..laser });
         }
         self.own_mut(made).name += "(Clone)";
         made
@@ -326,18 +378,39 @@ impl<O: Outside> World<O> {
         })
     }
 
-    fn colliders(&self) -> impl Iterator<Item = (Thing, Form, sf_physics::math::Transform)> {
+    fn in_the_physics(&self, part: &Part) -> Option<(Form, Transform)> {
+        let PartKind::Collider { shape, is_enabled: true } = &part.kind else { return None };
+        let (center, outline) = match shape {
+            Shape::Box(BoxCollider { center, size }) => (*center, Outline::Box { size: *size }),
+            Shape::Other { center, outline } => (*center, *outline),
+            Shape::Mesh => return None,
+        };
+        let object = self.object(part.of);
+        Some((form(&object, outline), place_in_world(&object, center, outline)))
+    }
+
+    fn colliders(&self) -> impl Iterator<Item = (Thing, Form, Transform)> {
         let there = self.parts.iter().filter(|part| !part.is_gone && self.is_in_the_scene(part.of));
-        there.filter_map(|part| {
-            let PartKind::Collider { shape, is_enabled: true } = &part.kind else { return None };
-            let (center, outline) = match shape {
-                Shape::Box(BoxCollider { center, size }) => (*center, Outline::Box { size: *size }),
-                Shape::Other { center, outline } => (*center, *outline),
-                Shape::Mesh => return None,
-            };
-            let object = self.object(part.of);
-            Some((part.of, form(&object, outline), place_in_world(&object, center, outline)))
-        })
+        there.filter_map(|part| self.in_the_physics(part).map(|(form, place)| (part.of, form, place)))
+    }
+
+    pub fn shine_the_lasers(&mut self) {
+        let all = (0..self.things.len() as u32).map(Thing);
+        let shines = all.filter_map(|thing| {
+            let Laser { target, mask } = self.own(thing).laser.filter(|_| self.is_in_the_scene(thing))?;
+            let object = self.object(thing);
+            let met = self.met_by_a_ray(object.place().position, LaserSpecialBehaviour::looks(&object)).into_iter();
+            let met = met.filter(|(thing, hit)| hit.distance <= FARTHEST && mask >> self.own(*thing).layer & 1 == 1);
+            let nearest = met.min_by(|(_, one), (_, other)| one.distance.total_cmp(&other.distance));
+            Some((thing, target, LaserSpecialBehaviour::late_update(&object, nearest.map(|(_, hit)| hit.point))))
+        });
+        for (thing, target, Shines { length, target_position }) in shines.collect::<Vec<_>>() {
+            let Vec3 { x, y, .. } = self.local_scale(thing);
+            self.set_local_scale(thing, vec3(x, y, length));
+            if let Some(target) = target {
+                self.set_position(target, target_position);
+            }
+        }
     }
 
     fn met_by_a_ray(&self, from: Vec3, toward: Vec3) -> Vec<(Thing, Hit)> {
@@ -348,8 +421,10 @@ impl<O: Outside> World<O> {
         met.collect()
     }
 
-    fn box_in_the_world(&self, of: Thing, BoxCollider { center, size }: BoxCollider) -> Bounds {
-        self.bounds_in_the_world(of, Bounds { center, extents: size.map(f32::abs) * 0.5 })
+    fn bounds_of_a_collider(&self, part: &Part) -> Bounds {
+        let found = self.in_the_physics(part).map(|(form, place)| form.middle_and_half(&place));
+        let (center, extents) = found.unwrap_or_else(|| (self.object(part.of).place().position, Vec3::ZERO));
+        Bounds { center, extents }
     }
 
     fn bounds_in_the_world(&self, of: Thing, Bounds { center, extents }: Bounds) -> Bounds {
@@ -362,6 +437,33 @@ impl<O: Outside> World<O> {
             center: object.middle_of_looks(center),
             extents: vec3(reach(|side| side.x), reach(|side| side.y), reach(|side| side.z)),
         }
+    }
+
+    pub fn local(&self, thing: Thing) -> Local {
+        self.own(thing).local
+    }
+
+    pub fn start_the_backgrounds(&mut self) -> Vec<(Thing, Vec3)> {
+        let is_new = |thing: &Thing| {
+            let is_one = |kind: &PartKind| matches!(kind, PartKind::Script(name) if &**name == "BackGround");
+            let own = self.own(*thing);
+            own.start_scale.is_none() && self.find_part(*thing, is_one).is_some() && self.is_in_the_scene(*thing)
+        };
+        let new: Vec<_> = (0..self.things.len() as u32).map(Thing).filter(is_new).collect();
+        let start = |thing: Thing| {
+            let own = self.own_mut(thing);
+            (thing, *own.start_scale.insert(own.local.scale))
+        };
+        new.into_iter().map(start).collect()
+    }
+
+    pub fn turning_spikes(&self) -> Vec<(Thing, SpikeRotateFromNormal)> {
+        let all = (0..self.things.len() as u32).map(Thing);
+        let spikes = all.filter_map(|thing| match self.own(thing).behaviour {
+            Some(PropSpecialBehaviour::Spike(spike)) => Some((thing, spike)),
+            _ => None,
+        });
+        spikes.filter(|(thing, _)| self.is_in_the_scene(*thing)).collect()
     }
 
     pub fn animation(&self, thing: Thing) -> Animation {
@@ -378,6 +480,7 @@ impl<O: Outside> World<O> {
             let Part { of, kind, .. } = self.part(part).clone();
             if matches!(&kind, PartKind::Script(name) if special_behaviour(name).is_some()) {
                 self.own_mut(of).behaviour = None;
+                self.own_mut(of).laser = None;
             }
         }
     }
@@ -390,8 +493,20 @@ impl<O: Outside> World<O> {
         points.into_iter().flatten().map(|point| self.object(*point).place().position.to_array()).collect()
     }
 
+    pub fn is_on(&self, thing: Thing) -> bool {
+        self.own(thing).is_on
+    }
+
+    pub fn things_below(&self, root: Thing) -> Vec<Thing> {
+        self.all_below(root)
+    }
+
     pub fn placed_below(&self, root: Thing) -> Vec<Placed> {
-        let things = self.all_below(root);
+        self.placed_below_all([root]).1
+    }
+
+    pub fn placed_below_all(&self, roots: impl IntoIterator<Item = Thing>) -> (Vec<Thing>, Vec<Placed>) {
+        let things: Vec<_> = roots.into_iter().flat_map(|root| self.all_below(root)).collect();
         let numbers: HashMap<Thing, usize> = things.iter().enumerate().map(|(own, thing)| (*thing, own)).collect();
         let placed = things.iter().map(|thing| {
             let own = self.own(*thing);
@@ -407,6 +522,7 @@ impl<O: Outside> World<O> {
                 material: own.material.clone(),
             }
         });
-        placed.collect()
+        let placed = placed.collect();
+        (things, placed)
     }
 }

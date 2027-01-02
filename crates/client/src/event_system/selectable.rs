@@ -5,6 +5,14 @@ use sf_physics::script::{direction, dot};
 use super::{InputButton, MoveDirection, Scene, set_selected_by};
 use crate::board::{Board, Pressed};
 
+const SCROLLING: [EventTriggerType; 5] = [
+    EventTriggerType::Scroll,
+    EventTriggerType::InitializePotentialDrag,
+    EventTriggerType::BeginDrag,
+    EventTriggerType::Drag,
+    EventTriggerType::EndDrag,
+];
+
 pub(super) fn reacts_to(board: &Board, element: usize, event: EventTriggerType) -> bool {
     use EventTriggerType::{
         Deselect, Move, PointerClick, PointerDown, PointerEnter, PointerExit, PointerUp, Select, Submit,
@@ -12,10 +20,33 @@ pub(super) fn reacts_to(board: &Board, element: usize, event: EventTriggerType) 
     const KNOWN: [EventTriggerType; 9] =
         [PointerEnter, PointerExit, PointerDown, PointerUp, PointerClick, Select, Deselect, Move, Submit];
     board.button(element).is_some() && KNOWN.contains(&event)
+        || SCROLLING.contains(&event) && (board.is_a_scroll_view(element) || board.is_a_scrollbar(element))
+}
+
+fn scroll(scene: &mut impl Scene, element: usize, event: EventTriggerType, by: Option<InputButton>) {
+    let pointer = scene.event_system().pointer(by.unwrap_or(InputButton::Left)).clone();
+    let Some(mouse) = scene.ray_through(pointer.position()).filter(|_| by == Some(InputButton::Left)) else { return };
+    let board = scene.board();
+    match event {
+        EventTriggerType::Scroll => board.scroll(element, pointer.scroll_delta()),
+        EventTriggerType::InitializePotentialDrag => board.stop_scrolling(element),
+        EventTriggerType::BeginDrag => board.begin_to_drag(element, mouse),
+        EventTriggerType::Drag => board.drag(element, mouse),
+        EventTriggerType::EndDrag => board.end_the_drag(element),
+        EventTriggerType::PointerDown => {
+            board.press_the_bar(element, true);
+            board.repeat_the_clicks_on_bars(mouse);
+        }
+        EventTriggerType::PointerUp => board.press_the_bar(element, false),
+        _ => {}
+    }
 }
 
 pub(super) fn react(scene: &mut impl Scene, element: usize, event: EventTriggerType, by: Option<InputButton>) {
     let is_left = by.is_none_or(|button| button == InputButton::Left);
+    if scene.board().is_a_scroll_view(element) || scene.board().is_a_scrollbar(element) {
+        scroll(scene, element, event, by);
+    }
     match event {
         EventTriggerType::PointerEnter => scene.board().selectable_mut(element).is_pointer_inside = true,
         EventTriggerType::PointerExit => scene.board().selectable_mut(element).is_pointer_inside = false,

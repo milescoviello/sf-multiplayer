@@ -1,6 +1,9 @@
+mod editor_scene;
+
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::draw::bounds_of_a_sprite_renderer;
 use crate::extract::components::{
     self, BEHAVIOUR, BODY, BOX_COLLIDER, CONFIGURABLE_JOINT, CONSTANT_FORCE, GameObject, Transform,
 };
@@ -8,11 +11,18 @@ use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::extract::{MAIN_SCENE, Prefabs, SelectableDrop, mesh, prefabs, selectable_drops};
 use crate::managed::{Settings, Value};
 use crate::model::{Collider, Joint};
-use crate::unity::{GameFiles, Pointer, Result, fail};
+use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
+pub use editor_scene::{EditorScene, Setting};
+
+pub const DEFAULT_MATERIAL: &str = "Default-Material";
+const CAMERA: i32 = 20;
+const MATERIAL: i32 = 21;
 const MESH_RENDERER: i32 = 23;
 const MESH_FILTER: i32 = 33;
-const OTHER_RENDERERS: [i32; 5] = [96, 120, 137, 199, 212];
+const OTHER_RENDERERS: [i32; 3] = [96, 120, 137];
+const PARTICLE_SYSTEM_RENDERER: i32 = 199;
+const SPRITE_RENDERER: i32 = 212;
 const OTHER_JOINTS: [i32; 4] = [59, 138, 144, 145];
 const GROUND: &str = "GROUND";
 
@@ -54,6 +64,7 @@ pub struct Asset {
     pub name: String,
     pub children: Vec<usize>,
     pub is_active: bool,
+    pub layer: u8,
     pub position: [f32; 3],
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
@@ -62,14 +73,17 @@ pub struct Asset {
 
 #[derive(Clone, Debug)]
 pub enum AssetPart {
-    Script { name: Rc<str>, enables: Option<usize> },
+    Script { name: Rc<str>, points_at: Option<usize>, mask: u32 },
     Collider(Collider),
     MeshRenderer { middle: [f32; 3], half: [f32; 3] },
+    SpriteRenderer { middle: [f32; 3], half: [f32; 3] },
+    ParticleSystemRenderer,
     OtherRenderer,
     ConfigurableJoint(Box<Joint>),
     OtherJoint,
     ConstantForce,
     Body,
+    Camera { view: [f32; 4], near: f32, far: f32, half_height: f32 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -109,12 +123,34 @@ fn hang_up(hierarchy: &mut Hierarchy, files: &GameFiles, prefab: &Pointer) -> Re
     Ok(root)
 }
 
+/// The engine gives a new cube the standard shader with its own settings. The game's files hold a material of just that.
+fn default_material(files: &GameFiles) -> Result<Pointer> {
+    const FILE: &str = "sharedassets0.assets";
+    let file = files.file(FILE)?;
+    for path in file.order.iter().filter(|path| file.class(**path) == Some(MATERIAL)) {
+        if file.object(*path)?.string()? == DEFAULT_MATERIAL {
+            return Ok(Pointer { file: file.clone(), file_name: FILE.into(), path: *path });
+        }
+    }
+    fail(format!("no material named {DEFAULT_MATERIAL}"))
+}
+
 impl Assets {
     pub(crate) fn read(files: &GameFiles, settings: &Settings) -> Result<(Self, AssetFiles)> {
         let main = Hierarchy::scene(files, MAIN_SCENE)?;
-        let Prefabs { character, spawnable, placeable, themes } = prefabs(files, &main)?;
+        Self::with_a_scene(files, settings, &main, Hierarchy::default())
+    }
+
+    fn with_a_scene(
+        files: &GameFiles,
+        settings: &Settings,
+        with_the_resources: &Hierarchy,
+        scene: Hierarchy,
+    ) -> Result<(Self, AssetFiles)> {
+        let main = Hierarchy::scene(files, MAIN_SCENE)?;
+        let Prefabs { character, spawnable, placeable, themes } = prefabs(files, with_the_resources)?;
         let mut hierarchy = Hierarchy::default();
-        let mut materials = HashMap::new();
+        let mut materials = HashMap::from([(DEFAULT_MATERIAL.to_owned(), default_material(files)?)]);
         let weapons =
             selectable_drops(files, &main, &character)?.into_iter().map(|SelectableDrop { index, name, drop }| {
                 Ok(AssetWeapon { index: i32::from(index), name, thing: hang_up(&mut hierarchy, files, &drop)? })
@@ -149,6 +185,7 @@ impl Assets {
         };
         let cube = hierarchy.nodes.len();
         hierarchy.extend(hierarchy.alone_with(*ground, &[MESH_FILTER, MESH_RENDERER, BOX_COLLIDER]));
+        hierarchy.extend(scene);
         let things = (0..hierarchy.nodes.len()).map(|node| thing(files, settings, &hierarchy, node));
         let things = things.collect::<Result<_>>()?;
         let assets = Self { things, character, placeable, spawnable, themes, weapons, cube };
@@ -163,11 +200,23 @@ fn thing(files: &GameFiles, settings: &Settings, hierarchy: &Hierarchy, node: us
         name: raw.object.name.clone(),
         children: raw.children.clone(),
         is_active: raw.object.active,
+        layer: raw.object.layer,
         position: raw.transform.position,
         rotation: raw.transform.rotation,
         scale: raw.transform.scale,
         parts: parts.collect::<Result<Vec<_>>>()?.into_iter().flatten().collect(),
     })
+}
+
+fn camera(mut data: Reader) -> Result<AssetPart> {
+    data.pointer()?;
+    data.script_bool()?;
+    data.u32()?;
+    data.floats::<4>()?;
+    let view = data.floats()?;
+    let [near, far, _] = data.floats()?;
+    data.script_bool()?;
+    Ok(AssetPart::Camera { view, near, far, half_height: data.f32()? })
 }
 
 fn part(
@@ -180,14 +229,18 @@ fn part(
     Ok(Some(match component.class {
         BEHAVIOUR => {
             let Some(name) = component.script.clone() else { return Ok(None) };
-            let enables = if &*name == "EnableAfterFrame" {
-                let settings = settings.read(files, at)?.values;
-                let Value::Reference(object) = settings.get("obj")? else { return fail("nothing to enable") };
-                hierarchy.owner_beside(node, files, at, *object)?
-            } else {
-                None
+            let (pointer, mask) = match &*name {
+                "EnableAfterFrame" => ("obj", None),
+                "LaserSpecialBehaviour" => ("targetToPosition", Some("mask")),
+                _ => return Ok(Some(AssetPart::Script { name, points_at: None, mask: 0 })),
             };
-            AssetPart::Script { name, enables }
+            let settings = settings.read(files, at)?.values;
+            let Value::Reference(object) = settings.get(pointer)? else {
+                return fail("a script that points at nothing");
+            };
+            let points_at = hierarchy.owner_beside(node, files, at, *object)?;
+            let mask = mask.map_or(Ok(0), |mask| settings.integer(mask))? as u32;
+            AssetPart::Script { name, points_at, mask }
         }
         MESH_RENDERER => {
             let filter = hierarchy.nodes[node].components.iter().find(|part| part.class == MESH_FILTER);
@@ -195,6 +248,12 @@ fn part(
             let [middle, half] = bounds.unwrap_or_default();
             AssetPart::MeshRenderer { middle, half }
         }
+        SPRITE_RENDERER => {
+            let [middle, half] = bounds_of_a_sprite_renderer(files, at)?;
+            AssetPart::SpriteRenderer { middle, half }
+        }
+        PARTICLE_SYSTEM_RENDERER => AssetPart::ParticleSystemRenderer,
+        CAMERA => camera(at.read()?)?,
         BODY => AssetPart::Body,
         CONSTANT_FORCE => AssetPart::ConstantForce,
         CONFIGURABLE_JOINT => AssetPart::ConfigurableJoint(Box::new(components::configurable_joint(at)?.joint)),

@@ -1,0 +1,81 @@
+editor
+steps 468
+mouse 20 250 919
+press 24 Mouse0
+release 27 Mouse0
+mouse 30 700 700
+press 34 Mouse0
+release 37 Mouse0
+mouse 40 732 164
+press 44 Mouse0
+release 47 Mouse0
+mouse 50 800 800
+mouse 59 800 800
+press 63 Mouse0
+release 66 Mouse0
+mouse 74 732 110
+press 78 Mouse0
+release 81 Mouse0
+mouse 84 900 600
+press 88 R
+release 91 R
+mouse 99 900 600
+press 103 Mouse0
+release 106 Mouse0
+mouse 114 668 50
+press 118 Mouse0
+release 121 Mouse0
+mouse 124 1003 507
+mouse 133 1003 507
+press 137 Mouse0
+release 140 Mouse0
+press 143 F
+release 146 F
+press 154 X
+release 167 X
+mouse 175 1212 147
+press 179 Mouse0
+release 182 Mouse0
+mouse 193 1212 147
+press 197 Mouse0
+release 200 Mouse0
+mouse 211 1212 147
+press 215 Mouse0
+release 218 Mouse0
+mouse 229 930 147
+press 233 Mouse0
+release 236 Mouse0
+mouse 247 930 147
+press 251 Mouse0
+release 254 Mouse0
+mouse 265 930 147
+press 269 Mouse0
+release 272 Mouse0
+mouse 283 930 147
+press 287 Mouse0
+release 290 Mouse0
+mouse 301 930 147
+press 305 Mouse0
+release 308 Mouse0
+mouse 319 1000 600
+wheel 323 0.3
+wheel 336 -0.6
+wheel 349 0.3
+press 352 Escape
+release 355 Escape
+mouse 363 700 700
+press 367 I
+release 370 I
+press 378 D
+mouse 381 850 850
+release 390 D
+mouse 398 170 370
+press 402 Mouse0
+release 405 Mouse0
+mouse 418 1450 164
+press 422 Mouse0
+release 425 Mouse0
+mouse 433 1450 164
+press 437 Mouse0
+release 440 Mouse0
+pictures 57 72 97 112 131 152 165 173 191 209 227 245 263 281 299 317 334 347 361 376 388 396 416 431 446

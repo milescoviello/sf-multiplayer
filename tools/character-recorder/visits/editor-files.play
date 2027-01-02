@@ -1,0 +1,31 @@
+editor
+steps 305
+mouse 20 250 919
+press 24 Mouse0
+release 27 Mouse0
+mouse 30 700 700
+press 34 Mouse0
+release 37 Mouse0
+press 40 Escape
+release 43 Escape
+mouse 46 1560 124
+press 50 Mouse0
+release 53 Mouse0
+mouse 83 960 480
+press 87 Mouse0
+release 90 Mouse0
+mouse 98 1070 86
+press 102 Mouse0
+release 105 Mouse0
+type 138 tryout
+mouse 146 1560 124
+press 150 Mouse0
+release 153 Mouse0
+mouse 193 960 480
+press 197 Mouse0
+release 200 Mouse0
+mouse 225 1562 84
+press 229 Mouse0
+release 232 Mouse0
+mouse 276 1000 900
+pictures 59 81 96 111 136 144 159 191 223 235 242 274 283

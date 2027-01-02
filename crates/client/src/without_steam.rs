@@ -1,4 +1,5 @@
 use sf_game::workshop::{Friends, ItemDetails, ItemState, Items, Workshop};
+use sf_level_editor::publishing::Steam;
 
 pub struct WithoutSteam;
 
@@ -53,5 +54,39 @@ impl Friends for WithoutSteam {
 
     fn get_persona_name(&self) -> String {
         String::new()
+    }
+}
+
+impl Steam for WithoutSteam {
+    fn create_item(&mut self) {
+        unreachable!("the editor asks first whether Steam runs");
+    }
+
+    fn start_item_update(&mut self, _: u64) -> u64 {
+        unreachable!("the editor asks first whether Steam runs");
+    }
+
+    fn set_item_title(&mut self, _: u64, _: &str) {
+        unreachable!("the editor asks first whether Steam runs");
+    }
+
+    fn set_item_description(&mut self, _: u64, _: &str) {
+        unreachable!("the editor asks first whether Steam runs");
+    }
+
+    fn set_item_content(&mut self, _: u64, _: &str) {
+        unreachable!("the editor asks first whether Steam runs");
+    }
+
+    fn set_item_preview(&mut self, _: u64, _: &str) {
+        unreachable!("the editor asks first whether Steam runs");
+    }
+
+    fn submit_item_update(&mut self, _: u64, _: &str) {
+        unreachable!("the editor asks first whether Steam runs");
+    }
+
+    fn activate_game_overlay_to_web_page(&mut self, _: &str) {
+        unreachable!("the editor asks first whether Steam runs");
     }
 }

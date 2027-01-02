@@ -20,6 +20,7 @@ pub(crate) use tree::TreeReader;
 pub(crate) use weapons::{SelectableDrop, selectable_drops};
 
 pub(crate) const MAIN_SCENE: &str = "level0";
+pub(crate) const EDITOR_SCENE: &str = "level103";
 pub(crate) const PRESENT: &str = "packetgfx";
 
 pub struct Extracted {

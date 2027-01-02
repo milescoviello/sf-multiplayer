@@ -14,7 +14,7 @@ const BACKGROUND: usize = 2;
 
 fn asset(name: &str, scale: [f32; 3], parts: Vec<AssetPart>) -> Asset {
     let (position, rotation) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0]);
-    Asset { name: name.to_owned(), children: vec![], is_active: true, position, rotation, scale, parts }
+    Asset { name: name.to_owned(), children: vec![], is_active: true, layer: 0, position, rotation, scale, parts }
 }
 
 fn a_block() -> Vec<AssetPart> {
@@ -102,7 +102,11 @@ fn a_place_on_the_screen_is_where_the_game_drags_to() {
     let camera = world.create("Main Camera");
     world.set_position(camera, vec3(-10.0, 0.0, 0.0));
     world.set_rotation(camera, from_euler_degrees([0.0, 90.0, 0.0]));
-    world.hang_a_camera(camera, Camera { half_height: 10.0125, view: [0.2, 0.2, 1.0, 1.0], near: 0.3 }, true);
+    world.hang_a_camera(
+        camera,
+        Camera { half_height: 10.0125, view: [0.2, 0.2, 1.0, 1.0], near: 0.3, far: 1000.0 },
+        true,
+    );
     let ray = world.screen_point_to_ray(vec3(1300.0, 400.0, 0.0));
     let text = format!("({:.1}, {:.1})", ray.origin.y, ray.origin.z);
     assert_eq!(text, "(-5.7, -3.4)", "the log of the game says so");

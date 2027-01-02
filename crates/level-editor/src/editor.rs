@@ -17,7 +17,8 @@ use crate::level_creator::LevelCreator;
 use crate::level_editor_sound_handler::LevelEditorSoundHandler;
 use crate::map_size_handler::MapSizeHandler;
 use crate::publishing::Steam;
-use crate::scene::{Scene, Thing};
+use crate::scene::Scene;
+use crate::screenshot_handler::ScreenshotCamera;
 use crate::theme_buttons_ui::ThemeButtonsUI;
 use crate::theme_handler::ThemeHandler;
 use crate::workshop_data::WorkshopData;
@@ -74,7 +75,7 @@ pub struct Editor {
     pub workshop_levels: WorkshopLevelManager,
     pub camera: EditorCameraHandler,
     pub sounds: LevelEditorSoundHandler,
-    pub screenshot_camera: Thing,
+    pub screenshot_camera: ScreenshotCamera,
     pub aspect_of_the_screenshot: AspectFix,
     pub is_playtest_mode: bool,
 }
@@ -156,9 +157,9 @@ impl Editor {
 
     pub fn fix_the_aspect_of_the_screenshot(&mut self, scene: &mut impl Scene) {
         let size = EditorsMapSize { map_size: self.map_size.map_size, is_play_testing: self.is_playtest_mode };
-        let (screen, aspect) = (scene.screen_size(), scene.aspect_of(self.screenshot_camera));
+        let (screen, aspect) = (scene.screen_size(), scene.aspect_of(self.screenshot_camera.camera));
         let height = self.aspect_of_the_screenshot.update_size(Some(size), screen, aspect);
-        scene.set_orthographic_size(self.screenshot_camera, height);
+        scene.set_orthographic_size(self.screenshot_camera.camera, height);
     }
 
     pub fn give_choice(&mut self, choice: Choice, scene: &mut impl Scene) {

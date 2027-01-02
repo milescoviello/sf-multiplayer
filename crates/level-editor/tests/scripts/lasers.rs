@@ -1,0 +1,41 @@
+use sf_level_editor::laser_special_behaviour::LaserSpecialBehaviour;
+use sf_physics::math::{Vec3, vec3};
+use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
+
+use crate::answers::compare;
+use crate::dice::Dice;
+
+fn words(value: Vec3) -> String {
+    value.to_array().map(|part| format!("{:08x}", (part + 0.0).to_bits())).join(",")
+}
+
+fn share(dice: &mut Dice, parts: f32) -> f32 {
+    dice.roll(17) as f32 / parts
+}
+
+fn spot(dice: &mut Dice) -> Vec3 {
+    let y = (dice.roll(33) as f32 - 16.0) / 8.0;
+    vec3(0.0, y, (dice.roll(33) as f32 - 16.0) / 8.0)
+}
+
+#[test]
+fn a_laser_ends_where_it_hits_something() {
+    compare("LaserSpecialBehaviour", |dice, told| {
+        dice.roll(1_000_000);
+        let has_a_target = !dice.one_in(3);
+        let mut target = Vec3::ZERO;
+        for _ in 0..10 {
+            let position = spot(dice);
+            let rotation = stored_rotation(from_euler_degrees([dice.roll(1440) as f32 / 4.0, 0.0, 0.0]));
+            let (width, height) = (share(dice, 4.0), share(dice, 4.0));
+            let own = Object::world().holding(Local { position, rotation, scale: vec3(width, height, 1.0) });
+            let is_met = !dice.one_in(3);
+            let at = spot(dice);
+            let shines = LaserSpecialBehaviour::late_update(&own, is_met.then_some(at));
+            if has_a_target {
+                target = shines.target_position;
+            }
+            told.say(format_args!("{} {}", words(vec3(width, height, shines.length)), words(target)));
+        }
+    });
+}

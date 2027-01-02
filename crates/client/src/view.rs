@@ -76,7 +76,7 @@ fn pause_from_world() -> Mat4 {
     )
 }
 
-fn clip_from_camera(half_height: f32, aspect: f32) -> Mat4 {
+pub fn clip_from_camera(half_height: f32, aspect: f32) -> Mat4 {
     let into = 1.0 / (FAR - NEAR);
     Mat4::from_cols(
         Vec4::new(1.0 / (half_height * aspect), 0.0, 0.0, 0.0),

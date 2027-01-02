@@ -101,13 +101,23 @@ impl Shaders {
     }
 
     pub fn material(&mut self, gpu: &Gpu, source: &str, passes: &[(&str, wgpu::TextureFormat)]) -> Vec<Pass> {
+        let passes: Vec<_> = passes.iter().map(|(entry_point, format)| ("cover", *entry_point, *format)).collect();
+        self.material_with(gpu, source, &passes)
+    }
+
+    pub fn material_with(
+        &mut self,
+        gpu: &Gpu,
+        source: &str,
+        passes: &[(&str, &str, wgpu::TextureFormat)],
+    ) -> Vec<Pass> {
         let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("post effects"),
             source: wgpu::ShaderSource::Wgsl(format!("{BLIT}\n{source}").into()),
         });
         let first = self.pipelines.len();
-        for (entry_point, format) in passes {
-            self.pipelines.push(self.pipeline(gpu, &shader, entry_point, *format));
+        for (cover, entry_point, format) in passes {
+            self.pipelines.push(self.pipeline(gpu, &shader, cover, entry_point, *format));
         }
         (first..self.pipelines.len()).map(Pass).collect()
     }
@@ -116,6 +126,7 @@ impl Shaders {
         &self,
         gpu: &Gpu,
         module: &wgpu::ShaderModule,
+        cover: &str,
         entry_point: &str,
         format: wgpu::TextureFormat,
     ) -> wgpu::RenderPipeline {
@@ -124,7 +135,7 @@ impl Shaders {
             layout: Some(&self.pipeline_layout),
             vertex: wgpu::VertexState {
                 module,
-                entry_point: Some("cover"),
+                entry_point: Some(cover),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 buffers: &[],
             },

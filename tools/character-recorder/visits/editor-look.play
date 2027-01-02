@@ -1,0 +1,17 @@
+editor
+steps 400
+mouse 1 1100 540
+mouse 90 700 700
+press 100 Mouse0
+mouse 104 900 600
+mouse 110 1100 500
+release 120 Mouse0
+mouse 130 200 600
+press 200 M
+release 201 M
+mouse 210 1500 800
+press 220 Mouse0
+mouse 225 1600 700
+release 230 Mouse0
+mouse 240 130 1000
+pictures 10 30 60 110 130 150 200 220 228 260 300

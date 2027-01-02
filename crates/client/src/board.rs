@@ -12,17 +12,20 @@ use crate::letters::{Corner, Text, lay};
 use crate::origo_me_bro::{self, CanvasAtTheOrigin};
 
 pub mod branch;
+mod exchange;
 mod filled;
 mod image;
 mod listeners;
 mod live;
 pub mod rect_transform;
+mod scrolling;
 mod selectable;
 mod typed;
 
 use branch::Branch;
 use image::{Cutout, populate_mesh, quad};
 use live::{Live, Rect};
+use scrolling::Scrolling;
 use selectable::Reactions;
 pub use selectable::{Pressed, Selectable};
 use typed::Typed;
@@ -89,6 +92,7 @@ pub struct Board {
     is_unfinished: bool,
     kept: RefCell<Option<Kept>>,
     reactions: Reactions,
+    scrolling: Vec<Scrolling>,
 }
 
 #[derive(Clone)]
@@ -105,14 +109,31 @@ struct Laid {
     branch: Branch,
     world: Affine3A,
     rect: [Vec2; 2],
+    size: Vec2,
     masks: Vec<Corners>,
+    cuts: Vec<Corners>,
 }
 
 impl Laid {
+    fn low_and_size(&self) -> [Vec2; 2] {
+        [self.rect[0], self.size]
+    }
+
     fn corners(&self) -> Corners {
-        let [low, high] = self.rect;
-        [low, Vec2::new(high.x, low.y), high, Vec2::new(low.x, high.y)]
-            .map(|corner| self.world.transform_point3(corner.extend(0.0)))
+        self.corners_inside(0.0)
+    }
+
+    fn local_corners(&self, edge: f32) -> Corners {
+        let [low, high] = [self.rect[0] + edge, self.rect[1] - edge];
+        [low, Vec2::new(high.x, low.y), high, Vec2::new(low.x, high.y)].map(|corner| corner.extend(0.0))
+    }
+
+    fn corners_inside(&self, edge: f32) -> Corners {
+        self.local_corners(edge).map(|corner| self.world.transform_point3(corner))
+    }
+
+    fn corners_by_the_transform(&self) -> Corners {
+        self.local_corners(0.0).map(|corner| Vec3::from_array(self.branch.point(kept(corner)).to_array()))
     }
 }
 
@@ -147,6 +168,7 @@ impl Board {
         let mut board = Self {
             states,
             places_of_the_file: vec![],
+            scrolling: screen.scroll_views.iter().copied().map(Scrolling::new).collect(),
             screen,
             hangs_from,
             stands_at: None,
@@ -180,19 +202,22 @@ impl Board {
             let stored = Vec3::from(element.position).truncate();
             places.push((anchored.distance(stored) < LAST_DIGITS).then_some([anchored, stored]));
             let pivot = Vec2::from(element.frame.unwrap_or_default().pivot);
-            rects.push([-pivot * size, -pivot * size + size]);
+            rects.push([-pivot * size, size]);
         }
         places
     }
 
-    fn size_and_place(&self, index: usize, around: Option<[Vec2; 2]>) -> (Vec2, Vec2) {
+    /// The sums go in the order of the engine: another one ends in other last bits, and letters then stand a hair beside.
+    fn size_and_place(&self, index: usize, low_and_size_around: Option<[Vec2; 2]>) -> (Vec2, Vec2) {
         let rect = &self.states[index].rect;
-        let (Some([from, to]), Some(frame)) = (around, self.screen.elements[index].frame) else {
+        let (Some([from, room]), Some(frame)) = (low_and_size_around, self.screen.elements[index].frame) else {
             return (rect.size, rect.position.truncate());
         };
-        let (room, [low, high]) = (to - from, frame.anchors.map(Vec2::from));
-        let place = from + room * (low + (high - low) * Vec2::from(frame.pivot)) + rect.anchored;
-        (rect.size + room * (high - low), place)
+        let (pivot, [first, last]) =
+            (Vec2::from(frame.pivot), frame.anchors.map(|share| room * Vec2::from(share) + from));
+        let size = (last - first) + rect.size;
+        let low = (first + rect.anchored) - rect.size * pivot;
+        (size, size * pivot + low)
     }
 
     pub fn fill_the_view(&mut self, aspect: f32) {
@@ -307,6 +332,14 @@ impl Board {
 
     pub fn children(&self, element: usize) -> impl Iterator<Item = usize> + use<'_> {
         (0..self.screen.elements.len()).filter(move |own| self.screen.elements[*own].parent == Some(element))
+    }
+
+    pub fn first_label_in(&self, element: usize) -> Option<usize> {
+        let elements = self.screen.elements.iter().enumerate().skip(element);
+        elements
+            .into_iter()
+            .find(|(own, part)| part.label.is_some() && self.is_inside(*own, element))
+            .map(|(own, _)| own)
     }
 
     pub fn find_object(&self, inside: usize, name: &str) -> Option<usize> {
@@ -464,6 +497,7 @@ impl Board {
         for (state, _) in self.states.iter_mut().zip(seen).filter(|(_, is_seen)| *is_seen) {
             state.step(frame);
         }
+        self.late_update_the_scrolling(frame.unscaled_seconds);
         (self.frame, self.is_unfinished) = (frame, true);
     }
 
@@ -485,7 +519,7 @@ impl Board {
         let (element, state) = (&self.screen.elements[index], &self.states[index]);
         let frame = element.frame.unwrap_or_default();
         let (rect, pivot) = (&state.rect, Vec2::from(frame.pivot));
-        let (size, anchored) = self.size_and_place(index, above.map(|above| above.rect));
+        let (size, anchored) = self.size_and_place(index, above.map(Laid::low_and_size));
         let stored = self.places_of_the_file[index].filter(|[from_the_anchors, _]| *from_the_anchors == anchored);
         let mut position = stored.map_or(anchored, |[_, stored]| stored).extend(rect.position.z);
         position.x += self.typed.as_ref().filter(|typed| typed.element == index).map_or(0.0, |typed| typed.scrolled);
@@ -504,10 +538,11 @@ impl Board {
             branch.turn_to(rotation(turn.to_array()));
         }
         let world = branch.world_from_local();
-        let masks = above.map_or_else(Vec::new, |above| above.masks.clone());
-        let mut own = Laid { branch, world, rect: [-pivot * size, -pivot * size + size], masks };
-        if element.is_mask {
+        let (masks, cuts) = above.map_or_else(Default::default, |above| (above.masks.clone(), above.cuts.clone()));
+        let mut own = Laid { branch, world, rect: [-pivot * size, -pivot * size + size], size, masks, cuts };
+        if let Some(mask) = element.mask {
             own.masks.push(own.corners());
+            own.cuts.push(own.corners_inside(mask.see_through_edge));
         }
         own
     }
@@ -555,7 +590,7 @@ impl Board {
         let seen = self.are_seen();
         let laid = self.lay_out(&seen);
         let (mut solid, mut sheets) = (Vec::new(), Vec::new());
-        for (index, (element, Laid { world, rect, masks, .. })) in self.screen.elements.iter().zip(&laid).enumerate() {
+        for (index, (element, Laid { world, rect, cuts, .. })) in self.screen.elements.iter().zip(&laid).enumerate() {
             if !seen[index] {
                 continue;
             }
@@ -581,7 +616,7 @@ impl Board {
                 let quads: Vec<_> = quads.into_iter().map(|quad| quad.map(place)).collect();
                 if !quads.is_empty() {
                     let sheet =
-                        Sheet { image, ink, color, place: drawn_with, quads, masks: masks.clone(), element: index };
+                        Sheet { image, ink, color, place: drawn_with, quads, masks: cuts.clone(), element: index };
                     if is_solid { solid.push(sheet) } else { sheets.push(sheet) }
                 }
             }
@@ -661,7 +696,7 @@ mod tests {
     use std::f32::consts::FRAC_1_SQRT_2;
 
     use glam::{Mat4, Vec2, Vec3};
-    use sf_maps::draw::{Above, Element, Frame as Place, Screen};
+    use sf_maps::draw::{Above, Element, Frame as Place, Mask, Screen};
     use sf_maps::{AnimationType, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
@@ -809,7 +844,11 @@ mod tests {
     #[test]
     fn the_menu_hangs_where_the_game_has_it() {
         let management = Above { position: [0.0; 3], rotation: [0.0, -1.490_116_1e-8, 0.0, 1.0], scale: [1.0; 3] };
-        let screen = Screen { elements: vec![element(None, [0.0; 2], [1.0, 1.0])], above: vec![management] };
+        let screen = Screen {
+            elements: vec![element(None, [0.0; 2], [1.0, 1.0])],
+            above: vec![management],
+            scroll_views: vec![],
+        };
         let mut board = Board::with(screen, &[], HashMap::new());
         board.fill_the_view(16.0 / 9.0);
         let size = 0x3c97_b426;
@@ -904,7 +943,7 @@ mod tests {
 
     #[test]
     fn a_button_is_hit_only_where_the_mask_leaves_it() {
-        let mask = Element { is_mask: true, picture: None, ..element(Some(0), [0.0; 2], [-1.0, 0.0]) };
+        let mask = Element { mask: Some(Mask::default()), picture: None, ..element(Some(0), [0.0; 2], [-1.0, 0.0]) };
         let child = Element { button: Some(button(2)), ..element(Some(1), [0.0; 2], [1.0, 0.0]) };
         let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), mask, child]);
         let under = |board: &Board, x: f32| board.raycast(Vec2::new(x, 50.0), Mat4::IDENTITY, [100, 100]);

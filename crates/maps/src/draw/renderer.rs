@@ -1,9 +1,10 @@
+use super::sprite::bounds_of_a_sprite;
 use super::{Art, Gradient};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::extract::scripts;
 use crate::managed::Value;
 use crate::model::Curve;
-use crate::unity::{LocalPointer, Pointer, Reader, Result, fail};
+use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
 const MESH_RENDERER: i32 = 23;
 const MESH_FILTER: i32 = 33;
@@ -132,6 +133,16 @@ fn sprite_look(data: &mut Reader) -> Result<(LocalPointer, SpriteLook)> {
     data.i32()?;
     data.script_bool()?;
     Ok((sprite, SpriteLook { sprite: None, color, flip, sliced: mode == 1, tiled: mode == 2, size }))
+}
+
+pub fn bounds_of_a_sprite_renderer(files: &GameFiles, at: &Pointer) -> Result<[[f32; 3]; 2]> {
+    let mut data = at.read()?;
+    renderer(&mut data)?;
+    let (sprite, look) = sprite_look(&mut data)?;
+    if look.sliced || look.tiled {
+        return fail("the bounds of a sliced or tiled sprite");
+    }
+    files.follow(at, sprite)?.map_or(Ok([[0.0; 3]; 2]), |sprite| bounds_of_a_sprite(sprite.read()?, look.flip))
 }
 
 pub(super) fn listed(hierarchy: &Hierarchy) -> Result<Vec<usize>> {

@@ -51,6 +51,14 @@ impl Branch {
         self.own_and_parents[0].position = to;
     }
 
+    pub fn place(&self) -> Transform {
+        object(&self.own_and_parents).place()
+    }
+
+    pub fn point(&self, local: Vec3) -> Vec3 {
+        object(&self.own_and_parents).point(local)
+    }
+
     pub fn inverse_point(&self, at: Vec3) -> Vec3 {
         object(&self.own_and_parents).inverse_point(at)
     }

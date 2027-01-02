@@ -1,0 +1,22 @@
+editor
+steps 260
+size 1280 800
+mouse 1 640 400
+mouse 20 166 678
+press 30 Mouse0
+release 33 Mouse0
+mouse 40 700 500
+press 50 Mouse0
+release 53 Mouse0
+mouse 70 1040 90
+press 80 Mouse0
+release 83 Mouse0
+mouse 120 640 360
+press 130 Mouse0
+release 133 Mouse0
+mouse 150 130 180
+press 160 Mouse0
+release 163 Mouse0
+press 180 Mouse0
+release 183 Mouse0
+pictures 2 10 25 45 60 75 100 140 155 200

@@ -46,7 +46,7 @@ impl Ribbon {
             color: COLOR_OF_THE_ENGINE,
             emission: [0.0; 4],
             uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
-            metallic_cutoff: [0.0; 2],
+            metallic_cutoff_smoothness: [0.0; 3],
         };
         surfaces.prepare(gpu, Surface { shading: paint.shading, mirrored: false });
         Self { material: None, paint, image: surfaces.images.group(gpu, None) }
@@ -62,11 +62,11 @@ impl Ribbon {
         if outline.triangles.is_empty() {
             return None;
         }
-        let Paint { shading, queue, emission, uv_scale_offset, metallic_cutoff, .. } = self.paint;
+        let Paint { shading, queue, emission, uv_scale_offset, metallic_cutoff_smoothness, .. } = self.paint;
         let color = self.paint.tinted(own_color);
         let rows = Mat4::IDENTITY.transpose().to_cols_array_2d();
         let rows = [rows[0], rows[1], rows[2]];
-        let place = Instance { rows, color, emission, uv_scale_offset, metallic_cutoff, is_batched: 0 };
+        let place = Instance { rows, color, emission, uv_scale_offset, metallic_cutoff_smoothness, is_batched: 0 };
         let middle = Vec3::new(0.0, outline.middle.y, outline.middle.x);
         Some(Draw {
             data: self.material.map_or_else(

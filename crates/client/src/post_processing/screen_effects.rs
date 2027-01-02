@@ -173,10 +173,30 @@ fn new_drawing() -> Drawing {
 
 impl ScreenEffects {
     pub fn new(gpu: &Gpu, output: wgpu::TextureFormat, profiles: &[Stored], noise: &[Image], images: &[Image]) -> Self {
+        Self::with_the_last_pass(gpu, ("cover", output), profiles, noise, images)
+    }
+
+    pub fn upright(
+        gpu: &Gpu,
+        output: wgpu::TextureFormat,
+        profiles: &[Stored],
+        noise: &[Image],
+        images: &[Image],
+    ) -> Self {
+        Self::with_the_last_pass(gpu, ("cover_upright", output), profiles, noise, images)
+    }
+
+    fn with_the_last_pass(
+        gpu: &Gpu,
+        (cover, output): (&str, wgpu::TextureFormat),
+        profiles: &[Stored],
+        noise: &[Image],
+        images: &[Image],
+    ) -> Self {
         let mut shaders = Shaders::new(gpu);
         let entries = ["prefilter", "downsample", "upsample"].map(|entry| (entry, SCENE_FORMAT));
         let bloom = shaders.material(gpu, BLOOM, &entries);
-        let uber = shaders.material(gpu, UBER, &[("uber", output), ("uber", SCENE_FORMAT)]);
+        let uber = shaders.material_with(gpu, UBER, &[(cover, "uber", output), ("cover", "uber", SCENE_FORMAT)]);
         let blurs = ["circle_of_confusion", "prefilter", "bokeh", "tent"].map(|entry| (entry, SCENE_FORMAT));
         let blurs = shaders.material(gpu, DEPTH_OF_FIELD, &blurs);
         let passes = Passes {
@@ -186,7 +206,7 @@ impl ScreenEffects {
             generate: shaders.material(gpu, LUT_GENERATOR, &[("generate", SCENE_FORMAT)])[0],
             uber: uber[0],
             uber_to_antialias: uber[1],
-            fxaa: shaders.material(gpu, FXAA, &[("fxaa", output)])[0],
+            fxaa: shaders.material_with(gpu, FXAA, &[(cover, "fxaa", output)])[0],
             turn_over: shaders.material(gpu, "", &[("turn_over", output)])[0],
             depth_of_field: [blurs[0], blurs[1], blurs[2], blurs[3]],
         };
@@ -236,6 +256,10 @@ impl ScreenEffects {
 
     pub fn start_noise_again(&mut self) {
         self.behaviour.start_noise_again();
+    }
+
+    pub fn count_a_picture(&mut self) {
+        self.behaviour.count_a_picture();
     }
 
     pub fn turn_over(

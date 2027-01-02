@@ -2,6 +2,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use sf_client::bots::{Bots, Guest};
+use sf_client::level_editor::visit;
 use sf_client::link::{Role, user_with_account};
 use sf_client::pictures;
 use sf_client::speaker::Speaker;
@@ -13,6 +14,7 @@ const USAGE: &str = "\
 usage: sf-client GAME_DATA [--silent]
        sf-client GAME_DATA LEVEL [--silent]
        sf-client GAME_DATA --pictures FOLDER LEVEL...
+       sf-client GAME_DATA --visit VISIT.play FOLDER
        sf-client GAME_DATA --watch HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --play HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --custom FOLDER NAME [--silent]
@@ -36,6 +38,8 @@ switches the effects.
 SF_CLIENT_OPTIONS overrides the options file path.
 --pictures saves LEVEL-plain.png without effects and LEVEL-screen.png as on the screen per level, and shows each one in a
 window. LEVEL is a number or the folder of a map from the level editor.
+--visit goes through the level editor by the lines of VISIT.play, frame by frame like the recording VISIT.steps, and
+saves FRAME.png in FOLDER for each picture that it asks for.
 --watch joins a lobby on a server (default MAIN) and follows it.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
@@ -107,6 +111,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let levels = levels.iter().map(|level| (*level).to_owned()).collect();
             pictures::save(Art::open(Path::new(data))?, folder.into(), levels)
         }
+        [data, "--visit", play, folder] => visit::replay(Path::new(data), Path::new(play), folder.into()),
         [data, "--speed", play] => window::race_through_a_match(Path::new(data), recorded(Path::new(play))?),
         [data, "--match", play, folder, ref frames @ ..] if !frames.is_empty() => {
             let script = recorded(Path::new(play))?;

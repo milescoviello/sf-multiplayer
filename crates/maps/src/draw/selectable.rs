@@ -13,7 +13,7 @@ pub struct Button {
     pub disabled: [f32; 4],
     pub fade_duration: f32,
     pub is_interactable: bool,
-    pub graphic: usize,
+    pub graphic: Option<usize>,
     pub navigation: Navigation,
     pub toggle: Option<Toggle>,
     pub on_click: Vec<Click>,
@@ -129,32 +129,43 @@ fn click(branch: &Hierarchy, art: &Art, (index, at): (usize, &Pointer), call: &V
     })
 }
 
+fn has_no_other_sprites(states: &Record) -> Result<bool> {
+    let sprites = ["m_HighlightedSprite", "m_PressedSprite", "m_DisabledSprite"];
+    sprites.into_iter().try_fold(true, |none, name| Ok(none && reference(states, name)?.is_null()))
+}
+
 impl Art {
     pub(super) fn button(&self, branch: &Hierarchy, raw: &RawNode, index: usize) -> Result<Option<Button>> {
-        const COLOR_TINT: i64 = 1;
+        const NOT_AT_ALL: i64 = 0;
+        const BY_A_COLOR: i64 = 1;
+        const BY_ANOTHER_SPRITE: i64 = 2;
         const FADE: i64 = 1;
         let (button, toggle) = (script(raw, "Button"), script(raw, "Toggle"));
-        let Some(part) = button.or(toggle) else { return Ok(None) };
+        let Some(part) = button.or(toggle).or(script(raw, "TMP_InputField")).or(script(raw, "Scrollbar")) else {
+            return Ok(None);
+        };
         let settings = self.settings.read(&self.files, &part.at)?.values;
         let element = |settings: &Record, name: &str| {
             branch.owner_beside(index, &self.files, &part.at, reference(settings, name)?)
         };
-        let Some(graphic) = element(&settings, "m_TargetGraphic")? else {
-            return fail(format!("button {} has no picture", raw.object.name));
+        let graphic = match settings.integer("m_Transition")? {
+            NOT_AT_ALL => None,
+            BY_A_COLOR => element(&settings, "m_TargetGraphic")?,
+            BY_ANOTHER_SPRITE if has_no_other_sprites(record(&settings, "m_SpriteState")?)? => None,
+            other => return fail(format!("button {} shows its state in the unknown way {other}", raw.object.name)),
         };
-        if settings.integer("m_Transition")? != COLOR_TINT {
-            return fail(format!("button {} does not show its state by a color", raw.object.name));
-        }
         let colors = record(&settings, "m_Colors")?;
         let color = |name: &str| -> Result<[f32; 4]> {
             let multiplier = colors.number("m_ColorMultiplier")?;
             Ok(colors.vector(name)?.map(|part: f32| part * multiplier))
         };
         let mut on_click = Vec::new();
-        for call in calls(&settings, if toggle.is_some() { "onValueChanged" } else { "m_OnClick" })? {
+        let event = button.map(|_| "m_OnClick").or(toggle.map(|_| "onValueChanged"));
+        for call in event.map_or(Ok(&[][..]), |event| calls(&settings, event))? {
             let own = click(branch, self, (index, &part.at), call)?;
             on_click.push(if toggle.is_some() { Click { element: Some(index), ..own } } else { own });
         }
+        let is_a_toggle = button.is_none() && toggle.is_some();
         let toggle = || -> Result<Toggle> {
             Ok(Toggle {
                 is_on: settings.flag("m_IsOn")?,
@@ -171,7 +182,7 @@ impl Art {
             is_interactable: settings.flag("m_Interactable")?,
             graphic,
             navigation: navigation(record(&settings, "m_Navigation")?, element)?,
-            toggle: if button.is_none() { Some(toggle()?) } else { None },
+            toggle: if is_a_toggle { Some(toggle()?) } else { None },
             on_click,
         }))
     }

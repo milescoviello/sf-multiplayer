@@ -85,7 +85,7 @@ namespace CharacterRecorder
             return false;
         }
 
-        private static string Generator()
+        internal static string Generator()
         {
             string state = JsonUtility.ToJson(Random.state);
             foreach (string mark in new[] { "{", "}", "\"", "s0:", "s1:", "s2:", "s3:" }) state = state.Replace(mark, "");

@@ -1,7 +1,9 @@
 mod dont_be_rude;
+mod editor_sounds;
 mod font;
 mod grid_layout;
 mod image;
+mod layout_group;
 mod made;
 mod material;
 mod mesh;
@@ -10,8 +12,10 @@ mod particles;
 mod post_processing_profile;
 mod prefabs;
 mod renderer;
+mod scene_light;
 mod screen;
 mod scripts;
+mod scroll_view;
 mod selectable;
 mod selection_pages;
 mod shader;
@@ -29,6 +33,7 @@ use std::rc::Rc;
 use wind_zone::WIND_ZONE;
 
 pub use dont_be_rude::DontBeRude;
+pub use editor_sounds::EditorSounds;
 pub use font::{Font, Glyph};
 pub use image::{Image, PixelFormat};
 pub use made::{Pictures, ShakingCamera};
@@ -43,11 +48,14 @@ pub use post_processing_profile::{
     Bloom, ChromaticAberration, ColorGrading, ColorGradingCurve, Curves, DepthOfField, PostProcessingProfile,
     Tonemapping, Vignette,
 };
+pub(crate) use renderer::bounds_of_a_sprite_renderer;
 pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook, TrailLook};
+pub use scene_light::{Cubemap, SceneLight};
 pub use screen::{
-    Above, Along, Arrow, Element, Filling, Frame, Keybindings, Label, MenuScript, OptionButton, Panel, PauseMenu,
+    Above, Along, Arrow, Element, Filling, Frame, Keybindings, Label, Mask, MenuScript, OptionButton, Panel, PauseMenu,
     Picture, Screen, Upward, calls, code_animation,
 };
+pub use scroll_view::{ScrollView, Scrollbar};
 pub use selectable::{Button, Click, EventTriggerType, Navigation, Neighbours, Toggle, Trigger};
 pub use selection_pages::{CategoryRow, LabeledToggle, MapPage, PreviewCanvas, SelectionPage};
 pub use shots::{
@@ -60,7 +68,7 @@ pub use voice::{Laser, OneShots, Songs, Voice};
 pub use wind_zone::WindZone;
 
 use crate::animation::{ANIMATOR, animator};
-use crate::assets::{AssetFiles, Assets, Placed};
+use crate::assets::{AssetFiles, Assets, EditorScene, Placed};
 use crate::extract::components::{BODY, CONFIGURABLE_JOINT, body};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Settings, Value};
@@ -318,6 +326,14 @@ impl Art {
 
     pub fn assets(&self) -> Result<(Assets, AssetFiles)> {
         Assets::read(&self.files, &self.settings)
+    }
+
+    pub fn editor_scene(&self) -> Result<(EditorScene, AssetFiles)> {
+        EditorScene::read(&self.files, &self.settings)
+    }
+
+    pub fn canvas_of(&mut self, files: &AssetFiles, placed: &[Placed]) -> Result<Screen> {
+        self.screen_of(&files.hierarchy.arranged(placed))
     }
 
     pub fn scene_of(&mut self, files: &AssetFiles, placed: &[Placed]) -> Result<Scene> {

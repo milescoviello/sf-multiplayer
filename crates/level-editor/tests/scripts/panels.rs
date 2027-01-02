@@ -24,6 +24,7 @@ use sf_level_editor::playtesting_ui::PlaytestingUI;
 use sf_level_editor::populate_tool_buttons::PopulateToolButtons;
 use sf_level_editor::publishing::Steam;
 use sf_level_editor::scene::{Scene, Thing};
+use sf_level_editor::screenshot_handler::ScreenshotCamera;
 use sf_level_editor::theme_buttons_ui::{ThemeButton, ThemeButtonsUI};
 use sf_level_editor::theme_handler::ThemeHandler;
 use sf_level_editor::welcome_handler;
@@ -269,7 +270,8 @@ impl Desktop {
         let world = &mut Frame { managers: &mut managers, input: &desk, scene: &mut stage, outside: &mut |_, _| {} };
         let mut creator = LevelCreator::start(windows, size_x, map, world).expect("the map has its spawn points");
         let photographer = hidden(&mut stage, "photographer");
-        let screenshot_camera = stage.inside(photographer, "lens", &[]);
+        let screenshot_camera =
+            ScreenshotCamera { object: photographer, camera: stage.inside(photographer, "lens", &[]) };
         let (load_grid, level_prefab) = (hidden(&mut stage, "grid"), hidden(&mut stage, "level"));
         let save_name = dice.of(&["boat", "Arena", ""]).to_owned();
         let timers = if dice.chance() { vec![] } else { vec![0, 1, 5] };

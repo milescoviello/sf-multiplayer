@@ -1,3 +1,5 @@
+mod editor;
+
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::error::Error;
 use std::sync::Arc;
@@ -14,7 +16,7 @@ use crate::board::{Board, Sheet, middle_of};
 use crate::devices::{self, things};
 use crate::figure::in_hand;
 use crate::gestures::effects;
-use crate::line::Stroke;
+use crate::line::{CameraMatrices, Stroke};
 use crate::particles::{Emitter, Obstacles};
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
@@ -27,6 +29,9 @@ use crate::shots::{shot_part_models, volleys};
 use crate::swarm::{Cue, Cued, Swarm};
 use crate::view::View;
 use crate::weapons::Model;
+
+use editor::EditorEffects;
+pub use editor::{EditorPicture, SeenByACamera};
 
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
 
@@ -80,6 +85,7 @@ struct Map {
     particles: Vec<usize>,
     slid: Vec3,
     backgrounds: Vec<BackGround>,
+    nodes_of_the_backgrounds: Vec<usize>,
 }
 
 pub struct Weaponry {
@@ -104,12 +110,24 @@ struct Targets {
     finished: Target,
 }
 
+impl Targets {
+    fn of(gpu: &Gpu, size: [u32; 2], output: wgpu::TextureFormat) -> Self {
+        Self {
+            scene: Target::new(gpu, size, SCENE_FORMAT),
+            depth: Target::new(gpu, size, DEPTH_FORMAT),
+            screen: Target::new(gpu, size, SCENE_FORMAT),
+            finished: Target::new(gpu, size, output),
+        }
+    }
+}
+
 pub struct Painter {
     pub gpu: Gpu,
     surfaces: Surfaces,
     finisher: Finisher,
     main_effects: ScreenEffects,
     menu_effects: ScreenEffects,
+    editor_effects: Option<EditorEffects>,
     random: UnityRandom,
     random_seed: Option<i32>,
     time: f32,
@@ -133,6 +151,24 @@ pub struct Painter {
     pub recorded_numbers: Option<RuntimeNumbers>,
 }
 
+impl Map {
+    fn go_on_from(&mut self, before: Self, nodes_before: &[Option<usize>]) {
+        let place_before = |node: usize, all: &[usize]| all.iter().position(|own| Some(*own) == nodes_before[node]);
+        for (own, node) in self.backgrounds.iter_mut().zip(&self.nodes_of_the_backgrounds) {
+            if let Some(place) = place_before(*node, &before.nodes_of_the_backgrounds) {
+                own.clone_from(&before.backgrounds[place]);
+            }
+        }
+        let mut emitters: Vec<_> = before.swarm.emitters.into_iter().map(Some).collect();
+        for (own, node) in self.swarm.emitters.iter_mut().zip(&self.particles) {
+            let there = place_before(*node, &before.particles).and_then(|place| emitters[place].take());
+            if let Some(emitter) = there {
+                *own = emitter;
+            }
+        }
+    }
+}
+
 impl Painter {
     pub fn new(
         gpu: Gpu,
@@ -152,6 +188,7 @@ impl Painter {
             finisher,
             main_effects: ScreenEffects::new(&gpu, SCENE_FORMAT, &[main, blurred], &noise, art.images()),
             menu_effects: ScreenEffects::new(&gpu, output, &[menu], &noise, art.images()),
+            editor_effects: None,
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
             time: 0.0,
@@ -193,8 +230,9 @@ impl Painter {
         swarm.switch(&particles, &placed.shown);
         let (nowhere, unit) = (vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0));
         let start = |sprites| BackGround::start(nowhere, unit, sprites, self.last_applied_scale);
-        let backgrounds = stage.sprites_of_each_background().into_iter().map(start).collect();
-        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, backgrounds }
+        let (at, sprites): (_, Vec<_>) = stage.sprites_of_each_background().into_iter().unzip();
+        let backgrounds = sprites.into_iter().map(start).collect();
+        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, backgrounds, nodes_of_the_backgrounds: at }
     }
 
     pub fn show(&mut self, art: &Art, scene: &Scene, gravity: f32) {
@@ -202,6 +240,14 @@ impl Painter {
         map.backgrounds.iter_mut().for_each(BackGround::come_at_once);
         self.map = Some(map);
         self.next_map = None;
+    }
+
+    pub fn show_again(&mut self, art: &Art, scene: &Scene, gravity: f32, nodes_before: &[Option<usize>]) {
+        let mut map = self.map(art, scene, gravity);
+        if let Some(before) = self.map.take() {
+            map.go_on_from(before, nodes_before);
+        }
+        self.map = Some(map);
     }
 
     pub fn prepare(&mut self, art: &Art, scene: &Scene, gravity: f32) {
@@ -240,6 +286,10 @@ impl Painter {
             (None, map) => *map = None,
             _ => {}
         }
+    }
+
+    pub fn meet_ribbons(&mut self, art: &Art, materials: &[usize]) {
+        self.ribbons = Some(Ribbons::new(&self.gpu, &mut self.surfaces, art, materials));
     }
 
     pub fn meet_screens(&mut self, art: &Art, screens: &[&Board]) {
@@ -288,7 +338,7 @@ impl Painter {
         report(&props.not_drawn);
         self.props = Some(props);
         self.shot_sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, looks));
-        self.ribbons = Some(Ribbons::new(&self.gpu, &mut self.surfaces, art, &materials));
+        self.meet_ribbons(art, &materials);
     }
 
     pub fn move_maps(&mut self, [leaving, newest]: [Option<MapNow>; 2]) {
@@ -357,12 +407,7 @@ impl Painter {
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: &Loose<'_>) -> Recording {
         let mut recording = self.finisher.begin(&self.gpu);
         if self.targets.as_ref().is_none_or(|held| held.scene.size() != size) {
-            self.targets = Some(Targets {
-                scene: Target::new(&self.gpu, size, SCENE_FORMAT),
-                depth: Target::new(&self.gpu, size, DEPTH_FORMAT),
-                screen: Target::new(&self.gpu, size, SCENE_FORMAT),
-                finished: Target::new(&self.gpu, size, self.output),
-            });
+            self.targets = Some(Targets::of(&self.gpu, size, self.output));
         }
         let Some(Targets { scene, depth, screen, finished }) = &self.targets else {
             return recording;
@@ -381,7 +426,8 @@ impl Painter {
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         {
             let drawing = &mut self.camera.begin((gpu, surfaces), frame, &mut recording);
-            self.draw_the_scene(drawing, players, loose, (clip_from_world, size));
+            let camera = &self.view.camera_matrices();
+            self.draw_the_scene(drawing, players, loose, (camera, (clip_from_world, size)));
         }
         if self.shown == Shown::Screen {
             self.main_effects.show_with_profile(usize::from(self.is_blurred));
@@ -403,9 +449,8 @@ impl Painter {
         drawing: &mut Drawing<'_>,
         players: &[Player],
         loose: &Loose<'_>,
-        seen_by: (Mat4, [u32; 2]),
+        (camera, seen_by): (&CameraMatrices, (Mat4, [u32; 2])),
     ) {
-        let camera = &self.view.camera_matrices();
         let mut draws = self.ribbons.as_ref().map_or_else(Vec::new, |own| own.draws(drawing, &loose.ribbons, camera));
         draws.extend(self.props.iter().flat_map(|own| own.draws(drawing, &loose.models)));
         draws.extend(self.figures.iter().flat_map(|own| own.draws(drawing, players, camera)));

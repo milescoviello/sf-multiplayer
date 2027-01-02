@@ -63,6 +63,7 @@ pub struct Mixer {
     pub tones: HashMap<Origin, Tone>,
     pub buses: Buses,
     pub levels: AudioLevels,
+    pub is_paused: bool,
     music_ducking: Ducking,
     effects_ducking: Ducking,
     mixed: [Vec<Frame>; 4],
@@ -203,6 +204,9 @@ impl Mixer {
     }
 
     pub fn fill(&mut self, out: &mut [Frame], rate: u32) {
+        if self.is_paused {
+            return out.fill([0.0; 2]);
+        }
         let levels = self.levels;
         self.mix_the_voices(out.len(), rate);
         let master = factor(levels.master);

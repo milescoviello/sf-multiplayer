@@ -14,18 +14,18 @@ use winit::window::{Window, WindowId};
 use crate::custom_map;
 use crate::painter::{Loose, Painter, Shown};
 use crate::picture;
-use crate::render::{PictureOfAMap, RuntimeNumbers, sprite_properties_hash, view_of};
+use crate::render::{PictureOfAMap, Recording, RuntimeNumbers, sprite_properties_hash, view_of};
 use crate::weapons::{Model, Thing};
 use crate::window::{Album, Screen};
 
-const SIZE: [u32; 2] = [1920, 1080];
+pub const SIZE: [u32; 2] = [1920, 1080];
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const NOISE_SEED: i32 = 1234;
 const STAGES: [(&str, Shown); 2] = [("plain", Shown::Scene), ("screen", Shown::Screen)];
 
-struct Open {
+pub struct PictureWindow {
     screen: Screen,
-    painter: Painter,
+    pub painter: Painter,
     target: wgpu::Texture,
     to_screen: wgpu::util::TextureBlitter,
 }
@@ -34,7 +34,7 @@ struct Pictures {
     art: Art,
     folder: PathBuf,
     levels: std::vec::IntoIter<String>,
-    open: Option<Open>,
+    open: Option<PictureWindow>,
     result: Result<(), Box<dyn Error>>,
 }
 
@@ -155,19 +155,30 @@ fn recorded_places(table: &str, scene: &Scene) -> Result<HashMap<usize, i32>, Bo
     Ok(scene.drawables.iter().map(|drawable| drawable.node).zip(places).collect())
 }
 
-impl Open {
-    fn new(events: &ActiveEventLoop, art: &mut Art) -> Result<Self, Box<dyn Error>> {
-        let size = PhysicalSize::new(SIZE[0], SIZE[1]);
+impl PictureWindow {
+    pub fn open(events: &ActiveEventLoop, art: &mut Art, [width, height]: [u32; 2]) -> Result<Self, Box<dyn Error>> {
+        let size = PhysicalSize::new(width, height);
         let look = Window::default_attributes().with_title("Stick Fight, pictures").with_inner_size(size);
         let (mut screen, gpu) = Screen::open(events, look)?;
         screen.config.present_mode = wgpu::PresentMode::AutoNoVsync;
         screen.surface.configure(&gpu.device, &screen.config);
         let to_screen = wgpu::util::TextureBlitter::new(&gpu.device, screen.config.format);
         let painter = Painter::new(gpu, FORMAT, art, Some(NOISE_SEED))?;
-        Ok(Self { screen, target: painter.gpu.target(SIZE, FORMAT), painter, to_screen })
+        Ok(Self { screen, target: painter.gpu.target([width, height], FORMAT), painter, to_screen })
     }
 
-    fn show(&self) {
+    pub fn keep(&mut self, recording: Recording) -> Result<Vec<u8>, Box<dyn Error>> {
+        self.painter.keep_in(&self.target, recording);
+        picture::pixels(&self.painter.gpu, &self.target)
+    }
+
+    pub fn resize(&mut self, size: PhysicalSize<u32>) {
+        let Self { screen, painter, .. } = self;
+        (screen.config.width, screen.config.height) = (size.width.max(1), size.height.max(1));
+        screen.surface.configure(&painter.gpu.device, &screen.config);
+    }
+
+    pub fn show(&self) {
         let gpu = &self.painter.gpu;
         let (wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame)) =
             self.screen.surface.get_current_texture()
@@ -197,8 +208,7 @@ impl Pictures {
         for (stage, shown) in STAGES {
             open.painter.shown = shown;
             let recording = open.painter.paint(SIZE, &[], &Loose::default());
-            open.painter.keep_in(&open.target, recording);
-            let pixels = picture::pixels(&open.painter.gpu, &open.target)?;
+            let pixels = open.keep(recording)?;
             picture::save(&self.folder.join(format!("{name}-{stage}.png")), SIZE, &pixels)?;
         }
         open.show();
@@ -209,7 +219,7 @@ impl Pictures {
 impl ApplicationHandler for Pictures {
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.open.is_none() {
-            match Open::new(events, &mut self.art) {
+            match PictureWindow::open(events, &mut self.art, SIZE) {
                 Ok(open) => self.open = Some(open),
                 Err(error) => {
                     self.result = Err(error);
@@ -234,9 +244,8 @@ impl ApplicationHandler for Pictures {
         match event {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Resized(size) => {
-                if let Some(Open { screen, painter, .. }) = &mut self.open {
-                    (screen.config.width, screen.config.height) = (size.width.max(1), size.height.max(1));
-                    screen.surface.configure(&painter.gpu.device, &screen.config);
+                if let Some(open) = &mut self.open {
+                    open.resize(size);
                 }
             }
             _ => {}

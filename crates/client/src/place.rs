@@ -141,7 +141,10 @@ impl Placed {
         let behind = Transform { position: BACKGROUND_AT, rotation: math::Quat::IDENTITY };
         let Local { position, .. } = above.local(&behind, vec3(1.0, 1.0, 1.0));
         let local = |node: usize| match stored(node) {
-            own if node == background => Local { position, scale: own.scale * *scale, ..own },
+            own if node == background => {
+                let scale = moved.get(&node).map_or(own.scale * *scale, |moved| moved.scale);
+                Local { position, scale, ..own }
+            }
             own => moved.get(&node).copied().unwrap_or(own),
         };
         Some(matrix_of(&self.object(node, local)))

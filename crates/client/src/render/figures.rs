@@ -58,7 +58,7 @@ fn instance(world: Affine3A, color: [f32; 4]) -> Instance {
         color,
         emission: [0.0; 4],
         uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
-        metallic_cutoff: [0.0; 2],
+        metallic_cutoff_smoothness: [0.0; 3],
         is_batched: 0,
     }
 }

@@ -229,10 +229,12 @@ impl Stage {
         world
     }
 
-    pub fn sprites_of_each_background(&self) -> Vec<Vec<Color>> {
-        let sprites: Vec<_> = self.backgrounds.iter().collect();
-        let each = sprites.chunk_by(|((one, _), _), ((other, _), _)| one == other);
-        each.map(|sprites| sprites.iter().map(|(_, color)| **color).collect()).collect()
+    pub fn sprites_of_each_background(&self) -> BTreeMap<usize, Vec<Color>> {
+        let mut found: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for ((background, _), color) in &self.backgrounds {
+            found.entry(*background).or_default().push(*color);
+        }
+        found
     }
 
     pub fn slide(&mut self, by: Vec3, backgrounds: &[BackGround]) {
@@ -312,7 +314,7 @@ impl Stage {
         let first = self.batches.partition_point(|batch| batch.instances.end <= meant.start);
         for batch in self.batches[first..].iter().take_while(|batch| batch.instances.start < meant.end) {
             let instances = batch.instances.start.max(meant.start)..batch.instances.end.min(meant.end);
-            pass.set_pipeline(surfaces.of(batch.surface));
+            surfaces.begin(pass, batch.surface);
             pass.set_bind_group(1, &batch.image, &[]);
             pass.draw_indexed(batch.part.indices.clone(), batch.part.base_vertex, instances);
         }

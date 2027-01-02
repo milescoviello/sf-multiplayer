@@ -1,40 +1,10 @@
 use sf_maps::{CallAction, Node, Part, PhysicsSettings, Tree, UnityRandom};
-use sf_physics::math::{Vec3, vec3};
-use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
 use sf_stage::{Frame, Happening, Level, Luck, Stage};
 use sf_unused_scripts::camera_color::CameraColor;
-use sf_unused_scripts::switched_off::{LaserSpecialBehaviour, ScaleRandomGameObjects};
+use sf_unused_scripts::switched_off::ScaleRandomGameObjects;
 
 use crate::answers::{compare, yes};
-use crate::bosses::{share, word, words};
-use crate::dice::Dice;
-
-fn spot(dice: &mut Dice) -> Vec3 {
-    let y = (dice.roll(33) as f32 - 16.0) / 8.0;
-    vec3(0.0, y, (dice.roll(33) as f32 - 16.0) / 8.0)
-}
-
-#[test]
-fn a_laser_ends_where_it_hits_something() {
-    compare("LaserSpecialBehaviour", |dice, told| {
-        dice.roll(1_000_000);
-        let has_a_target = !dice.one_in(3);
-        let mut target = Vec3::ZERO;
-        for _ in 0..10 {
-            let position = spot(dice);
-            let rotation = stored_rotation(from_euler_degrees([dice.roll(1440) as f32 / 4.0, 0.0, 0.0]));
-            let (width, height) = (share(dice, 4.0), share(dice, 4.0));
-            let own = Object::world().holding(Local { position, rotation, scale: vec3(width, height, 1.0) });
-            let is_met = !dice.one_in(3);
-            let at = spot(dice);
-            let shines = LaserSpecialBehaviour::late_update(&own, is_met.then_some(at));
-            if has_a_target {
-                target = shines.target_position;
-            }
-            told.say(format_args!("{} {}", words(vec3(width, height, shines.length)), words(target)));
-        }
-    });
-}
+use crate::bosses::{share, word};
 
 #[test]
 fn parts_of_a_map_grow_and_spin_by_chance() {

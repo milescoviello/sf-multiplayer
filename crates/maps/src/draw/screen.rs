@@ -1,7 +1,8 @@
 use super::dont_be_rude::DontBeRude;
+use super::scroll_view::ScrollView;
 use super::selectable::{Button, Trigger};
 use super::selection_pages::{MapPage, PreviewCanvas, SelectionPage};
-use super::{Art, Drawable, Look, PostProcessingProfile};
+use super::{Art, Drawable, Look, PixelFormat, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::{CANVAS, RECT_TRANSFORM};
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
@@ -81,7 +82,7 @@ pub struct Element {
     pub picture: Option<Picture>,
     pub code_animation: Option<CodeAnimation>,
     pub state_animation: Option<StateAnimation>,
-    pub is_mask: bool,
+    pub mask: Option<Mask>,
     pub stays_at_origin: bool,
     pub has_its_own_matrix: bool,
     pub selects_itself: bool,
@@ -98,10 +99,16 @@ pub struct Above {
     pub scale: [f32; 3],
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Mask {
+    pub see_through_edge: f32,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Screen {
     pub elements: Vec<Element>,
     pub above: Vec<Above>,
+    pub scroll_views: Vec<ScrollView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -277,37 +284,6 @@ pub(super) fn rects_of(elements: &[Element]) -> Vec<Rect> {
     rects
 }
 
-fn vertical_positions(
-    elements: &[Element],
-    rects: &[Rect],
-    parent: usize,
-    children: &[usize],
-    spacing: f32,
-) -> Result<Vec<(usize, [f32; 2])>> {
-    let (parent_low, parent_high) = rects[parent];
-    let room = [parent_high[0] - parent_low[0], parent_high[1] - parent_low[1]];
-    let children: Vec<_> = children.iter().copied().filter(|child| elements[*child].is_active).collect();
-    let center_x = f32::midpoint(parent_low[0], parent_high[0]);
-    let mut top = parent_high[1];
-    let mut positions = Vec::with_capacity(children.len());
-    for child in children {
-        let (low, high) = rects[child];
-        let size = [high[0] - low[0], high[1] - low[1]];
-        let center = [center_x, top - size[1] / 2.0];
-        let Some(frame) = elements[child].frame else {
-            return fail(format!("vertical layout child {} has no rect transform", elements[child].name));
-        };
-        let mut position = [0.0; 2];
-        for axis in 0..2 {
-            let anchor = frame.anchors[0][axis] + (frame.anchors[1][axis] - frame.anchors[0][axis]) * frame.pivot[axis];
-            position[axis] = center[axis] - parent_low[axis] - room[axis] * anchor;
-        }
-        positions.push((child, position));
-        top -= size[1] + spacing;
-    }
-    Ok(positions)
-}
-
 fn scripts_in_the_order_of_the_file(main: &Hierarchy, menu: &Hierarchy) -> Result<Vec<MenuScript>> {
     let mut scripts = vec![
         (main.find_script("InControlInputModule")?.1.at.path, MenuScript::InControlInputModule),
@@ -410,7 +386,13 @@ impl Art {
             (None, Some(part)) => self.label(&part.at, 1.0 / POINTS_PER_UNIT_IN_THE_WORLD)?,
             (None, None) => None,
         };
-        let picture = script("Image").map(|part| self.picture(&part.at)).transpose()?.filter(|_| mask_shows_graphic);
+        let picture = script("Image").map(|part| self.picture(&part.at)).transpose()?;
+        let mask = if script("Mask").is_some() {
+            Some(Mask { see_through_edge: self.see_through_edge(picture.as_ref())? })
+        } else {
+            script("RectMask2D").map(|_| Mask::default())
+        };
+        let picture = picture.filter(|_| mask_shows_graphic);
         let element = Element {
             name: raw.object.name.clone(),
             parent: raw.parent,
@@ -423,7 +405,7 @@ impl Art {
             picture,
             code_animation,
             state_animation,
-            is_mask: ["Mask", "RectMask2D"].into_iter().any(|name| script(name).is_some()),
+            mask,
             stays_at_origin: script("OrigoMeBro").map(Component::is_enabled).transpose()?.unwrap_or(false),
             has_its_own_matrix: script("TextMeshPro").is_some()
                 || raw.components.iter().any(|part| part.class == CANVAS),
@@ -439,38 +421,32 @@ impl Art {
         })
     }
 
-    fn vertical_layouts(&self, hierarchy: &Hierarchy, elements: &mut [Element]) -> Result<()> {
-        let rects = rects_of(elements);
-        let mut positions = Vec::new();
-        for (index, raw) in hierarchy.nodes.iter().enumerate() {
-            let Some(part) = raw.components.iter().find(|part| part.script.as_deref() == Some("VerticalLayoutGroup"))
-            else {
-                continue;
-            };
-            let settings = self.settings.read(&self.files, &part.at)?.values;
-            let padding = match settings.get("m_Padding")? {
-                Value::Integers(padding) => padding.as_slice(),
-                _ => return fail("vertical layout padding is not a rectangle"),
-            };
-            let supported = padding == [0, 0, 0, 0]
-                && settings.integer("m_ChildAlignment")? == 1
-                && settings.flag("m_ChildForceExpandWidth")?
-                && !settings.flag("m_ChildForceExpandHeight")?
-                && !settings.flag("m_ChildControlWidth")?
-                && !settings.flag("m_ChildControlHeight")?;
-            if !supported {
-                return fail(format!("unsupported vertical layout on {}", raw.object.name));
-            }
-            let spacing = settings.number("m_Spacing")?;
-            positions.extend(vertical_positions(elements, &rects, index, &raw.children, spacing)?);
+    /// The engine cuts by the picture of a mask, also by its see-through edge, which a smaller level of the picture
+    /// blurs when it has more pixels than the screen.
+    fn see_through_edge(&self, picture: Option<&Picture>) -> Result<f32> {
+        const PIXELS_PER_UNIT_OF_THE_CANVAS: f32 = 100.0;
+        const LEAST_ALPHA: f32 = 0.001;
+        const BYTES_PER_PIXEL: usize = 4;
+        const ALPHA: usize = 3;
+        let Some(sprite) = picture.and_then(|picture| picture.sprite).map(|sprite| &self.sprites()[sprite]) else {
+            return Ok(0.0);
+        };
+        let Some(image) = sprite.image.map(|image| &self.images()[image]) else { return Ok(0.0) };
+        if image.format != PixelFormat::Rgba8 {
+            return fail(format!("a mask with the picture {}", image.name));
         }
-        for (index, position) in positions {
-            let Some(frame) = elements[index].frame.as_mut() else {
-                return fail("vertical layout child has no rect transform");
-            };
-            frame.position = position;
+        let density = sprite.pixels_per_unit / PIXELS_PER_UNIT_OF_THE_CANVAS;
+        let level = (density.log2().round().max(0.0) as usize).min(image.levels.len() - 1);
+        let (width, pixels) = ((image.width >> level).max(1) as usize, &image.levels[level]);
+        let middle = pixels.chunks_exact(width * BYTES_PER_PIXEL).map(|row| row[width / 2 * BYTES_PER_PIXEL + ALPHA]);
+        let Some((row, alpha)) = middle.enumerate().find(|(_, alpha)| *alpha > 0) else {
+            return fail(format!("a mask that shows nothing, {}", image.name));
+        };
+        if row == 0 {
+            return Ok(0.0);
         }
-        Ok(())
+        let edge = row as f32 - 0.5 + LEAST_ALPHA * 255.0 / f32::from(alpha);
+        Ok(edge * (1_u32 << level) as f32 / density)
     }
 
     fn option_buttons(&mut self, branch: &Hierarchy) -> Result<Vec<OptionButton>> {
@@ -534,7 +510,7 @@ impl Art {
 
     pub(super) fn screen_of(&mut self, branch: &Hierarchy) -> Result<Screen> {
         let mut elements: Vec<_> = branch.nodes.iter().map(|raw| self.element(raw)).collect::<Result<_>>()?;
-        self.vertical_layouts(branch, &mut elements)?;
+        self.layout_groups(branch, &mut elements)?;
         self.grid_layouts(branch, &mut elements)?;
         for (index, (raw, element)) in branch.nodes.iter().zip(&mut elements).enumerate() {
             element.button = self.button(branch, raw, index)?;
@@ -542,7 +518,7 @@ impl Art {
         }
         let above =
             branch.above.iter().map(|own| Above { position: own.position, rotation: own.rotation, scale: own.scale });
-        Ok(Screen { elements, above: above.collect() })
+        Ok(Screen { elements, above: above.collect(), scroll_views: self.scroll_views(branch)? })
     }
 
     pub fn pause_menu(&mut self) -> Result<PauseMenu> {
@@ -648,46 +624,5 @@ impl Art {
     pub fn crown(&mut self) -> Result<super::Scene> {
         let branch = Hierarchy::scene(&self.files, MAIN_SCENE)?.branch(&self.files, "Crown")?;
         self.read(&branch)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Element, Frame, rects_of, vertical_positions};
-
-    fn element(name: &str, parent: Option<usize>, size: [f32; 2]) -> Element {
-        Element {
-            name: name.into(),
-            parent,
-            is_active: true,
-            frame: Some(Frame { anchors: [[0.0; 2], [0.0; 2]], position: [0.0; 2], size, pivot: [0.5; 2] }),
-            position: [0.0; 3],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: [1.0; 3],
-            label: None,
-            picture: None,
-            code_animation: None,
-            state_animation: None,
-            is_mask: false,
-            stays_at_origin: false,
-            has_its_own_matrix: false,
-            selects_itself: false,
-            button: None,
-            triggers: None,
-            takes_the_pointer: false,
-            colors_by_id: None,
-        }
-    }
-
-    #[test]
-    fn vertical_layout_stacks_authored_rects_from_the_top() {
-        let elements = vec![
-            element("Grid", None, [200.0, 100.0]),
-            element("First", Some(0), [50.0, 20.0]),
-            element("Second", Some(0), [50.0, 20.0]),
-        ];
-        let rects = rects_of(&elements);
-        let positions = vertical_positions(&elements, &rects, 0, &[1, 2], 5.0).expect("positions");
-        assert_eq!(positions, vec![(1, [100.0, 90.0]), (2, [100.0, 65.0])]);
     }
 }
