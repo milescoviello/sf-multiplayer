@@ -3,14 +3,16 @@ use std::error::Error;
 
 use glam::Vec2;
 use sf_game::{
-    Bumpers, Game, MapSelectionHandler, MapSelectionMenu, Navigation as Links, Steam, Toggle, WeaponSelectionHandler,
+    Bumpers, Game, MapSelectionHandler, MapSelectionMenu, MapType, Navigation as Links, PreviewTexture, Steam, Toggle,
+    WeaponSelectionHandler,
 };
 use sf_maps::draw::{CategoryRow, EventTriggerType, MapPage, Neighbours, PauseMenu, SelectionPage};
 
 use crate::board::Board;
 use crate::event_system::set_selected;
-use crate::map_picture::MapPicture;
+use crate::map_picture::{MapPicture, Preview};
 use crate::pause_manager::{PauseManager, Request};
+use crate::picture;
 use crate::saved_choices::SavedChoices;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,8 +100,9 @@ impl SelectionPages {
             random_order_maps_toggle: manager.board.selectable(own.maps.random_order_maps_toggle).is_on,
         };
         let (saved, categories) = (own.saved_maps.load()?, &game.files.pack.map_categories);
+        let own_levels = &game.level_selection.workshop_loader.all_local_levels;
         game.map_selection_handler =
-            MapSelectionHandler::start(&saved, categories, map_menu, &game.level_selection, &[])?;
+            MapSelectionHandler::start(&saved, categories, map_menu, &game.level_selection, own_levels)?;
         let colors = [own.weapons.category_active_color, own.weapons.category_deactive_color];
         game.weapon_selection_handler =
             WeaponSelectionHandler::of_the_game(&game.files.pack, &own.saved_weapons.load()?, colors)?;
@@ -146,8 +149,13 @@ impl SelectionPages {
         self.picture.corners(menu.world_position(self.maps.preview_ui), size)
     }
 
-    pub fn take_new_map(&mut self) -> Option<u32> {
-        self.picture.take_new_map()
+    pub fn cell_that_says(&self, map: &str, menu: &Board) -> Option<usize> {
+        let mut cells = self.maps.page.rows.iter().flat_map(|row| &row.cells);
+        cells.find(|cell| menu.label(cell.text).is_some_and(|label| *label.text == *map)).map(|cell| cell.toggle)
+    }
+
+    pub fn take_new_preview(&mut self) -> Option<Preview> {
+        self.picture.take_new()
     }
 
     fn answer(
@@ -259,8 +267,20 @@ impl SelectionPages {
     fn on_preview(&mut self, element: usize, manager: &mut PauseManager, handler: &mut MapSelectionHandler) {
         if let Some(Part::MapCell([category, cell])) = self.parts.get(&element) {
             let place = [*category, handler.maps_on_the_page(*category).start + cell];
-            handler.on_preview(place, |_| true);
-            self.picture.show(handler, place);
+            let mut loaded = None;
+            handler.on_preview(place, |data| {
+                loaded = picture::load_image(data).ok();
+                loaded.is_some()
+            });
+            let map = &handler.categories[place[0]].category_maps[place[1]];
+            let preview = match map.map_type_enum {
+                MapType::Landfall => map.map_index.parse().ok().map(Preview::OfTheGame),
+                _ if handler.preview_ui.image == Some(PreviewTexture::Default) => Some(Preview::Default),
+                _ => loaded.map(Preview::Loaded),
+            };
+            if let Some(preview) = preview {
+                self.picture.show(preview);
+            }
             manager.board.write_text(self.maps.info_text, &handler.preview_ui.info_text);
         }
     }

@@ -279,3 +279,24 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "what the guns of the boss show" = ["matches/boss-twice-guns"]
 "the bar of the boss" = ["matches/boss-twice-bars"]
 "the camera when it shakes" = ["matches/boss-twice-camera"]
+
+[[section.group]]
+name = "A recorded match on two levels from the level editor"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "the things of both levels", "every weapon that lies around", "snakes from a barrel", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/travel.rs#fn load_map_courotine"
+"every limb of both players" = "crates/game/src/game.rs#pub fn fixed_update"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"the things of both levels" = "test:a_saved_level_is_there_at_once_in_its_sizes_and_goes_on_moving_while_the_next_map_loads"
+"every weapon that lies around" = "test:a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes"
+"snakes from a barrel" = "crates/level-editor/src/own_levels.rs#pub fn add_to"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/saved-levels-manager"]
+"every limb of both players" = ["matches/saved-levels-players"]
+"what the scripts of both players know" = ["matches/saved-levels-scripts"]
+"the things of both levels" = ["matches/saved-levels-map-parts", "matches/saved-levels-map-bodies"]
+"every weapon that lies around" = ["matches/saved-levels-weapons"]
+"snakes from a barrel" = ["matches/saved-levels-devices"]
+"the camera when it shakes" = ["matches/saved-levels-camera"]

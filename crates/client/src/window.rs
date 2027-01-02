@@ -8,7 +8,7 @@ use glam::Vec2;
 use sf_game::aspect_fix::USUAL_MAP_SIZE;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
-use sf_game::{Bumpers, Game, OnScreen, Passed, Preferences, Resolution, Script};
+use sf_game::{Bumpers, Game, OnScreen, Passed, Preferences, Resolution, Script, WorkshopMapsLoader};
 use sf_incontrol::{CharacterActions, Input};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene, Songs};
@@ -183,7 +183,7 @@ pub fn go_replay(game_data: &Path, path: &Path, speaker: Option<Speaker>) -> Res
 
 pub fn go_local(game_data: &Path, speaker: Option<Speaker>, bots: Option<Bots>) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
-    let mut local_match = LocalMatch::open(&mut art, game_data)?;
+    let mut local_match = LocalMatch::with_levels(Options::default().levels()?, &mut art, game_data)?;
     local_match.game.stage.has_played = bots.is_some();
     if let Some(bots) = bots {
         local_match.let_bots_play(bots);
@@ -203,27 +203,34 @@ pub struct Album {
     pub menu: Vec<(usize, String)>,
 }
 
-fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dyn Error>> {
+fn viewer_of_a_script(
+    game_data: &Path,
+    (script, levels): (Script, WorkshopMapsLoader),
+) -> Result<Viewer, Box<dyn Error>> {
     const SEED: i32 = 1;
     let mut art = Art::open(game_data)?;
-    let mut local_match = LocalMatch::open(&mut art, game_data)?;
+    let mut local_match = LocalMatch::with_levels(levels, &mut art, game_data)?;
     local_match.game.stage.random = UnityRandom::new(SEED);
     local_match.follow_a_script(script);
     let mut viewer = Viewer::new(game_data, art, 0, None, None);
-    viewer.saved_choices = SavedChoices::of_a_first_start(&local_match.game);
+    viewer.saved_choices = SavedChoices::of_a_first_start(&local_match.game)?;
     viewer.local_match = Some(local_match);
     Ok(viewer)
 }
 
-pub fn go_through_a_match(game_data: &Path, script: Script, album: Album) -> Result<(), Box<dyn Error>> {
-    let mut viewer = viewer_of_a_script(game_data, script)?;
+pub fn go_through_a_match(
+    game_data: &Path,
+    recorded: (Script, WorkshopMapsLoader),
+    album: Album,
+) -> Result<(), Box<dyn Error>> {
+    let mut viewer = viewer_of_a_script(game_data, recorded)?;
     viewer.album = Some(album);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
 
-pub fn race_through_a_match(game_data: &Path, script: Script) -> Result<(), Box<dyn Error>> {
-    let mut viewer = viewer_of_a_script(game_data, script)?;
+pub fn race_through_a_match(game_data: &Path, recorded: (Script, WorkshopMapsLoader)) -> Result<(), Box<dyn Error>> {
+    let mut viewer = viewer_of_a_script(game_data, recorded)?;
     viewer.stopwatch = Some(Stopwatch::default());
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
@@ -281,7 +288,9 @@ impl Viewer {
             }
             return Ok(());
         }
-        let scene = self.art.room_or_map(self.level)?;
+        let own_levels = self.local_match.as_ref().and_then(|own| own.own_levels.as_ref());
+        let own_level = own_levels.and_then(|own| own.scene(&mut self.art, self.level));
+        let scene = own_level.unwrap_or_else(|| self.art.room_or_map(self.level))?;
         if let Some(album) = &self.album {
             open.painter.recorded_numbers = album.numbers(self.level, &self.art, &scene)?;
         }
@@ -459,7 +468,11 @@ impl Viewer {
         let now = self.frames_drawn + 1;
         let done = self.album.iter().flat_map(|album| &album.menu).filter(|(frame, _)| *frame == now);
         for (_, action) in done {
-            if action == "Escape" { self.escape_was_pressed = true } else { own.call_by_name(action) }
+            match (action.as_str(), action.strip_prefix("PointAt "), &self.selection_pages) {
+                ("Escape", ..) => self.escape_was_pressed = true,
+                (_, Some(map), Some(pages)) => own.point_at(pages.cell_that_says(map, &own.board)),
+                _ => own.call_by_name(action),
+            }
         }
         let module = &mut own.event_system.module;
         let submit_and_cancel = module.read_the_actions(manager);
@@ -487,8 +500,8 @@ impl Viewer {
         if let (Some(pages), Some(playing)) = (&mut self.selection_pages, &mut self.local_match) {
             pages.update(Bumpers::of(manager.active_device()), own, (&mut playing.game).into())?;
             open.painter.overlay.corners = pages.corners_of_the_picture(&own.board, size);
-            if let Some(map) = pages.take_new_map() {
-                open.painter.lay_over(map_picture::of(&self.art, map)?.as_ref());
+            if let Some(preview) = pages.take_new_preview() {
+                open.painter.lay_over(map_picture::of(&self.art, &preview)?.as_ref());
             }
         }
         Ok(own.board.sheets(Some(View::clip_from_menu(aspect))))
@@ -677,7 +690,8 @@ impl Viewer {
         self.online.iter_mut().try_for_each(Online::restart)?;
         self.local_match.iter_mut().for_each(|own| own.game.restart_game());
         (self.online, self.level) = (None, 0);
-        self.local_match = Some(LocalMatch::open(&mut self.art, &self.game_data)?);
+        let levels = self.options.levels()?;
+        self.local_match = Some(LocalMatch::with_levels(levels, &mut self.art, &self.game_data)?);
         self.hang_the_menu()?;
         let camera_rig = self.art.camera_rig()?;
         self.hang_the_loading_screen(&camera_rig)?;
@@ -712,6 +726,14 @@ impl Viewer {
             events.exit();
         }
     }
+}
+
+fn is_from_a_hand(event: &WindowEvent) -> bool {
+    use WindowEvent::{CursorMoved, KeyboardInput, ModifiersChanged, MouseInput, MouseWheel};
+    matches!(
+        event,
+        CursorMoved { .. } | KeyboardInput { .. } | ModifiersChanged(_) | MouseInput { .. } | MouseWheel { .. }
+    )
 }
 
 impl ApplicationHandler for Viewer {
@@ -798,8 +820,9 @@ impl ApplicationHandler for Viewer {
             }
             return;
         }
-        let plays = self.plays();
-        if self.open.is_none() {
+        let plays = self.plays() && self.editor.is_none();
+        let follows_a_script = self.local_match.as_ref().is_some_and(LocalMatch::follows_a_script);
+        if self.open.is_none() || follows_a_script && is_from_a_hand(&event) {
             return;
         }
         match event {

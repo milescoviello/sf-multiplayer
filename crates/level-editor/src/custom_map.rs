@@ -1,6 +1,6 @@
 use std::io;
 
-use sf_game::MapWrapper;
+use sf_game::{MapWrapper, ticks_of_the_clock};
 use sf_maps::assets::{Assets, Placed};
 use sf_maps::editor::CustomLevel;
 
@@ -9,7 +9,7 @@ use crate::error::EditorError;
 use crate::resources_manager::ResourcesManager;
 use crate::scene::{Level, Marked, Picture, Scene, Thing};
 use crate::workshop_level_manager::{Surroundings, WorkshopLevelManager};
-use crate::world::{Outside, Photograph, World, ticks_of_the_clock};
+use crate::world::{Outside, Photograph, World};
 
 #[derive(Clone, Debug)]
 pub struct CustomMap {

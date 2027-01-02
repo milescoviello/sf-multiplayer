@@ -1,5 +1,5 @@
 use sf_characters::{Fighting, Limb, MAP, START, SetMovementAbility};
-use sf_maps::{Call, ConstantForce, Curve, Travel, evaluate};
+use sf_maps::{BuiltByHand, Call, ConstantForce, Curve, Travel, UnityRandom, evaluate};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
 use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
@@ -7,9 +7,10 @@ use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
 use crate::aspect_fix::USUAL_MAP_SIZE;
 use crate::elsewhere::OnScreen;
 use crate::game::{Game, Happening};
-use crate::map_wrapper::MapWrapper;
+use crate::map_wrapper::{MapType, MapWrapper};
 use crate::multiplayer_manager::arriving;
 use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
+use crate::time_manager::ticks_of_the_clock;
 
 const EDGE: &str = "Death";
 #[cfg(test)]
@@ -259,8 +260,18 @@ impl Game {
         };
         let size = found.map_size.unwrap_or(USUAL_MAP_SIZE);
         self.manager.maps.asked_for = Some(map.clone());
+        if map.map_type != MapType::Landfall as u8 {
+            if found.built_by_hand.as_ref().is_some_and(|built| built.seeds_from_the_clock) {
+                self.stage.random = UnityRandom::new(self.ticks_now() as i32);
+            }
+            self.load_the_scene_asked_for();
+        }
         self.on_map_size_changed(size);
         self.manager.routines.push(Routine::LoadMap { at: Loading::Waits });
+    }
+
+    fn ticks_now(&self) -> i64 {
+        self.stopped_clock.unwrap_or_else(ticks_of_the_clock)
     }
 
     pub fn on_map_size_changed(&mut self, new_size: f32) {
@@ -277,7 +288,8 @@ impl Game {
 
     fn leave_the_map(&mut self) {
         self.brawl.steam_stats.clean_up_and_store_stats();
-        if let Some(map) = self.brawl.levels.get_mut(&MAP) {
+        let is_in_a_scene_of_its_own = self.manager.last_map_number.map_type == MapType::Landfall as u8;
+        if let Some(map) = self.brawl.levels.get_mut(&MAP).filter(|_| is_in_a_scene_of_its_own) {
             map.hold_everything(&mut self.stage);
         }
         self.stage.scene.hold_the_bodies_elsewhere();
@@ -311,11 +323,24 @@ impl Game {
         let files = self.files.clone();
         if let Some(map) = next.find(&files.pack) {
             self.brawl.load(&mut self.stage, &map.tree);
+            self.size_what_was_built_by_hand(map.built_by_hand.as_ref());
             self.happened.push(Happening::MapIsThere { scene: map.scene });
             self.note_what_the_map_shares();
             self.meet_the_objects_of_the_map();
             self.note_the_stat_level(&next, set_aside);
         }
+    }
+
+    fn size_what_was_built_by_hand(&mut self, built: Option<&BuiltByHand>) {
+        const ROOT: usize = 0;
+        let (Some(built), Some(level)) = (built, self.brawl.levels.get_mut(&MAP)) else { return };
+        level.act_at(&mut self.stage, ROOT, 0.0, |own| {
+            for (node, size) in &built.sizes_after_it_was_made {
+                own.set_scale(*node as usize, Vec3::from_array(*size));
+            }
+            own.set_position(ROOT, Vec3::from_array(built.moves_to));
+            built.goes_at_once.iter().for_each(|node| own.destroy(*node as usize));
+        });
     }
 
     fn load_map(&mut self, at: Loading) {

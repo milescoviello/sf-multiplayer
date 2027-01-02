@@ -1,9 +1,10 @@
 use std::io;
 use std::path::PathBuf;
 
+use sf_game::ticks_of_the_clock;
 use sf_level_editor::editor_system_ui::BackToTheGame;
 use sf_level_editor::scene::{Level, Picture, Thing};
-use sf_level_editor::world::{Outside, Photograph, ticks_of_the_clock};
+use sf_level_editor::world::{Outside, Photograph};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Heard {

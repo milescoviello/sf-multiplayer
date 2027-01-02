@@ -109,7 +109,7 @@ impl MapCategoryUI {
         if first > count { 0..0 } else { first..(first + nr_of_maps).min(count) }
     }
 
-    fn is_named(&self, name: &str) -> bool {
+    pub(crate) fn is_named(&self, name: &str) -> bool {
         self.category_name.eq_ignore_ascii_case(name)
     }
 }

@@ -1,0 +1,16 @@
+match
+overlays
+steps 60
+pictures 170 190 210 230
+player 0
+player 1
+menu 40 Escape
+menu 80 Options
+menu 120 OpenMapSelect
+menu 160 PointAt plain-picture
+menu 180 PointAt with-its-gamma
+menu 200 PointAt without-a-picture
+menu 220 PointAt Woods2
+menu 240 CloseMapSelect
+menu 260 BackToPause
+menu 280 Escape

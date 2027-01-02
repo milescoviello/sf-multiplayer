@@ -13,5 +13,5 @@ fn place(@location(0) clip: vec2f, @location(1) uv: vec2f) -> Fragment {
 
 @fragment
 fn picture(in: Fragment) -> @location(0) vec4f {
-    return vec4f(textureSample(image, image_sampler, in.uv).rgb, 1.0);
+    return textureSample(image, image_sampler, in.uv);
 }

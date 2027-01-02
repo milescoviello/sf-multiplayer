@@ -1,6 +1,6 @@
 use std::error::Error;
 use std::fs::File;
-use std::io::{BufReader, BufWriter};
+use std::io::{BufRead, BufReader, BufWriter, Cursor, Seek};
 use std::path::Path;
 
 use crate::render::Gpu;
@@ -85,8 +85,34 @@ fn rgba(bytes: Vec<u8>, color: png::ColorType) -> Result<Vec<u8>, Box<dyn Error>
     }
 }
 
+fn correct_the_gamma(pixels: &mut [u8], gamma_of_the_file: f64) {
+    const ONE: f64 = 100_000.0;
+    const GAMMA_OF_THE_SCREEN: f64 = 200_000.0;
+    if (95_000.0..=105_000.0).contains(&(GAMMA_OF_THE_SCREEN * gamma_of_the_file / ONE).round()) {
+        return;
+    }
+    let gamma = (1e15 / gamma_of_the_file / GAMMA_OF_THE_SCREEN).round();
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        for channel in &mut pixel[..3] {
+            *channel = (255.0 * (f64::from(*channel) / 255.0).powf(gamma / ONE) + 0.5).floor() as u8;
+        }
+    }
+}
+
 pub fn load(path: &Path) -> Result<Picture, Box<dyn Error>> {
-    let mut decoder = png::Decoder::new(BufReader::new(File::open(path)?));
+    Ok(decoded(BufReader::new(File::open(path)?))?.0)
+}
+
+pub fn load_image(data: &[u8]) -> Result<Picture, Box<dyn Error>> {
+    let (mut picture, gamma) = decoded(Cursor::new(data))?;
+    if let Some(gamma) = gamma {
+        correct_the_gamma(&mut picture.pixels, gamma);
+    }
+    Ok(picture)
+}
+
+fn decoded(file: impl BufRead + Seek) -> Result<(Picture, Option<f64>), Box<dyn Error>> {
+    let mut decoder = png::Decoder::new(file);
     decoder.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = decoder.read_info()?;
     let mut bytes = vec![0; reader.output_buffer_size().ok_or("PNG is too large")?];
@@ -95,7 +121,8 @@ pub fn load(path: &Path) -> Result<Picture, Box<dyn Error>> {
     if info.bit_depth != png::BitDepth::Eight {
         return Err("PNG was not converted to 8 bits".into());
     }
-    Ok(Picture { size: [info.width, info.height], pixels: rgba(bytes, info.color_type)? })
+    let gamma = reader.info().gamma().map(|gamma| f64::from(gamma.into_scaled()));
+    Ok((Picture { size: [info.width, info.height], pixels: rgba(bytes, info.color_type)? }, gamma))
 }
 
 pub fn compare(reference: &Picture, actual: &Picture) -> Result<Comparison, Box<dyn Error>> {
@@ -147,7 +174,7 @@ pub fn compare(reference: &Picture, actual: &Picture) -> Result<Comparison, Box<
 
 #[cfg(test)]
 mod tests {
-    use super::{Picture, compare, rgba_channels};
+    use super::{Picture, compare, load_image, rgba_channels};
 
     fn picture(size: [u32; 2], pixels: &[u8]) -> Picture {
         Picture { size, pixels: pixels.to_vec() }
@@ -180,6 +207,24 @@ mod tests {
         assert_eq!(bytes, [30, 20, 10, 255, 60, 50, 40, 128]);
         let bytes = rgba_channels(vec![10, 20, 30, 255], wgpu::TextureFormat::Rgba8Unorm);
         assert_eq!(bytes, [10, 20, 30, 255]);
+    }
+
+    #[test]
+    fn a_picture_that_tells_its_gamma_is_corrected_for_the_screen_of_the_game() {
+        let written = |gamma: Option<u32>| {
+            let mut file = Vec::new();
+            let mut encoder = png::Encoder::new(&mut file, 1, 1);
+            encoder.set_color(png::ColorType::Rgb);
+            if let Some(gamma) = gamma {
+                encoder.set_source_gamma(png::ScaledFloat::from_scaled(gamma));
+            }
+            encoder.write_header().unwrap().write_image_data(&[0, 100, 255]).unwrap();
+            load_image(&file).unwrap().pixels
+        };
+        assert_eq!(written(None), [0, 100, 255, 255]);
+        assert_eq!(written(Some(50_000)), [0, 100, 255, 255]);
+        assert_eq!(written(Some(45_455)), [0, 91, 255, 255]);
+        assert!(load_image(b"no picture").is_err());
     }
 
     #[test]

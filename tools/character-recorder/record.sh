@@ -38,6 +38,7 @@ record() {
     local own="$work/$(basename "$1" .play)" runner
     mkdir -p "$own/in" "$own/out"
     cp "$1" "$own/in/"
+    [ ! -d "${1%.play}.levels" ] || cp -r "${1%.play}.levels" "$own/in/levels"
     # Wine sometimes hangs when several programs start it at once: they start apart, and one that hangs starts again.
     for _ in 1 2 3; do
         flock "$work/start" sleep 3

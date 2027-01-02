@@ -18,9 +18,41 @@ namespace CharacterRecorder
         public const int FramesPerSecond = 60;
         private const int SpareIds = 400;
 
+        private static string PlaysFolder { get { return Environment.GetEnvironmentVariable("SF_CHARACTER_PLAYS"); } }
+
+        public static string Levels { get { return Path.Combine(PlaysFolder, "levels"); } }
+
+        private static readonly DateTime Opened = new DateTime(2018, 1, 1);
+        public static Func<int> FramesSoFar = () => 0;
+
+        // The level editor and every saved level start the random numbers from the clock.
+        private static bool StopTheClock(ref DateTime __result)
+        {
+            __result = Opened.AddTicks(FramesSoFar());
+            return false;
+        }
+
+        // The game looks for saved levels when its first scene wakes, before any Start.
+        private void Awake()
+        {
+            if (string.IsNullOrEmpty(PlaysFolder)) return;
+            var harmony = new Harmony("sf-multiplayer.levels-of-the-plays");
+            var inOwnFolder = new HarmonyMethod(AccessTools.Method(typeof(Recorder), "SearchTheLevels"));
+            foreach (string search in new[] { "LoadAllLocalMaps", "LoadAllLocalCustomLevels" })
+                harmony.Patch(AccessTools.Method(typeof(WorkshopMapsLoader), search), inOwnFolder);
+            var clock = new HarmonyMethod(AccessTools.Method(typeof(Recorder), "StopTheClock"));
+            harmony.Patch(typeof(DateTime).GetProperty("Now").GetGetMethod(), clock);
+        }
+
+        private static void SearchTheLevels(ref string ___m_LocalSavePath)
+        {
+            Directory.CreateDirectory(Levels);
+            ___m_LocalSavePath = Levels;
+        }
+
         private void Start()
         {
-            string plays = Environment.GetEnvironmentVariable("SF_CHARACTER_PLAYS");
+            string plays = PlaysFolder;
             string output = Environment.GetEnvironmentVariable("SF_CHARACTER_OUT");
             if (string.IsNullOrEmpty(plays) || string.IsNullOrEmpty(output)) return;
             DontDestroyOnLoad(gameObject);

@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use sf_game::{
-    LevelSelection, LocalWorkshopWrapper, MapSelectionHandler, MapSelectionMenu, Preferences, WeaponCategoryTag,
-    WeaponCell, WeaponOfThePlayer, WeaponSelectionHandler,
+    LevelSelection, LocalWorkshopWrapper, MapSelectionHandler, MapSelectionMenu, MapType, Preferences,
+    WeaponCategoryTag, WeaponCell, WeaponOfThePlayer, WeaponSelectionHandler,
 };
 use sf_maps::Levels;
 use sf_maps::draw::{
@@ -14,8 +14,9 @@ use super::{Bumpers, Handlers, SelectionPages, parts_of};
 use crate::board::Board;
 use crate::event_system::set_selected;
 use crate::invented_screen::{button, element, label, picture};
-use crate::map_picture::MapPicture;
+use crate::map_picture::{MapPicture, Preview};
 use crate::pause_manager::{PauseManager, Request};
+use crate::picture::Picture;
 use crate::saved_choices::SavedChoices;
 
 const ON: [f32; 4] = [0.25, 0.25, 0.25, 1.0];
@@ -266,12 +267,32 @@ fn the_line_stands_under_what_is_chosen_and_the_words_tell_of_the_map() {
     let [x, y, z] = below(&own, cell.toggle);
     assert_eq!((below(&own, line), own.manager.board.width(line)), ([x, y - 0.4, z], 30.0));
     assert_eq!(own.text(own.pages.maps.info_text), "Woods2\nLANDFALL\n\n2017/09/27");
-    assert_eq!((own.pages.take_new_map(), own.pages.take_new_map()), (Some(4), None));
+    assert_eq!((own.pages.take_new_preview(), own.pages.take_new_preview()), (Some(Preview::OfTheGame(4)), None));
     let weapon = own.pages.weapons.rows[0].cells[1];
     own.select(weapon.toggle);
     assert_eq!(below(&own, line)[1], 1000.0);
     let [x, y, z] = below(&own, weapon.toggle);
     assert_eq!(below(&own, own.pages.weapons.selector), [x, y - 0.65, z]);
+}
+
+#[test]
+fn a_saved_level_shows_the_picture_in_its_folder() {
+    let mut own = menu(["", ""]);
+    own.open();
+    let mut file = Vec::new();
+    let encoder = png::Encoder::new(&mut file, 1, 1);
+    encoder.write_header().and_then(|mut writer| writer.write_image_data(&[70])).expect("a gray picture");
+    own.maps.categories[0].category_maps[0].map_type_enum = MapType::CustomLocal;
+    let mut shown = |image_data: Option<&[u8]>| {
+        own.maps.cells.get_mut(&[0, 0]).expect("the first map").image_data = image_data.map(<[u8]>::to_vec);
+        own.manager.point_at(own.pages.cell_that_says("Woods1", &own.manager.board));
+        own.do_what_it_asks();
+        own.pages.take_new_preview()
+    };
+    let picture = Picture { size: [1, 1], pixels: vec![70, 70, 70, 255] };
+    assert_eq!(shown(Some(&file)), Some(Preview::Loaded(picture)));
+    assert_eq!(shown(Some(b"no picture")), None);
+    assert_eq!((shown(Some(b"")), shown(None)), (Some(Preview::Default), Some(Preview::Default)));
 }
 
 #[test]

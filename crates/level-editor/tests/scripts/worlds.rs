@@ -86,6 +86,24 @@ fn a_block_with_plants_gets_the_material_and_the_ground_of_its_theme() {
 }
 
 #[test]
+fn what_is_built_knows_the_order_of_making_and_what_was_changed_since() {
+    let things =
+        built(vec![saved([0.0, 1.0], [9.0, 2.0], 77), saved([5.0, 1.0], [3.0, 2.0], SaveableLevelObject::NO_SEED)]);
+    let blocks: Vec<&Placed> = things.iter().filter(|own| own.name == "GROUND(Clone)").collect();
+    let find = |name: &str| things.iter().find(|own| own.name == name).expect(name);
+    let (plant, strip) = (find("Tree(Clone)"), find("Cube"));
+    let order = [blocks[0], plant, strip, blocks[1]].map(|own| own.made_as_number);
+    assert!(order.is_sorted() && order[0] < order[3], "{order:?}");
+    let [grown, plain] = [blocks[0], blocks[1]].map(|own| own.box_collider.expect("a block has a box"));
+    assert!(
+        (grown.size[1] - 2.0 / 1.65).abs() < 1e-5 && (grown.center[1] - 0.35 / 2.0 / 1.65).abs() < 1e-5,
+        "{grown:?}"
+    );
+    assert_eq!((plain.center, plain.size), ([0.0; 3], [1.0; 3]));
+    assert_eq!([blocks[0], strip].map(|own| own.has_lost_its_colliders), [false, true]);
+}
+
+#[test]
 fn a_block_without_plants_stays_as_it_was_saved() {
     let things = built(vec![saved([2.0, 1.0], [3.0, 2.0], SaveableLevelObject::NO_SEED)]);
     let names: Vec<_> = things.iter().map(|own| own.name.as_str()).collect();

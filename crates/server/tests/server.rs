@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use sf_characters::puppet::puppet;
-use sf_maps::{GameMap, MapPack, Weapon};
+use sf_maps::{EffectNumbers, GameMap, MapPack, Weapon};
 use sf_protocol::control::{Op, Request};
 use sf_protocol::{MsgType, Packet};
 use sf_server::{Config, Server, ping, serve_status};
@@ -25,7 +25,7 @@ fn files() -> GameFiles {
     let map = GameMap { scene: 6, name: "Woods1".into(), world: "Woods".into(), ..GameMap::default() };
     let weapon = Weapon { name: "PISTOL".into(), category: "Pistols".into(), selected: true, ..Weapon::default() };
     let pack = MapPack { maps: vec![map], weapons: vec![weapon], ..MapPack::default() };
-    GameFiles { pack, anatomy: puppet() }
+    GameFiles { pack, anatomy: puppet(), effect_numbers: EffectNumbers::default() }
 }
 
 fn config(text: &str) -> Result<Config, String> {

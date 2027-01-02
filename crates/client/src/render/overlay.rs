@@ -48,7 +48,10 @@ impl Overlay {
                 module: &shader,
                 entry_point: Some("picture"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(format.into())],
+                targets: &[Some(wgpu::ColorTargetState {
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    ..format.into()
+                })],
             }),
             multiview_mask: None,
             cache: None,

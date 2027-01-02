@@ -88,6 +88,9 @@ impl Default for PhysicsSettings {
     }
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct EffectNumbers(pub(crate) Vec<(String, i64, Option<EffectId>)>);
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Source {
     Folder(String),
@@ -113,6 +116,16 @@ pub struct GameMap {
     pub meta_data: Vec<String>,
     #[serde(default)]
     pub source: Option<Source>,
+    #[serde(default)]
+    pub built_by_hand: Option<BuiltByHand>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct BuiltByHand {
+    pub seeds_from_the_clock: bool,
+    pub sizes_after_it_was_made: Vec<(NodeId, [f32; 3])>,
+    pub goes_at_once: Vec<NodeId>,
+    pub moves_to: [f32; 3],
 }
 
 impl GameMap {

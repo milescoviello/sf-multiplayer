@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use sf_characters::{BulletState, Limb, PhaseText, SetMovementAbility, recorded};
-use sf_game::{Game, Script, state_of_the_generator};
+use sf_game::{Game, MapWrapper, Script, WorkshopMapsLoader, state_of_the_generator};
+use sf_level_editor::own_levels::OwnLevels;
+use sf_maps::draw::Art;
 use sf_maps::{Node, Part, UnityRandom};
 use sf_physics::math::{Quat, Transform, vec3};
 use sf_stage::Level;
@@ -110,6 +112,12 @@ fn turned_like(mut now: State, recorded: &[f32]) -> State {
     now
 }
 
+fn name_of(map: &MapWrapper) -> String {
+    let folder = map.path().filter(|_| map.scene().is_none()).map(PathBuf::from);
+    let name = folder.and_then(|folder| Some(folder.file_name()?.to_string_lossy().into_owned()));
+    name.unwrap_or_else(|| map.scene().unwrap_or_default().to_string())
+}
+
 fn manager_of(game: &Game) -> Vec<String> {
     let bits = |value: f32| format!("{:08x}", value.to_bits());
     let manager = &game.manager;
@@ -118,7 +126,7 @@ fn manager_of(game: &Game) -> Vec<String> {
         bits(game.time.time_scale),
         u8::from(manager.in_fight).to_string(),
         u8::from(manager.still_in_menu).to_string(),
-        manager.last_map_number.scene().unwrap_or_default().to_string(),
+        name_of(&manager.last_map_number),
         bits(manager.match_time),
         bits(manager.random_weapon_counter),
         bits(manager.maps_position().z),
@@ -413,8 +421,12 @@ fn compare_the_generator(game: &Game, frame: usize, recorded: &Frame, found: &mu
     found.note("generator", || format!("frame {frame}: draws that are missing: {missing:?}, too many: {too_many:?}"));
 }
 
-fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) -> Result<Comparison, String> {
-    let mut game = Game::new(files.clone(), SEED)?;
+fn compare(
+    (files, levels): &(Arc<GameFiles>, WorkshopMapsLoader),
+    [play, steps]: [&str; 2],
+    is_followed: bool,
+) -> Result<Comparison, String> {
+    let mut game = Game::with_levels(files.clone(), SEED, levels.clone())?;
     let mut script = Script::read(play)?.with_the_frames_of(steps)?;
     script.begin(&mut game);
     let mut found = Comparison::default();
@@ -444,21 +456,36 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
     Ok(found)
 }
 
+fn with_the_levels(
+    files: &Arc<GameFiles>,
+    levels: &WorkshopMapsLoader,
+    art: &Art,
+) -> Result<Arc<GameFiles>, Box<dyn std::error::Error>> {
+    if levels.all_local_levels.is_empty() {
+        return Ok(Arc::clone(files));
+    }
+    let mut own = GameFiles::clone(files);
+    OwnLevels::add_to(&mut own.pack, &levels.all_local_levels, &own.effect_numbers, art)?;
+    Ok(Arc::new(own))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     const USAGE: &str = "usage: compare_match GAME_DATA FOLDER, with each NAME.play and its NAME.steps in the folder";
     let paths: Vec<PathBuf> = std::env::args().skip(1).map(PathBuf::from).collect();
     let [data, folder] = &paths[..] else { return Err(USAGE.into()) };
-    let files = Arc::new(GameFiles::read(data)?);
+    let (files, art) = (Arc::new(GameFiles::read(data)?), Art::open(data)?);
     let entries = std::fs::read_dir(folder)?.collect::<Result<Vec<_>, _>>()?;
     let mut recordings: Vec<PathBuf> = entries.iter().map(std::fs::DirEntry::path).collect();
     recordings.retain(|path| path.extension().is_some_and(|extension| extension == "steps"));
     recordings.sort();
     for path in recordings {
         let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let levels = WorkshopMapsLoader::of_the_levels_in(path.with_extension("levels"))?;
+        let recorded_in = (with_the_levels(&files, &levels, &art)?, levels);
         let [play, steps] = [path.with_extension("play"), path].map(std::fs::read_to_string);
         let (play, steps) = (play?, steps?);
         for is_followed in [false, true] {
-            let found = compare(&files, [&play, &steps], is_followed)?;
+            let found = compare(&recorded_in, [&play, &steps], is_followed)?;
             let results = [
                 ("manager", found.frames),
                 ("players", found.limbs),

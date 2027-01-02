@@ -5,7 +5,7 @@ pub(crate) mod mesh;
 pub(crate) mod scripts;
 pub(crate) mod settings;
 pub(crate) mod start_scene;
-mod tree;
+pub(crate) mod tree;
 mod weapons;
 
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use std::path::Path;
 
 use crate::levels::Levels;
 use crate::managed::{Settings, Value};
-use crate::model::{GameMap, Makes, MapPack, NodeId, PhysicsSettings, Tree};
+use crate::model::{EffectNumbers, GameMap, Makes, MapPack, NodeId, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 pub(crate) use hierarchy::Hierarchy;
 pub(crate) use tree::TreeReader;
@@ -26,6 +26,7 @@ pub(crate) const PRESENT: &str = "packetgfx";
 pub struct Extracted {
     pub pack: MapPack,
     pub makes: Makes,
+    pub effect_numbers: EffectNumbers,
     pub ignored: Vec<String>,
 }
 
@@ -60,7 +61,8 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
         maps,
         start,
     };
-    Ok(Extracted { pack, makes, ignored: reader.ignored.into_iter().collect() })
+    let effect_numbers = reader.numbers_of_the_effects();
+    Ok(Extracted { pack, makes, effect_numbers, ignored: reader.ignored.into_iter().collect() })
 }
 
 pub(crate) struct Made {
@@ -108,7 +110,7 @@ pub(crate) fn shaking_camera(files: &GameFiles, base: &Hierarchy) -> Result<Tree
     TreeReader::new(files, &HashMap::new()).tree("camera", base)
 }
 
-fn spawnable_names(prefabs: &Prefabs) -> HashMap<String, u16> {
+pub(crate) fn spawnable_names(prefabs: &Prefabs) -> HashMap<String, u16> {
     prefabs.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect()
 }
 
@@ -243,6 +245,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
         places_in_file,
         meta_data,
         source: None,
+        built_by_hand: None,
     })
 }
 

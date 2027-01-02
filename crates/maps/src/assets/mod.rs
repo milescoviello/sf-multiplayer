@@ -8,7 +8,7 @@ use crate::extract::components::{
     self, BEHAVIOUR, BODY, BOX_COLLIDER, CONFIGURABLE_JOINT, CONSTANT_FORCE, GameObject, Transform,
 };
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
-use crate::extract::{MAIN_SCENE, Prefabs, SelectableDrop, mesh, prefabs, selectable_drops};
+use crate::extract::{MAIN_SCENE, Prefabs, SelectableDrop, mesh, prefabs, selectable_drops, spawnable_names};
 use crate::managed::{Settings, Value};
 use crate::model::{Collider, Joint};
 use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
@@ -29,6 +29,7 @@ const GROUND: &str = "GROUND";
 pub struct AssetFiles {
     pub(crate) hierarchy: Hierarchy,
     pub(crate) materials: HashMap<String, Pointer>,
+    pub(crate) spawnables: HashMap<String, u16>,
 }
 
 #[derive(Clone, Debug)]
@@ -96,6 +97,22 @@ pub struct Placed {
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
     pub material: Option<String>,
+    pub made_as_number: u32,
+    pub has_lost_its_colliders: bool,
+    pub box_collider: Option<BoxInTheWorld>,
+    pub joints: Vec<JointInTheWorld>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoxInTheWorld {
+    pub center: [f32; 3],
+    pub size: [f32; 3],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct JointInTheWorld {
+    pub connected_anchor: [f32; 3],
+    pub axis: [f32; 3],
 }
 
 impl Placed {
@@ -148,7 +165,9 @@ impl Assets {
         scene: Hierarchy,
     ) -> Result<(Self, AssetFiles)> {
         let main = Hierarchy::scene(files, MAIN_SCENE)?;
-        let Prefabs { character, spawnable, placeable, themes } = prefabs(files, with_the_resources)?;
+        let prefabs = prefabs(files, with_the_resources)?;
+        let spawnables = spawnable_names(&prefabs);
+        let Prefabs { character, spawnable, placeable, themes } = prefabs;
         let mut hierarchy = Hierarchy::default();
         let mut materials = HashMap::from([(DEFAULT_MATERIAL.to_owned(), default_material(files)?)]);
         let weapons =
@@ -189,7 +208,7 @@ impl Assets {
         let things = (0..hierarchy.nodes.len()).map(|node| thing(files, settings, &hierarchy, node));
         let things = things.collect::<Result<_>>()?;
         let assets = Self { things, character, placeable, spawnable, themes, weapons, cube };
-        Ok((assets, AssetFiles { hierarchy, materials }))
+        Ok((assets, AssetFiles { hierarchy, materials, spawnables }))
     }
 }
 

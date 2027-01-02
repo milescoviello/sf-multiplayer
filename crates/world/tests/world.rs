@@ -4,8 +4,8 @@ use sf_characters::puppet::{GUN, puppet};
 use sf_characters::{Report, Stance};
 use sf_maps::{
     AcceptedCollisions, AnimationType, Body, Call, CallAction, Collider, Curve, DelayedSpawn, Destructible, EffectId,
-    Explosion, GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene, StatWords,
-    StateAnimation, StateCurve, Surface, Synced, Travel, Tree, UnityRandom,
+    EffectNumbers, Explosion, GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene,
+    StatWords, StateAnimation, StateCurve, Surface, Synced, Travel, Tree, UnityRandom,
 };
 use sf_protocol::{MsgType, channel};
 use sf_world::{GameFiles, ObjectState, PlayerUpdate, Shot, World};
@@ -169,7 +169,10 @@ fn world() -> World {
     let spawnables = vec![alone("Loose barrel", barrel(0))];
     anatomy = anatomy.with_drops(drops).with_makes(Makes { shots, effects: vec![blast()], spawnables, present: None });
     let pack = MapPack { maps: vec![map], physics, start: Some(start_scene()), ..MapPack::default() };
-    let mut world = World::new(Arc::new(GameFiles { pack, anatomy }), UnityRandom::new(7));
+    let mut world = World::new(
+        Arc::new(GameFiles { pack, anatomy, effect_numbers: EffectNumbers::default() }),
+        UnityRandom::new(7),
+    );
     world.load(SCENE);
     world
 }
@@ -299,8 +302,10 @@ fn a_dropped_gun_is_followed_and_picked_up_once() {
 
 #[test]
 fn a_weapon_dropped_before_the_first_map_can_be_picked_up_once() {
-    let mut world =
-        World::new(Arc::new(GameFiles { pack: MapPack::default(), anatomy: puppet() }), UnityRandom::new(7));
+    let mut world = World::new(
+        Arc::new(GameFiles { pack: MapPack::default(), anatomy: puppet(), effect_numbers: EffectNumbers::default() }),
+        UnityRandom::new(7),
+    );
     let dropped = world.drop_weapon(&[1, 0, 0, 0, 0, 0, 100]);
     let weapon = u16::from_le_bytes([dropped[7], dropped[8]]);
     assert!(world.take_weapon(weapon) && !world.take_weapon(weapon));

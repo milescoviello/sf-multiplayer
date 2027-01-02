@@ -286,6 +286,10 @@ impl PauseManager {
         self.invoke(&Click { element: None, method: method.to_owned(), flag: false, number: 0 });
     }
 
+    pub fn point_at(&mut self, element: Option<usize>) {
+        self.invoke(&Click { element, method: "OnPointerEnter".to_owned(), flag: false, number: 0 });
+    }
+
     fn invoke(&mut self, click: &Click) {
         let Click { element, method, flag, number } = click;
         match (method.as_str(), element) {

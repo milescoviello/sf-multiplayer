@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-01: play the levels you built
+
+- Levels saved in the level editor of the client without Unity are in its menu among the maps, under CUSTOMLOCAL, and a
+  local match goes over them like over any other map. A recorded match on two saved levels is the same as in the game in
+  every frame.
+- The list of maps shows the picture that was saved with the level, and a lock for a level without one.
+- The mouse wheel works in the level editor: it changes the size of the level and scrolls the list of levels.
+
 ## 2027-01-01: bots turn back shots with a rested block
 
 - A block gets narrower each time it is pressed. In sight of a gun bots pressed it without a pause, and most shots went past it. Now

@@ -7,7 +7,7 @@ use sf_client::link::{Role, user_with_account};
 use sf_client::pictures;
 use sf_client::speaker::Speaker;
 use sf_client::window::{self, Album};
-use sf_game::Script;
+use sf_game::{Script, WorkshopMapsLoader};
 use sf_maps::draw::Art;
 
 const USAGE: &str = "\
@@ -65,16 +65,17 @@ fn speaker(data: &str, silent: bool) -> Option<Speaker> {
     Speaker::new(PathBuf::from(data)).inspect_err(|error| eprintln!("no sound: {error}")).ok()
 }
 
-fn recorded(play: &Path) -> Result<Script, Box<dyn Error>> {
+fn recorded(play: &Path) -> Result<(Script, WorkshopMapsLoader), Box<dyn Error>> {
     let [lines, steps] = ["play", "steps"].map(|kind| std::fs::read_to_string(play.with_extension(kind)));
-    Ok(Script::read(&lines?)?.with_the_frames_of(&steps?)?)
+    let levels = WorkshopMapsLoader::of_the_levels_in(play.with_extension("levels"))?;
+    Ok((Script::read(&lines?)?.with_the_frames_of(&steps?)?, levels))
 }
 
 fn done_in_the_menu(play: &str) -> Result<Vec<(usize, String)>, Box<dyn Error>> {
     let mut done = Vec::new();
     for line in play.lines() {
-        if let ["menu", frame, action] = line.split_whitespace().collect::<Vec<_>>()[..] {
-            done.push((frame.parse()?, action.to_owned()));
+        if let ["menu", frame, ref action @ ..] = line.split_whitespace().collect::<Vec<_>>()[..] {
+            done.push((frame.parse()?, action.join(" ")));
         }
     }
     Ok(done)
@@ -147,9 +148,9 @@ mod tests {
 
     #[test]
     fn a_play_says_what_is_done_in_the_menu() {
-        let done =
-            done_in_the_menu("match\nmenu 40 Escape\nat 50 0 press jump\nmenu 140 Options\n").expect("two lines");
-        assert_eq!(done, [(40, "Escape".to_owned()), (140, "Options".to_owned())]);
+        let done = done_in_the_menu("match\nmenu 40 Escape\nat 50 0 press jump\nmenu 140 PointAt Woods2\n")
+            .expect("two lines");
+        assert_eq!(done, [(40, "Escape".to_owned()), (140, "PointAt Woods2".to_owned())]);
         assert!(done_in_the_menu("menu soon Escape").is_err());
     }
 }

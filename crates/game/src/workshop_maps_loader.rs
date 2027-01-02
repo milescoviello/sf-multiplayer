@@ -113,6 +113,10 @@ impl WorkshopMapsLoader {
         Ok(own)
     }
 
+    pub fn of_the_levels_in(folder: PathBuf) -> io::Result<Self> {
+        if folder.is_dir() { Self::awake(folder.clone(), folder) } else { Ok(Self::default()) }
+    }
+
     pub fn start(&self, workshop: &mut impl Workshop) -> io::Result<()> {
         self.check_downloaded_items(workshop)?;
         Self::check_subscribed_items(workshop);

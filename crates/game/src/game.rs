@@ -36,6 +36,7 @@ use crate::time_handler::TimeHandler;
 use crate::time_manager::TimeManager;
 use crate::travel::Moving;
 use crate::weapon_selection_handler::WeaponSelectionHandler;
+use crate::workshop_maps_loader::WorkshopMapsLoader;
 
 #[derive(Clone, Debug, Default)]
 pub struct Controls {
@@ -117,12 +118,17 @@ pub struct Game {
     pub(crate) realtime: f64,
     pub(crate) realtime_seconds: f32,
     pub(crate) unscaled_seconds: f32,
+    pub stopped_clock: Option<i64>,
     unfinished_seconds: Option<f32>,
     pub clock: TimeManager,
 }
 
 impl Game {
     pub fn new(files: Arc<GameFiles>, seed: i32) -> Result<Self, String> {
+        Self::with_levels(files, seed, WorkshopMapsLoader::default())
+    }
+
+    pub fn with_levels(files: Arc<GameFiles>, seed: i32, workshop_loader: WorkshopMapsLoader) -> Result<Self, String> {
         let start = files.pack.start.as_ref().ok_or("the game files have no start scene")?;
         let mut stage = Stage::new(&files.pack.physics);
         stage.scene.number_from_zero();
@@ -131,9 +137,16 @@ impl Game {
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
         stage.random = UnityRandom::new(seed);
         brawl.open_the_start_scene(&mut stage, start);
-        let level_selection = LevelSelection::new(files.pack.levels.clone());
+        let mut level_selection = LevelSelection::new(files.pack.levels.clone());
+        level_selection.workshop_loader = workshop_loader;
         let (categories, menu) = (&files.pack.map_categories, MapSelectionMenu::default());
-        let map_selection_handler = MapSelectionHandler::start("", categories, menu, &level_selection, &[])?;
+        let map_selection_handler = MapSelectionHandler::start(
+            "",
+            categories,
+            menu,
+            &level_selection,
+            &level_selection.workshop_loader.all_local_levels,
+        )?;
         let door = brawl.place_of_the_level(START, start.door as usize).ok_or("the start scene has no door")?;
         Ok(Self {
             manager: GameManager::new(&start.travel),
@@ -181,6 +194,7 @@ impl Game {
             realtime: 0.0,
             realtime_seconds: 0.0,
             unscaled_seconds: 0.0,
+            stopped_clock: None,
             unfinished_seconds: None,
             clock: TimeManager::new(files.pack.physics.step_seconds),
             files,
