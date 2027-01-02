@@ -881,7 +881,9 @@ mod tests {
         brawl.hand_over(&mut stage, 0, GUN);
         brawl.shrink_what_goes_with_the_level(&mut stage);
         let mut bodies_after = |weapons: &[usize]| {
-            weapons.iter().for_each(|weapon| brawl.hand_over(&mut stage, 0, *weapon));
+            for weapon in weapons {
+                brawl.hand_over(&mut stage, 0, *weapon);
+            }
             brawl.every_frame(&mut stage, HALF_A_SECOND);
             brawl.fighters[0].held.as_ref().expect("a weapon").bodies.len()
         };

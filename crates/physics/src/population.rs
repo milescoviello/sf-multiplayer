@@ -5,7 +5,7 @@ use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
 use crate::queries::Cast;
-use crate::scene::{BodyId, Form, Pair, Scene, Shape};
+use crate::scene::{BodyId, Form, Key, Pair, Scene, Shape};
 
 pub type ShapeId = usize;
 
@@ -214,15 +214,17 @@ impl Scene {
         self.forget_what_touched_the_shape(shape);
     }
 
-    /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of
-    /// held bodies that were filtered so get their numbers first when the bodies are let go.
+    /// The engine filters in the order in which scripts asked for it first, and numbers the pairs in that order.
+    pub(crate) fn filter_again(&mut self, key: Key) {
+        let turn = self.filtered_again.len();
+        self.filtered_again.entry(key).or_insert(turn);
+    }
+
+    /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same.
     pub fn set_layer(&mut self, shape: ShapeId, layer: u8) {
         let listed = self.listed_with(shape);
         for key in &listed {
-            if !self.pairs.contains_key(&self.moving_first(*key)) {
-                let turn = self.filtered_first.len();
-                self.filtered_first.entry(*key).or_insert(turn);
-            }
+            self.filter_again(*key);
         }
         if self.shapes[shape].layer == layer {
             return;
@@ -319,6 +321,7 @@ impl Scene {
         self.number_who_was_woken();
         for key in self.listed_with(shape).into_iter().rev() {
             self.end_an_early_one(|early| [key, (key.1, key.0)].contains(&early.key));
+            self.filter_no_more(key);
             self.end_a_pair(self.moving_first(key));
         }
         while self.end_an_early_one(|early| early.key.0 == shape || early.key.1 == shape) {}
@@ -339,6 +342,14 @@ impl Scene {
     }
 
     /// The engine keeps what it filters again in a set, and the last of it fills the gap of one that ends.
+    fn filter_no_more(&mut self, key: Key) {
+        let Some(turn) = self.filtered_again.remove(&key) else { return };
+        let last = self.filtered_again.len();
+        if let Some(own) = self.filtered_again.values_mut().find(|own| **own == last) {
+            *own = turn;
+        }
+    }
+
     fn end_an_early_one(&mut self, is_it: impl Fn(&Early) -> bool) -> bool {
         let Some(place) = self.met_early.iter().position(is_it) else { return false };
         let early = self.met_early.swap_remove(place);

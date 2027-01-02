@@ -103,6 +103,7 @@ impl Scene {
             return;
         }
         for listed in self.lists.of(Owner::Body(body)) {
+            self.filter_again(listed);
             let known = self.met_early.iter().position(|early| early.key == listed);
             let at = known.unwrap_or_else(|| {
                 let key = self.moving_first(listed);

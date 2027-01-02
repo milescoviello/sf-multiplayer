@@ -355,24 +355,30 @@ fn bodies_elsewhere_keep_a_number_each_and_give_that_of_their_collider_back() {
 }
 
 #[test]
-fn a_body_whose_layer_was_written_while_it_was_held_gets_the_first_numbers() {
-    let order_after = |written: Option<usize>| {
+fn pairs_get_their_numbers_in_the_order_in_which_layers_and_bodies_were_written() {
+    let order_after = |before: Option<usize>, after: Option<usize>| {
         let mut scene = Scene::new(Settings::default());
         let tower = [0.0, 1.0, 2.0].map(|y| crate_at(&mut scene, 0.0, y));
         for body in tower {
             scene.set_kinematic(body, true);
         }
         run(&mut scene, 2);
-        if let Some(shape) = written {
+        if let Some(shape) = before {
             scene.set_layer(shape, 0);
         }
         for body in tower {
             scene.set_kinematic(body, false);
         }
+        if let Some(shape) = after {
+            scene.set_layer(shape, 0);
+        }
         scene.step();
         scene.touches().iter().map(|touch| touch.shapes.0.max(touch.shapes.1)).collect::<Vec<_>>()
     };
-    assert_eq!([order_after(None), order_after(Some(2))], [[1, 2], [2, 1]]);
+    assert_eq!(
+        [(None, None), (Some(2), None), (None, Some(2))].map(|(a, b)| order_after(a, b)),
+        [[1, 2], [2, 1], [1, 2]]
+    );
 }
 
 #[test]

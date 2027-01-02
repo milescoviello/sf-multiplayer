@@ -198,7 +198,7 @@ pub struct Scene {
     pub(crate) groups: Groups,
     pub(crate) new_links: Vec<(JointId, Bodies)>,
     pub(crate) lists: Lists,
-    pub(crate) filtered_first: BTreeMap<Key, usize>,
+    pub(crate) filtered_again: BTreeMap<Key, usize>,
     pub(crate) filtered_anew: Vec<(ShapeId, Key)>,
     pub(crate) new_shapes: Vec<ShapeId>,
     pub(crate) are_bodies_here: Vec<bool>,
@@ -265,7 +265,7 @@ impl Scene {
             groups: Groups::default(),
             new_links: vec![],
             lists: Lists::default(),
-            filtered_first: BTreeMap::new(),
+            filtered_again: BTreeMap::new(),
             filtered_anew: vec![],
             new_shapes: vec![],
             are_bodies_here: vec![],
@@ -581,8 +581,8 @@ impl Scene {
         } else {
             Changes::default()
         };
-        let filtered_first = std::mem::take(&mut self.filtered_first);
-        early.sort_by_key(|early| filtered_first.get(&early.key).copied().unwrap_or(usize::MAX));
+        let filtered_again = std::mem::take(&mut self.filtered_again);
+        early.sort_by_key(|early| filtered_again.get(&early.key).copied().unwrap_or(usize::MAX));
         let mut near = std::mem::take(&mut self.pair_work.near);
         let mut keys = std::mem::take(&mut self.pair_work.keys);
         let mut minded = std::mem::take(&mut self.pair_work.minded);
