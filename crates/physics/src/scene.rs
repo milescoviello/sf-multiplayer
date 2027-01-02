@@ -368,6 +368,7 @@ impl Scene {
         self.pulls.clear();
         let pulls = constraints.solver.pulls();
         self.pulls.extend(pulls.map(|(joint, pull)| (self.joint_ids[joint], pull.magnitude() / step_seconds)));
+        self.keep_the_anchors(constraints.solver.take_touches());
         self.project_joints(&constraints.frames_in_centers);
         self.reach_the_targets();
         self.index_after_a_step();
@@ -382,24 +383,12 @@ impl Scene {
         for (body, Motion { velocity, .. }) in self.stop_what_flies_through(&starts, &motions) {
             self.bodies[body].velocity = self.bodies[body].locks.moving(velocity);
         }
-        for (id, held) in held {
-            if !self.sleeps(id) && !self.was_left_alone(id) {
-                self.bodies[id].keep_locked(held);
-                self.body_was_placed(id);
-            }
-        }
+        self.put_back_on_locked_axes(held);
         self.follow_what_they_hang_from(hanging);
         self.take_objects_along();
         self.show_who_was_woken();
         self.forget_who_sleeps();
         self.wake_who_was_left();
-        for Touch { keys, patches } in constraints.solver.take_touches() {
-            for key in keys {
-                if let Some(pair) = self.pairs.get_mut(&key) {
-                    pair.patches.clone_from(&patches);
-                }
-            }
-        }
         constraints.motions = motions;
         self.workspace = Some(constraints);
         self.restore_step_work(StepWork { poses, sleepers, movers, neighbours });
@@ -439,6 +428,30 @@ impl Scene {
         }
     }
 
+    fn keep_the_anchors(&mut self, touches: impl Iterator<Item = Touch>) {
+        for Touch { keys, patches } in touches {
+            for key in keys {
+                if let Some(pair) = self.pairs.get_mut(&key) {
+                    pair.patches.clone_from(&patches);
+                }
+            }
+        }
+    }
+
+    fn put_back_on_locked_axes(&mut self, held: Vec<(BodyId, Vec3)>) {
+        let mut placed = BTreeSet::new();
+        for (id, held) in held {
+            if !self.sleeps(id) && !self.was_left_alone(id) {
+                self.bodies[id].keep_locked(held);
+                self.body_was_placed(id);
+                placed.insert(id);
+            }
+        }
+        if !placed.is_empty() {
+            self.forget_what_touched(|body| placed.contains(&body));
+        }
+    }
+
     /// Unity keeps its bodies in lists by how deep their objects hang, new ones last, and goes through them in that order.
     fn locked_centers(&mut self) -> Vec<(BodyId, Vec3)> {
         let is_locked = |body: &Body| body.locks != Locks::default();
@@ -449,14 +462,6 @@ impl Scene {
             self.bodies.iter().enumerate().filter(|(_, body)| is_locked(body)).map(center).collect();
         centers.sort_unstable_by_key(|(id, _)| (self.parents.get(id).map_or(0, Object::depth), self.made_as[*id]));
         self.take_objects_along();
-        let was_placed = |body: BodyId| is_locked(&self.bodies[body]) && !self.bodies[body].sleep.asleep;
-        if (0..self.bodies.len()).any(was_placed) {
-            for (key, pair) in &mut self.pairs {
-                if [key.0, key.1].into_iter().filter_map(|shape| self.shapes[shape].body).any(was_placed) {
-                    pair.forget();
-                }
-            }
-        }
         centers
     }
 
@@ -515,23 +520,23 @@ impl Scene {
         }
         self.body_was_placed(body);
         self.bodies[body].sleep.disturb();
-        self.forget_what_touched(body);
+        self.forget_what_touched(|own| own == body);
     }
 
     /// Unity gives a body that it weighs its place anew, and then the engine forgets what the body touched.
     pub fn weigh(&mut self, body: BodyId, balance: &Balance, object: &Transform) {
         if !self.bodies[body].is_kinematic {
             self.bodies[body].weigh(balance, object);
-            self.forget_what_touched(body);
+            self.forget_what_touched(|own| own == body);
             if self.bodies[body].locks != Locks::default() {
                 self.body_was_placed(body);
             }
         }
     }
 
-    fn forget_what_touched(&mut self, body: BodyId) {
+    pub(crate) fn forget_what_touched(&mut self, is_meant: impl Fn(BodyId) -> bool) {
         for (key, pair) in &mut self.pairs {
-            if [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body)) {
+            if [key.0, key.1].iter().any(|shape| self.shapes[*shape].body.is_some_and(&is_meant)) {
                 pair.forget();
             }
         }

@@ -1,4 +1,4 @@
-code = "5f35866c80a0cdd8"
+code = "b9085141a8f2df23"
 
 [results]
 "matches/black-hole-bars" = [1055, 1055]
@@ -707,7 +707,7 @@ code = "5f35866c80a0cdd8"
 "matches/fights-xmas-2-manager" = [2922, 2922]
 "matches/fights-xmas-2-map-bodies" = [2692, 2692]
 "matches/fights-xmas-2-map-parts" = [171978, 171978]
-"matches/fights-xmas-2-players" = [2921, 2922]
+"matches/fights-xmas-2-players" = [2922, 2922]
 "matches/fights-xmas-2-random" = [2921, 2921]
 "matches/fights-xmas-2-scripts" = [2922, 2922]
 "matches/fights-xmas-2-weapons" = [2922, 2922]
