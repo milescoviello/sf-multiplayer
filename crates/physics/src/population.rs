@@ -67,7 +67,9 @@ impl Scene {
     /// another order than they came leave the free numbers in disorder.
     pub fn pass_shapes(&mut self, as_they_go: &[usize]) {
         let numbers: Vec<usize> = as_they_go.iter().map(|_| self.free_shape_numbers.take()).collect();
-        as_they_go.iter().for_each(|came| self.free_shape_numbers.give_back(numbers[*came]));
+        for came in as_they_go {
+            self.free_shape_numbers.give_back(numbers[*came]);
+        }
     }
 
     /// The engine frees the place and the number of a body only in the next step, in the order in which the bodies went.

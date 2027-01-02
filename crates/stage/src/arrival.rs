@@ -149,12 +149,11 @@ impl Level {
             let own = &self.tree.nodes[node];
             if own.active && own.parts.iter().any(|part| matches!(part, Part::Body(_))) {
                 let body = stage.scene.add_a_passing_body();
-                match self.is_active(node) {
-                    true => bodies.push(body),
-                    false => {
-                        stage.scene.remove_a_passing_body(body);
-                        stage.scene.pass_shapes(&self.passing_colliders(node));
-                    }
+                if self.is_active(node) {
+                    bodies.push(body);
+                } else {
+                    stage.scene.remove_a_passing_body(body);
+                    stage.scene.pass_shapes(&self.passing_colliders(node));
                 }
             }
             let mut copy = Self::copied(stage, &copy, self.luck.clone());
@@ -164,7 +163,9 @@ impl Level {
             self.fetch_the_places_of_who_it_holds(stage, node);
             self.set_active(stage, node, false, seconds);
         }
-        bodies.into_iter().for_each(|body| stage.scene.remove_a_passing_body(body));
+        for body in bodies {
+            stage.scene.remove_a_passing_body(body);
+        }
         for copy in self.copies.values_mut() {
             stage.scene.number_the_fixed(copy.added.shapes());
             copy.late_update(stage, seconds);

@@ -154,11 +154,18 @@ impl Object {
     }
 
     pub fn turned(&self, direction: Vec3) -> Vec3 {
-        self.own_and_parents.iter().fold(direction, |v, step| turned(step.rotation, v))
+        let Some((own, parents)) = self.own_and_parents.split_first() else { return direction };
+        let below = turned(own.rotation, direction);
+        parents.iter().fold(below, |v, parent| turned(parent.rotation, v.multiply(signs(parent.scale))))
     }
 
     pub fn turned_back(&self, direction: Vec3) -> Vec3 {
-        self.own_and_parents.iter().rev().fold(direction, |v, step| turned(step.rotation.conjugate(), v))
+        let Some((own, parents)) = self.own_and_parents.split_first() else { return direction };
+        let below = parents
+            .iter()
+            .rev()
+            .fold(direction, |v, parent| turned(parent.rotation.conjugate(), v).multiply(signs(parent.scale)));
+        turned(own.rotation.conjugate(), below)
     }
 
     pub fn inverse_point(&self, world: Vec3) -> Vec3 {
@@ -341,8 +348,12 @@ fn through(outer: &Mat33, side: Vec3) -> Vec3 {
     (y * side.y + z * side.z) + x * side.x
 }
 
+fn signs(scale: Vec3) -> Vec3 {
+    scale.map(|part| if part < 0.0 { -1.0 } else { 1.0 })
+}
+
 fn mirrored(q: Quat, scale: Vec3) -> Quat {
-    let sign = scale.map(|part| if part < 0.0 { -1.0 } else { 1.0 });
+    let sign = signs(scale);
     Quat { x: q.x * (sign.y * sign.z), y: q.y * (sign.x * sign.z), z: q.z * (sign.x * sign.y), w: q.w }
 }
 
@@ -534,6 +545,21 @@ mod tests {
         let plant = block.holding_at(&Transform { rotation: Quat { x, y, z, w }, ..Transform::IDENTITY }, UNIT);
         let Quat { x, y, z, w } = plant.place().rotation;
         assert_eq!([x, y, z, w].map(f32::to_bits), recorded);
+    }
+
+    #[test]
+    fn a_mirror_turns_a_direction_over_like_the_points_below_it() {
+        const QUARTER: f32 = std::f32::consts::FRAC_1_SQRT_2;
+        let about_y = Quat { x: 0.0, y: -QUARTER, z: 0.0, w: QUARTER };
+        let mirror = Local { position: vec3(0.0, 1.0, 0.0), rotation: about_y, scale: vec3(1.0, 1.0, -1.0) };
+        let own = Local { position: vec3(0.0, 2.0, 3.0), rotation: about_y, scale: UNIT };
+        let object = Object::new(own, [mirror]);
+        for direction in [vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0)] {
+            let there = object.turned(direction);
+            let wanted = object.point(direction) - object.place().position;
+            assert!((there - wanted).magnitude() < 1e-6, "{direction:?}: {there:?} for {wanted:?}");
+            assert!((object.turned_back(there) - direction).magnitude() < 1e-6, "{direction:?}");
+        }
     }
 
     #[test]

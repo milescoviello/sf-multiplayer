@@ -288,7 +288,9 @@ fn the_highest_number_is_counted_back_and_not_kept_as_a_free_one() {
     let mut scene = Scene::new(Settings::default());
     let [highest, _stays, lowest] = [(); 3].map(|()| scene.add_a_passing_body());
     let number = lowest.number;
-    [lowest, highest].into_iter().for_each(|body| scene.remove_a_passing_body(body));
+    for body in [lowest, highest] {
+        scene.remove_a_passing_body(body);
+    }
     run(&mut scene, 1);
     assert_eq!([(); 2].map(|()| scene.add_a_passing_body().number), [number, number - 1]);
 }
@@ -297,7 +299,9 @@ fn the_highest_number_is_counted_back_and_not_kept_as_a_free_one() {
 fn a_pair_starts_with_the_body_whose_number_is_higher_also_when_both_come_back() {
     let mut scene = Scene::new(Settings::default());
     let [one, other, _stays_in_use] = [(); 3].map(|()| scene.add_a_passing_body());
-    [one, other].into_iter().for_each(|body| scene.remove_a_passing_body(body));
+    for body in [one, other] {
+        scene.remove_a_passing_body(body);
+    }
     run(&mut scene, 1);
     let starts_with_the_lower_crate = |scene: &mut Scene| {
         let [lower, upper] = [0.0, 0.99].map(|y| crate_at(scene, 0.0, y));
