@@ -9,6 +9,7 @@ use crate::anatomy::Anatomy;
 use crate::armory::{Armament, Leftover};
 use crate::fighter::{Brawl, FIRST_LAYER};
 use crate::fighting::Fighting;
+use crate::levels::Thing;
 use crate::weapon_pick_up::WeaponPickUp;
 
 pub const HOLLOW_LAYER: u8 = 20;
@@ -385,7 +386,7 @@ impl Brawl {
         let scale = shrinks.shrink(Vec3::from_array(tree.nodes[0].scale), seconds);
         stage.stretch(tree, Some(stage.scene.place_of_the_object(body)), added, (0, scale));
         if shrinks.is_gone() {
-            self.take_away(stage, body);
+            self.vanishing.push(Thing::Loose(body));
         }
     }
 

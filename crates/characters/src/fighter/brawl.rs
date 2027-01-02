@@ -88,6 +88,7 @@ pub struct Brawl {
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
+    pub(crate) vanishing: Vec<Thing>,
     punch_turns: u64,
     pub camera: Option<Camera>,
     pub time_scale: f32,
@@ -164,6 +165,7 @@ impl Brawl {
             blasts: vec![],
             scorches: vec![],
             shakes: vec![],
+            vanishing: vec![],
             punch_turns: 0,
             camera: None,
             time_scale: 1.0,
@@ -469,6 +471,7 @@ impl Brawl {
         self.pass_the_levels(stage, frame, |id| id != START && updated_levels.contains(&id));
         self.pass_the_killing_floors(stage);
         self.update_weapons_and_devices(stage, frame, made_before);
+        self.let_vanish(stage);
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(stage, moment.seconds, volleys_before);

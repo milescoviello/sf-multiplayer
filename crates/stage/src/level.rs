@@ -635,7 +635,11 @@ impl Level {
         }
     }
 
-    fn remove_what_leaves(&mut self, stage: &mut Stage) {
+    pub fn is_leaving(&self) -> bool {
+        !self.leaving.is_empty()
+    }
+
+    pub fn remove_what_leaves(&mut self, stage: &mut Stage) {
         for top in std::mem::take(&mut self.falling_apart) {
             stage.take_apart(&mut self.tree, None, &mut self.added, top);
         }
