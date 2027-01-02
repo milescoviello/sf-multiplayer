@@ -25,6 +25,7 @@ namespace CharacterRecorder
 
         private readonly HashSet<int> _pictures = new HashSet<int>();
         private readonly HashSet<string> _maps = new HashSet<string>();
+        private readonly byte[] _options;
         private readonly ILookup<int, string> _menu;
         private readonly string _output;
         private readonly bool _keepsParticles;
@@ -43,6 +44,7 @@ namespace CharacterRecorder
                 if (words[0] == "particles") _keepsParticles = true;
                 if (words[0] == "overlays") _showsOverlays = true;
                 if (words[0] == "maps") _maps.UnionWith(words.Skip(1));
+                if (words[0] == "options") _options = words.Skip(1).Select(byte.Parse).ToArray();
                 if (words[0] == "pictures") foreach (string frame in words.Skip(1)) _pictures.Add(int.Parse(frame));
             }
         }
@@ -141,6 +143,7 @@ namespace CharacterRecorder
             Random.InitState(Seed);
             Recorder.FramesSoFar = () => _frames;
             if (_maps.Count > 0) ChooseTheMaps();
+            if (_options != null) OptionsHolder.NetworkOptionsChanged(_options);
             Out.WriteLine(TheClock());
             NoteTheTree();
             NoteTheIntro();

@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: a boss gun that was thrown away is an ordinary gun
+
+- As in the game, a boss gun that lies on the ground is the gun it looks like. Whoever picked one up got the boss gun back.
+- Whole matches with more and less health, with regeneration and with other weapon drops are the game's in every bit.
+
 ## 2027-01-02: bots cross maps full of spikes again
 
 - The rule that keeps bots out of lasers also kept them from every spike, and on one map both stood on their ledges until the time was

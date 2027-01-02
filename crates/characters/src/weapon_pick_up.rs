@@ -14,6 +14,7 @@ use crate::set_movement_ability::SetMovementAbility;
 
 #[derive(Clone, Debug)]
 pub struct WeaponPickUp {
+    pub id: usize,
     pub up_force: f32,
     pub un_ending: bool,
     pub send_the_movement_ability: Option<usize>,
@@ -32,8 +33,9 @@ pub struct WeaponPickUp {
 
 impl WeaponPickUp {
     pub(crate) fn awake(part: &Part, start_pos: Vec3) -> Option<Self> {
-        let Part::WeaponPickup { up_force, unending, send_the_movement_ability, .. } = *part else { return None };
+        let Part::WeaponPickup { id, up_force, unending, send_the_movement_ability, .. } = *part else { return None };
         Some(Self {
+            id: usize::try_from(id).ok()?,
             up_force,
             un_ending: unending,
             send_the_movement_ability,
@@ -231,9 +233,9 @@ impl Brawl {
     fn weapon_that_can_be_taken(&mut self, body: BodyId) -> Option<PickUp> {
         const READY_AFTER: f32 = 0.3;
         let is_ready = |counter: f32, locked_for: f32| counter > READY_AFTER && locked_for < 0.0;
-        if let Some(Loose { weapon, pick_up, .. }) = self.loose.get(&body) {
+        if let Some(Loose { pick_up, .. }) = self.loose.get(&body) {
             let WeaponPickUp { counter, cant_be_pickled_up_for, un_ending, current_dead_time, .. } = *pick_up;
-            let (lying, weapon, ability) = (Lying::Loose, *weapon, pick_up.send_the_movement_ability);
+            let (lying, weapon, ability) = (Lying::Loose, pick_up.id, pick_up.send_the_movement_ability);
             let found = PickUp { lying, weapon, un_ending, ability, current_dead_time };
             return is_ready(counter, cant_be_pickled_up_for).then_some(found);
         }
@@ -255,8 +257,8 @@ impl Brawl {
     }
 
     pub fn on_weapon_was_picked_up(&mut self, stage: &mut Stage, body: BodyId) -> Option<PickedUp> {
-        if let Some(Loose { weapon, pick_up, .. }) = self.loose.get(&body) {
-            let picked_up = PickedUp { weapon: *weapon, ability: pick_up.send_the_movement_ability };
+        if let Some(Loose { pick_up, .. }) = self.loose.get(&body) {
+            let picked_up = PickedUp { weapon: pick_up.id, ability: pick_up.send_the_movement_ability };
             if !pick_up.un_ending {
                 self.take_away(stage, body);
             }
@@ -441,6 +443,19 @@ mod tests {
             BodyPart::on_collision_enter(&mut brawl, &mut stage, 0, body);
             assert_eq!(holds(&brawl, 0), wanted);
         }
+    }
+
+    #[test]
+    fn a_boss_weapon_that_was_thrown_is_the_gun_it_looks_like() {
+        let (mut stage, mut brawl) = two_players(false);
+        let armory = &brawl.anatomy.armory;
+        let boss_gun = armory.len();
+        brawl.anatomy.armory = armory.iter().chain([&armory[GUN]]).cloned().collect();
+        let body = brawl.lay(&mut stage, boss_gun, vec3(0.0, 50.0, 0.0), Quat::IDENTITY, Toss::Falls).expect("a gun");
+        let own = &mut brawl.loose.get_mut(&body).expect("a gun").pick_up;
+        (own.counter, own.cant_be_pickled_up_for) = (1.0, -1.0);
+        BodyPart::on_collision_enter(&mut brawl, &mut stage, 0, body);
+        assert_eq!(holds(&brawl, 0), Some(GUN));
     }
 
     #[test]

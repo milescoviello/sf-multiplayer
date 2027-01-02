@@ -5,8 +5,9 @@ kind = "extra"
 [[section.group]]
 name = "Match"
 parts = ["online versus", "rounds and points", "map order", "weapon spawns and which weapons are on",
-  "joining during a match", "chat commands", "crown and win screen"]
-open = ["health, regeneration and speed options", "boss and enemy maps", "workshop maps"]
+  "joining during a match", "chat commands", "crown and win screen", "health, regeneration and weapon options",
+  "bosses and enemies"]
+open = ["workshop maps"]
 [section.group.proofs]
 "online versus" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
 "rounds and points" = "test:the_last_one_standing_starts_the_match_and_wins_the_round"
@@ -15,6 +16,8 @@ open = ["health, regeneration and speed options", "boss and enemy maps", "worksh
 "joining during a match" = "test:a_newcomer_loads_the_running_map_and_waits_when_two_are_fighting"
 "chat commands" = "test:chat_commands_find_maps_by_name"
 "crown and win screen" = "crates/game/src/game_manager.rs#fn kill_player"
+"health, regeneration and weapon options" = "test:everyone_plays_with_the_options_of_the_lobby"
+"bosses and enemies" = "test:the_hoard_sends_in_the_waves_of_the_game"
 
 [[section.group]]
 name = "Lobbies"
