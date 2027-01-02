@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: a bad line hides no death
+
+- Between the client without Unity and the server, deaths, pickups, drops, chat and map changes arrive once and in the order they
+  were sent, also when the line loses packets, as through Steam. In half of the matches on a bad line a player missed a death that
+  the other one saw.
+
 ## 2027-01-02: bots break the ice when it keeps them apart
 
 - Since bots no longer shot at ice, two of them could stand on both sides of it for good: every fourth fight on one map. Now one with a

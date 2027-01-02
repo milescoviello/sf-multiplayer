@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use sf_protocol::MsgType;
 
 use crate::clients::Client;
-use crate::lobby::{Datagram, Lobby};
+use crate::lobby::Lobby;
 
 #[derive(Debug, Default)]
 pub struct Held {
@@ -54,14 +54,17 @@ impl Lobby {
 
     pub(crate) fn tick_equalizer(&mut self) {
         let now = self.now;
-        let mut pickups = Vec::new();
+        let (mut packets, mut pickups) = (Vec::new(), Vec::new());
         for client in self.clients.iter_mut() {
             while let Some((_, bytes)) = client.held.packets.pop_front_if(|(due, _)| *due <= now) {
-                self.outgoing.push(Datagram { to: client.address, bytes });
+                packets.push((client.address, bytes));
             }
             while let Some((_, body)) = client.held.pickups.pop_front_if(|(due, _)| *due <= now) {
                 pickups.push((client.address, body));
             }
+        }
+        for (address, bytes) in packets {
+            self.hand_over(address, bytes);
         }
         for (address, body) in pickups {
             self.grant_pickup(address, &body);

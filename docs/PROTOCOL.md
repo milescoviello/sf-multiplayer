@@ -16,7 +16,7 @@ Every packet, in either direction:
 Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 bytes (zero-body).
 
 - `u32 timestamp` — seconds since Unix epoch. Not used for ordering.
-- `u8 msgType` — packet type ID. Stock SF defines 0..38 (`P2PPackageHandler.MsgType`). The online game code adds 56/57, and the player plugin and server add 39 to 52.
+- `u8 msgType` — packet type ID. Stock SF defines 0..38 (`P2PPackageHandler.MsgType`). The online game code adds 56/57, and the player plugin, the client and the server add 39 to 54.
 - `body` — type-specific payload.
 - `u64 steamID` — sender's SteamID. The server knows players by their address and token, not by this field. Its own packets use `0`.
 - `u8 channel` — Unity event channel. Stock SF uses 0/1 for general traffic, NSO updates on channel 10, weapon throw on `slot*2 + 3`, player talk on `slot*2 + 3`.
@@ -199,6 +199,21 @@ So any of the channel-0 or channel-1 msgTypes will be dispatched regardless of w
 | 50 | `SessionToken` | server → client, game socket | `[u32 token]` | A per-player session token. |
 | 51 | `GameHello` | client → server, game socket | `[u64 steamId][u32 token]` | "This is still me": when the router restarts or a home router changes the player's port, the server moves the session to the new address instead of dropping it. |
 | 52 | `SessionUnknown` | server → client, game socket | empty | The server doesn't know this session (it restarted or timed the player out): rejoin. Sent at most once a second per address. |
+| 53 | `Reliable` | both | `[u32 connection][u32 number]` + a whole packet | See below. |
+| 54 | `ReliableHeard` | both | `[u32 connection][u32 next][u32 number]` | `number` has arrived, and so has everything before `next`. |
+
+### What may not be lost
+
+The stock game sends everything as reliable but `PlayerUpdate` and `ObjectUpdate`, and Steam then brings each message once and
+all of them in the order of sending, whatever channel they are on. The client without Unity and the server do the same with
+53 and 54, [`crates/protocol/src/reliable.rs`](../crates/protocol/src/reliable.rs):
+
+- The client chooses a random `connection` when it joins and counts from 0. The server begins a stream for an address when it
+  hears number 0 of a new connection, and from then on wraps what it sends there in the same way, with numbers of its own. The
+  player plugin never begins one and gets every packet as it is.
+- Each side answers every 53 with a 54, keeps what comes too early, and repeats what has not been answered after one round
+  trip and some, or as soon as something sent later was heard.
+- These are never wrapped: 0, 1, 10, 26, 33, 39, 40, 45, 46, 48, 50, 51, 52.
 
 IDs 43 and 49 are unused. All message types are listed in [`crates/protocol/src/msg.rs`](../crates/protocol/src/msg.rs).
 
@@ -247,7 +262,7 @@ until snapshots flow, so loss of the unreliable control datagram self-heals.
 - Stock clients (no mod) can't connect at all: they talk Steam P2P, not UDP.
 - The online game code (built at launch by SFOnlinePatcher) handles 0..38 plus 56/57 and ignores the rest.
 - `SFClientRecon.dll` handles everything above.
-- The server emits 39, 42, 44, 45, 47, 50 and 52; accepts 40, 46, 48 and 51; ignores 41; relays 56/57.
+- The server emits 39, 42, 44, 45, 47, 50, 52, 53 and 54; accepts 40, 46, 48, 51, 53 and 54; ignores 41; relays 56/57.
 
 The snapshot (msgType 39) only ever grows at the end, so an older client reads
 the sections it knows and ignores the rest. COMP still requires the current

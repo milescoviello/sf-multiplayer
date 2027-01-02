@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 
 use sf_protocol::{MsgType, Packet};
 
-use crate::lobby::{Datagram, Lobby, OPERATOR};
+use crate::lobby::{Lobby, OPERATOR};
 
 const LONGEST_BANNER: usize = 200;
 
@@ -10,7 +10,7 @@ impl Lobby {
     pub(crate) fn send(&mut self, to: SocketAddr, packet: Packet) {
         let bytes = packet.encode(self.unix);
         if let Some(bytes) = self.hold_if_early(to, packet.kind, bytes) {
-            self.outgoing.push(Datagram { to, bytes });
+            self.hand_over(to, bytes);
         }
     }
 

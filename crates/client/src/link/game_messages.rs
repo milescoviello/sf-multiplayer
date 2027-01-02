@@ -13,12 +13,6 @@ pub fn comes_back_from_the_server(kind: MsgType) -> bool {
     matches!(kind, MsgType::PLAYER_TOOK_DAMAGE | MsgType::PLAYER_WON_WITH_RICOCHET | MsgType::OBJECT_SPAWNED)
 }
 
-pub fn damage_in(body: &[u8]) -> Option<f32> {
-    let mut data = Reader::new(body);
-    data.u8()?;
-    data.f32()
-}
-
 /// The server writes the number of seats behind the own one and the color of each player behind their statistics. The game
 /// reads one more seat, which the server itself gets.
 pub fn welcome(body: &[u8], own: SteamId) -> Option<(Vec<u8>, Vec<SteamId>)> {

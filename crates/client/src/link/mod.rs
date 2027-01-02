@@ -1,32 +1,31 @@
+use std::collections::VecDeque;
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use sf_characters::{Input, KILLING_BLOW};
+use sf_characters::Input;
 use sf_game::multiplayer_manager::leaving::on_server_joined;
 use sf_game::{ConnectedClientData, Game, LobbyType, SteamRequest, matchmaking_handler};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
-use sf_protocol::p2p::{OutgoingPacket, read_message, write_message};
+use sf_protocol::p2p::{OutgoingPacket, SendMethod, read_message, write_message};
 use sf_protocol::packet::timestamp_of;
+use sf_protocol::reliable::{Arrived, Stream};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, SteamId, channel};
 
-use repeated::Repeated;
 use snapshots::Snapshots;
 
 mod game_messages;
-mod repeated;
 mod snapshots;
 
 const LARGEST_DATAGRAM: usize = 65_536;
+const SELECT_INTERVAL: Duration = Duration::from_millis(250);
 const VERSION_INTERVAL: Duration = Duration::from_secs(5);
 const TOKEN_VERSION_INTERVAL: Duration = Duration::from_secs(2);
 const HELLO_INTERVAL: Duration = Duration::from_secs(2);
 const VIEWER_HELLO_INTERVAL: Duration = Duration::from_millis(250);
 const INPUT_INTERVAL: Duration = Duration::from_nanos(16_666_667);
 const SEATS: usize = 4;
-const NO_MATCH: u32 = 0;
-const NOBODY_FIGHTS: u8 = 0;
 const BEFORE_THE_SCENE_OF_A_WELCOME: usize = 7;
 const BEFORE_THE_SCENE_OF_A_MAP: usize = 2;
 const UNIVERSE: u64 = 1 << 56;
@@ -62,7 +61,9 @@ pub struct Link {
     own: SteamId,
     role: Role,
     opened: Instant,
-    repeated: Repeated,
+    select: Option<Select>,
+    stream: Stream,
+    arrived: VecDeque<Vec<u8>>,
     pub refusal: Option<Refusal>,
     has_entered: bool,
     has_a_seat: bool,
@@ -80,7 +81,11 @@ pub struct Link {
     input_sequence: u32,
     pending_input: Option<Input>,
     buffer: Vec<u8>,
-    held: Option<Vec<u8>>,
+}
+
+struct Select {
+    datagram: Vec<u8>,
+    next: Instant,
 }
 
 fn unix_seconds() -> u32 {
@@ -152,7 +157,9 @@ impl Link {
             own,
             role,
             opened: now,
-            repeated: Repeated::default(),
+            select: None,
+            stream: Stream::new(fastrand::u32(..)),
+            arrived: VecDeque::new(),
             refusal: None,
             has_entered: false,
             has_a_seat: false,
@@ -170,7 +177,6 @@ impl Link {
             input_sequence: 0,
             pending_input: None,
             buffer: vec![0; LARGEST_DATAGRAM],
-            held: None,
         }
     }
 
@@ -195,16 +201,15 @@ impl Link {
             match request {
                 SteamRequest::JoinLobby(_) => match &self.far {
                     Far::Server { lobby, .. } => {
-                        let select = Request::new(Op::Select, lobby, 0).encode();
-                        self.send_datagram(&select)?;
-                        self.repeated.select(select);
+                        let datagram = Request::new(Op::Select, lobby, 0).encode();
+                        self.select = Some(Select { datagram, next: Instant::now() });
+                        self.stream = Stream::new(fastrand::u32(..));
                     }
                     Far::Recording { .. } => self.enter(game),
                 },
                 SteamRequest::LeaveLobby(_) => {
-                    let left = self.own.0.to_le_bytes();
-                    self.send(&Packet::new(MsgType::CLIENT_LEFT, &left).from_user(self.own.0))?;
-                    (self.has_entered, self.has_a_seat, self.repeated) = (false, false, Repeated::default());
+                    self.say_goodbye()?;
+                    (self.has_entered, self.has_a_seat, self.select) = (false, false, None);
                 }
                 _ => {}
             }
@@ -220,16 +225,28 @@ impl Link {
         if let Far::Server { socket, .. } = &self.far { socket.send(datagram).map(|_| ()) } else { Ok(()) }
     }
 
+    /// Nobody listens to the line any more who could hear that the server missed it.
+    fn say_goodbye(&self) -> io::Result<()> {
+        const TIMES: usize = 3;
+        let left = self.own.0.to_le_bytes();
+        (0..TIMES).try_for_each(|_| self.send(&Packet::new(MsgType::CLIENT_LEFT, &left).from_user(self.own.0)))
+    }
+
+    fn seconds(&self) -> f64 {
+        self.opened.elapsed().as_secs_f64()
+    }
+
     /// In one frame the game hears of a new map before it hears of the deaths that led there, and then no longer listens for
     /// them.
     pub fn receive(&mut self, game: &mut Game) -> io::Result<()> {
-        for datagram in self.repeated.due(Instant::now()) {
-            self.send_datagram(&datagram)?;
+        self.say_again()?;
+        while let Some(datagram) = self.next_datagram()? {
+            self.put_in_order(datagram)?;
         }
         let mut is_first = true;
-        while let Some(datagram) = self.held.take().map_or_else(|| self.next_datagram(), |held| Ok(Some(held)))? {
+        while let Some(datagram) = self.arrived.pop_front() {
             if !is_first && Packet::parse(&datagram).is_some_and(|packet| packet.kind == MsgType::MAP_CHANGE) {
-                self.held = Some(datagram);
+                self.arrived.push_front(datagram);
                 break;
             }
             self.hear(&datagram, game);
@@ -240,6 +257,36 @@ impl Link {
             pass_to_the_game(game, channel::OBJECT_UPDATE, &write_message(&message, MsgType::OBJECT_UPDATE, time));
         }
         self.answer_what_the_game_asks_of_steam(game)
+    }
+
+    fn say_again(&mut self) -> io::Result<()> {
+        let now = Instant::now();
+        if let Some(select) = self.select.as_mut().filter(|select| now >= select.next) {
+            select.next = now + SELECT_INTERVAL;
+            let datagram = select.datagram.clone();
+            self.send_datagram(&datagram)?;
+        }
+        let now = self.seconds();
+        self.stream.due(now).iter().try_for_each(|datagram| self.send_datagram(datagram))
+    }
+
+    fn put_in_order(&mut self, datagram: Vec<u8>) -> io::Result<()> {
+        let now = self.seconds();
+        match Packet::parse(&datagram) {
+            Some(Packet { kind: MsgType::RELIABLE, body, .. }) => {
+                let Arrived { datagrams, answer } = self.stream.hear(body, unix_seconds());
+                self.arrived.extend(datagrams);
+                answer.map_or(Ok(()), |answer| self.send_datagram(&answer))
+            }
+            Some(Packet { kind: MsgType::RELIABLE_HEARD, body, .. }) => {
+                self.stream.was_heard(now, body);
+                Ok(())
+            }
+            _ => {
+                self.arrived.push_back(datagram);
+                Ok(())
+            }
+        }
     }
 
     fn next_datagram(&mut self) -> io::Result<Option<Vec<u8>>> {
@@ -253,7 +300,7 @@ impl Link {
 
     pub fn hear(&mut self, datagram: &[u8], game: &mut Game) {
         if let Some(is_accepted) = accepted_select_ack(datagram) {
-            if self.repeated.is_selected() && is_accepted {
+            if self.select.take().is_some() && is_accepted {
                 self.enter(game);
             } else if !self.has_entered && !is_accepted {
                 self.refusal = Some(Refusal::NoSuchLobby);
@@ -334,17 +381,11 @@ impl Link {
         matchmaking_handler::on_lobby_chat_update(game, user, LEFT);
     }
 
-    /// The server repeats what may have been lost, and its messages have grown since the game's own.
+    /// The messages of the server have grown since the game's own, and who is late hears of a round twice.
     fn as_the_game_knows_it(&mut self, packet: &Packet, game: &mut Game) -> Option<Vec<u8>> {
         let body = packet.body;
         match packet.kind {
-            MsgType::CLIENT_ACCEPTED => {
-                self.repeated.is_answered(MsgType::CLIENT_REQUESTING_ACCEPTING).then(|| body.to_vec())
-            }
             MsgType::CLIENT_INIT => {
-                if !self.repeated.is_answered(MsgType::CLIENT_REQUESTING_INDEX) {
-                    return None;
-                }
                 let Some((welcome, users)) = game_messages::welcome(body, self.own) else {
                     self.refusal = Some(Refusal::NoSeat);
                     return None;
@@ -353,11 +394,6 @@ impl Link {
                     (true, welcome.get(BEFORE_THE_SCENE_OF_A_WELCOME..).and_then(game_messages::scene_in));
                 for user in users {
                     meet(user, game);
-                }
-                if self.scene == Some(NO_MATCH) {
-                    let waits =
-                        Packet::new(MsgType::CLIENT_READY_UP, &[NOBODY_FIGHTS, 0, 0, 0, 0]).from_user(self.own.0);
-                    self.repeated.ask_for_the_round(waits.encode(unix_seconds()));
                 }
                 Some(welcome)
             }
@@ -369,9 +405,6 @@ impl Link {
             }
             MsgType::CLIENT_SPAWNED => {
                 let seat = usize::from(*body.first()?);
-                if self.is_here(seat, game) {
-                    self.repeated.is_answered(MsgType::CLIENT_REQUESTING_TO_SPAWN);
-                }
                 (!std::mem::replace(self.has_spawned.get_mut(seat)?, true)).then(|| body.to_vec())
             }
             MsgType::MAP_CHANGE => {
@@ -382,22 +415,14 @@ impl Link {
                 self.round = round.or(self.round);
                 (self.is_ready, self.start_is_held, self.has_begun) = (false, false, false);
                 self.scene = map.get(BEFORE_THE_SCENE_OF_A_MAP..).and_then(game_messages::scene_in);
-                self.repeated.forget_the_last_round();
                 self.snapshots.forget();
                 Some(map)
             }
             MsgType::START_MATCH => {
-                self.repeated.round_has_begun();
                 self.start_is_held = !self.is_ready;
                 (self.is_ready && self.begins(game)).then(Vec::new)
             }
             MsgType::GROUND_WEAPONS_INIT => game_messages::ground_weapons(body, game),
-            MsgType::PLAYER_TOOK_DAMAGE => {
-                if game_messages::damage_in(body) == Some(KILLING_BLOW) {
-                    self.repeated.death_is_heard(packet.channel);
-                }
-                Some(body.to_vec())
-            }
             _ => Some(body.to_vec()),
         }
     }
@@ -406,15 +431,10 @@ impl Link {
         !std::mem::replace(&mut self.has_begun, true) && !game.manager.in_fight
     }
 
-    fn is_here(&self, seat: usize, game: &Game) -> bool {
-        let client = game.multiplayer_manager.connected_clients.get(seat).and_then(Option::as_ref);
-        client.is_some_and(|client| client.client_id == self.own)
-    }
-
     pub fn tell(&mut self, game: &mut Game) -> io::Result<()> {
         seat_the_server(game);
         let told = std::mem::take(&mut game.multiplayer_manager.packet_handler.outbox);
-        for OutgoingPacket { remote, channel, bytes, .. } in once_for_all(told, self.own) {
+        for OutgoingPacket { remote, channel, method, bytes } in once_for_all(told, self.own) {
             let Some(message) = read_message(&bytes) else { continue };
             if SteamId(remote) == self.own {
                 if !game_messages::comes_back_from_the_server(message.kind) {
@@ -425,13 +445,12 @@ impl Link {
             if let Far::Recording { welcome } = &self.far {
                 let answer = game_messages::answer_of_a_recording(message.kind, welcome);
                 self.is_ready |= message.kind == MsgType::CLIENT_READY_UP;
-                self.repeated.was_sent(message.kind, vec![]);
                 if let Some(answer) = answer {
                     self.hear(&answer, game);
                 }
                 continue;
             }
-            self.tell_the_server(message.kind, message.body, channel)?;
+            self.tell_the_server(message.kind, message.body, channel, method)?;
         }
         if self.is_ready && std::mem::take(&mut self.start_is_held) && self.begins(game) {
             let time = game.multiplayer_manager.steam.server_real_time;
@@ -441,7 +460,7 @@ impl Link {
         self.answer_what_the_game_asks_of_steam(game)
     }
 
-    fn tell_the_server(&mut self, kind: MsgType, body: &[u8], channel: u8) -> io::Result<()> {
+    fn tell_the_server(&mut self, kind: MsgType, body: &[u8], channel: u8, method: SendMethod) -> io::Result<()> {
         let watches = self.role == Role::OnlyWatches;
         let mut body = body.to_vec();
         match kind {
@@ -460,13 +479,10 @@ impl Link {
             _ => {}
         }
         let datagram = Packet::new(kind, &body).from_user(self.own.0).on(channel).encode(unix_seconds());
-        self.send_datagram(&datagram)?;
-        if kind == MsgType::PLAYER_TOOK_DAMAGE && game_messages::damage_in(&body) == Some(KILLING_BLOW) {
-            self.repeated.death_was_sent(channel, datagram);
-        } else {
-            self.repeated.was_sent(kind, datagram);
-        }
-        Ok(())
+        let may_be_lost = matches!(method, SendMethod::Unreliable | SendMethod::UnreliableNoDelay);
+        let now = self.seconds();
+        let datagram = if may_be_lost { datagram } else { self.stream.send(now, &datagram) };
+        self.send_datagram(&datagram)
     }
 
     pub fn send_the_input(&mut self, seat: u8, input: Input) -> io::Result<()> {

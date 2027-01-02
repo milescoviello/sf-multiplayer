@@ -82,6 +82,7 @@ impl Lobby {
             moved.address = from;
             self.clients.add(moved);
             self.playback.viewer_moved(old, from);
+            self.streams.moved(old, from);
         }
     }
 
