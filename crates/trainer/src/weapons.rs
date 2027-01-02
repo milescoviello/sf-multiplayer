@@ -42,12 +42,13 @@ pub fn is_worth_a_swap(held: usize, lies: usize) -> bool {
     worth_of(lies) > worth_of(held) + CLEARLY
 }
 
-// A gun that is thrown in time does 55 damage no block stops. Only an M16 does more in the hand, where it wins 92 instead of 85 % of
-// 600 fights. From within 5, 10 or 13 instead of 8 the others win 84, 83 and 82 instead of 84 %.
-pub fn is_thrown_within(weapon: usize) -> f32 {
+// A gun that is thrown in time does 55 damage no block stops. Only an M16 does more in the hand, where it wins 95 instead of 91 % of
+// 1,000 fights, as long as its shots are not blocked: then 37 instead of 49 % of 3,000. From within 5, 10 or 13 instead of 8 the
+// others win 84, 83 and 82 instead of 84 %.
+pub fn is_thrown_within(weapon: usize, shots_come_back: bool) -> f32 {
     const USUALLY: f32 = 8.0;
     const M16: usize = 60;
-    if weapon == M16 { 0.0 } else { USUALLY }
+    if weapon == M16 && !shots_come_back { 0.0 } else { USUALLY }
 }
 
 fn settings_of_the_held(game: &Game, seat: usize) -> Option<&Weapon> {
@@ -86,6 +87,7 @@ mod tests {
         assert!(is_worth_a_swap(PISTOL, M16) && is_worth_a_swap(TIME_BUBBLE, PISTOL));
         assert!(!is_worth_a_swap(M16, PISTOL) && !is_worth_a_swap(PISTOL, PISTOL));
         assert!(how_good(M16) > how_good(PISTOL) && how_good(TIME_BUBBLE) > 0.0);
-        assert!(is_thrown_within(M16) < is_thrown_within(PISTOL));
+        assert!(is_thrown_within(M16, false) < is_thrown_within(PISTOL, false));
+        assert!(is_thrown_within(M16, true) >= is_thrown_within(PISTOL, false));
     }
 }

@@ -5,7 +5,7 @@ use sf_physics::math::Vec3;
 use crate::actions::{Choice, Trigger, nearest_offset};
 use crate::aim::{
     BULLET, NEAREST_ENEMY, OTHER_ENEMY, STRAIGHT_DOWN, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims,
-    direction_and_rest, living_enemies,
+    direction_and_rest, holds_a_gun, living_enemies,
 };
 use crate::dodge::dodge;
 use crate::eyes::Eyes;
@@ -78,7 +78,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let away = hip(game, enemy).0 - hip(game, seat).0;
     let distance = length(away);
     let settings = me.held.as_ref().map(|held| &game.brawl.anatomy.armory[held.weapon].settings);
-    let holds_a_gun = settings.is_some_and(|settings| settings.is_gun);
+    let has_a_gun = settings.is_some_and(|settings| settings.is_gun);
     let reach = if settings.is_some() { SWING_REACH } else { PUNCH_REACH };
     let is_close = distance < reach;
     let ways = eyes.routes.ways(game, seat);
@@ -100,12 +100,12 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     };
     let wall = [LEFT, RIGHT].into_iter().find(|side| way[0] > STEEP && ahead(&view.rays[seat], *side).1);
     let across = wall.unwrap_or(if way[1] > 0.0 { LEFT } else { RIGHT });
-    let has_the_only_gun = holds_a_gun && !holds_gun(game, enemy);
+    let has_the_only_gun = has_a_gun && !holds_a_gun(game, enemy);
     let backs_off = has_the_only_gun && distance < SAFE_WITH_A_GUN && !ahead(&view.rays[seat], back).0;
     let across = if backs_off && better.is_none() { back } else { across };
     let stops = is_before_a_beam(game, view, seat, across);
     let (is_gap, is_wall) = ahead(&view.rays[seat], across);
-    let is_clear = if holds_a_gun { view.has_a_line_of_fire[seat][enemy] } else { view.is_clear[seat][enemy] };
+    let is_clear = if has_a_gun { view.has_a_line_of_fire[seat][enemy] } else { view.is_clear[seat][enemy] };
     let is_ready = me.fighting.counter + A_DECISION > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
     let throws = may_throw(game, eyes, seat);
     let sees_a_gun = gunner_in_sight(game, view, seat)
@@ -133,14 +133,14 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     // goes 7.0 high, without the block 5.2, and a plain one 2.9. Over pits it lands more often than punches along the run.
     let soars = (climbs || leaps) && threat.is_none() && (is_ready || !me.info.is_grounded);
     let grabs = grab(game, eyes, seat).filter(|_| distance > TOO_CLOSE_TO_GRAB);
-    let attacks = if holds_a_gun {
+    let attacks = if has_a_gun {
         hits && !throws
     } else {
         is_ready && !throws && (is_close || sprints || climbs || grabs.is_some())
     };
     let rides = drive.rides_the_recoil() && kicks(game, seat);
     let stays = better.is_none()
-        && holds_a_gun
+        && has_a_gun
         && is_clear
         && distance < COMFORTABLE_RANGE
         && !backs_off
@@ -258,13 +258,8 @@ fn may_hit_with_a_throw(game: &Game, eyes: &Eyes, seat: usize) -> bool {
     let Some((held, view)) = fighter_in(game, seat).held.as_ref().zip(eyes.view()) else { return false };
     let most = game.brawl.anatomy.armory[held.weapon].settings.start_bullets.max(1) as f32;
     let is_spent = held.bullets_left() <= 1 || held.bullets_left() as f32 <= ALMOST_EMPTY * most;
-    let reach = if is_spent { THROWING_RANGE } else { is_thrown_within(held.weapon) };
+    let reach = if is_spent { THROWING_RANGE } else { is_thrown_within(held.weapon, eyes.shots_come_back_to(seat)) };
     enemies_to_aim_at(game, seat).any(|(_, enemy)| view.is_clear[seat][enemy] && away(game, seat, enemy) < reach)
-}
-
-fn holds_gun(game: &Game, seat: usize) -> bool {
-    let held = fighter_in(game, seat).held.as_ref();
-    held.is_some_and(|held| game.brawl.anatomy.armory[held.weapon].settings.is_gun)
 }
 
 // A network that was charged for shots that missed passed on four of five good ones: the gun pointed at the enemy and was
@@ -276,20 +271,24 @@ pub fn trigger(game: &Game, eyes: &Eyes, seat: usize) -> Trigger {
     const ENDS_BEFORE: f32 = 1.5;
     const NOTHING_HAPPENED_FOR: f32 = 7.0;
     let me = fighter_in(game, seat);
-    let Some((held, view)) = me.held.as_ref().zip(eyes.view()).filter(|_| holds_gun(game, seat)) else {
+    let Some((held, view)) = me.held.as_ref().zip(eyes.view()).filter(|_| holds_a_gun(game, seat)) else {
         return Trigger::Free;
     };
     let comes_back_hard = damage_of_a_shot(game, held.weapon) > HARD;
     let will_hit = |(target, enemy): (usize, usize)| {
         let limit = HALF_A_LEAP.atan2(away(game, seat, enemy)).max(CLOSE_ENOUGH_DEGREES.to_radians());
-        let comes_back = if comes_back_hard { can_block(game, enemy, seat) } else { turns_shots_back(game, enemy) };
+        // Somebody who blocks as a bot does sends nearly every shot back: of 6,400 fights that began with one of eight guns 47.2 %
+        // were won. With shots only at who cannot block 52.6, but against somebody who never blocks 66.9 instead of 82.6. So what
+        // came back so far decides, 51.9 and 82.4 %. A person covered the gun with a fresh block 21 % of the time.
+        let nothing_happens = seconds_without_a_wound(game, [seat, enemy]) > NOTHING_HAPPENED_FOR;
+        let waits_for_a_gap = comes_back_hard || eyes.shots_come_back_to(seat) && !nothing_happens;
+        let comes_back = if waits_for_a_gap { can_block(game, enemy, seat) } else { turns_shots_back(game, enemy) };
         // The line to the enemy can be free while the barrel, 9 degrees off or ahead of somebody who falls, points at the floor.
         // Without that look 20 instead of 27 % of the shots hit, and 4.7 instead of 4.3 % of 14,400 fights with a gun are lost.
         let gets_there = view.barrel_reaches[seat] + ENDS_BEFORE > away(game, seat, enemy);
         // The bullet that breaks the ice stops there, so in a fight it is a wasted one: 7.2 instead of 4.0 % lost. But ice can keep
         // two apart for good: without such shots 37 of 282 fights on one map never ended, with them after 7 seconds 7.
-        let has_to_break_the_ice = view.only_ice_is_between[seat][enemy]
-            && seconds_without_a_wound(game, [seat, enemy]) > NOTHING_HAPPENED_FOR;
+        let has_to_break_the_ice = view.only_ice_is_between[seat][enemy] && nothing_happens;
         let is_open = view.has_a_line_of_fire[seat][enemy] && gets_there || has_to_break_the_ice;
         is_open && !comes_back && points_within(game, seat, target, limit)
     };

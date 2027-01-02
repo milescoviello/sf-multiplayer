@@ -183,7 +183,7 @@ fn opposite(forward: Vec3) -> [f32; 2] {
     [forward.z, -forward.y]
 }
 
-fn holds_a_gun(game: &Game, seat: usize) -> bool {
+pub fn holds_a_gun(game: &Game, seat: usize) -> bool {
     let held = fighter_in(game, seat).held.as_ref();
     held.is_some_and(|held| game.brawl.anatomy.armory[held.weapon].settings.is_gun)
 }

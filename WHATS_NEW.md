@@ -8,6 +8,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - As in the game, a boss gun that lies on the ground is the gun it looks like. Whoever picked one up got the boss gun back.
 - Whole matches with more and less health, with regeneration and with other weapon drops are the game's in every bit.
 
+## 2027-01-02: bots stop shooting at somebody who blocks
+
+- Every fortieth fight between two bots ended with one killed by its own shots, which the other had blocked. A bot whose shots came back
+  more often than they hit now waits until the other cannot block, and throws its gun from close by, the M16 as well. Against
+  somebody who does not block it fires as before.
+
 ## 2027-01-02: bots cross maps full of spikes again
 
 - The rule that keeps bots out of lasers also kept them from every spike, and on one map both stood on their ledges until the time was

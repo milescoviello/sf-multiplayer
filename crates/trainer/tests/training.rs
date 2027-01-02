@@ -631,6 +631,29 @@ fn a_piece_that_breaks_is_shot_at_only_when_nothing_has_happened_for_a_while() {
     }
 }
 
+fn wound(arena: &mut Arena, seat: usize, by: usize) {
+    let [own, by] = [seat, by].map(|seat| arena.game.controller_handler.players[seat].fighter);
+    let fighter = &mut arena.game.brawl.fighters[own];
+    fighter.health_handler.health -= 5.0;
+    fighter.controller.damager = Some(by);
+}
+
+#[test]
+fn whoever_was_hurt_by_more_own_shots_than_hit_waits_until_the_enemy_cannot_block() {
+    let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
+    let fires = |arena: &mut Arena| {
+        (0..60).any(|_| {
+            arena.step(&[Choice::default(); 2], &[0, 1].map(|seat| aims(&arena.game, seat)));
+            arena.urge(0).trigger == Trigger::IsPulled
+        })
+    };
+    assert!(fires(&mut arena));
+    wound(&mut arena, 0, 0);
+    assert!(!fires(&mut arena), "one shot came back and none has hit");
+    wound(&mut arena, 1, 0);
+    assert!(fires(&mut arena), "one came back and one has hit");
+}
+
 #[test]
 fn a_gun_keeps_its_aim_when_the_button_for_a_block_is_held_as_well() {
     let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);

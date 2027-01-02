@@ -6,7 +6,7 @@ use sf_physics::BodyId;
 use sf_physics::math::Vec3;
 
 use crate::actions::{Choice, HEADS};
-use crate::aim::living_enemies;
+use crate::aim::{holds_a_gun, living_enemies};
 use crate::outcome::fighter_in;
 use crate::paths::Way;
 use crate::routes::Ways;
@@ -61,6 +61,7 @@ const DELAY_FRAMES: f32 = 12.0;
 struct Moment {
     at: Vec3,
     velocity: Vec3,
+    health: f32,
     is_blocking: bool,
     since_punch: f32,
     holds: bool,
@@ -70,16 +71,19 @@ struct Moment {
 pub struct Memory {
     moments: VecDeque<[Option<Moment>; MAX_PLAYERS]>,
     choices: [VecDeque<Choice>; MAX_PLAYERS],
+    own_wounds_ahead_of_hits: [i32; MAX_PLAYERS],
 }
 
 impl Memory {
     pub fn note(&mut self, game: &Game) {
+        self.note_the_shots(game);
         self.moments.push_front(std::array::from_fn(|seat| {
             (seat < game.controller_handler.players.len()).then(|| {
                 let ((at, velocity), fighter) = (hip(game, seat), fighter_in(game, seat));
                 Moment {
                     at,
                     velocity,
+                    health: fighter.health_handler.health,
                     is_blocking: fighter.block_handler.is_blocking,
                     since_punch: fighter.fighting.since_punch,
                     holds: fighter.held.is_some(),
@@ -87,6 +91,26 @@ impl Memory {
             })
         }));
         self.moments.truncate(DECISIONS_AGO[DECISIONS_AGO.len() - 1] + 1);
+    }
+
+    fn note_the_shots(&mut self, game: &Game) {
+        let players = &game.controller_handler.players;
+        let Some(before) = self.moments.front() else { return };
+        for (seat, before) in before.iter().enumerate().take(players.len()) {
+            let own = fighter_in(game, seat);
+            let is_hurt = before.as_ref().is_some_and(|before| own.health_handler.health < before.health);
+            let shooter = players.iter().position(|player| Some(player.fighter) == own.controller.damager);
+            let Some(shooter) = shooter.filter(|shooter| is_hurt && holds_a_gun(game, *shooter)) else { continue };
+            if shooter == seat {
+                self.own_wounds_ahead_of_hits[seat] += 1;
+            } else if own.held.is_none() {
+                self.own_wounds_ahead_of_hits[shooter] -= 1;
+            }
+        }
+    }
+
+    pub fn shots_come_back_to(&self, seat: usize) -> bool {
+        self.own_wounds_ahead_of_hits[seat] > 0
     }
 
     pub fn note_the_choices(&mut self, choices: &[Choice]) {
