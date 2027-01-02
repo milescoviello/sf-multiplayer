@@ -80,9 +80,11 @@ impl Scene {
 
     pub(crate) fn speed_up_the_led(&mut self) {
         let steps_in_a_second = 1.0 / self.settings.step_seconds;
-        for (body, target) in &self.targets {
-            let own = &mut self.bodies[*body];
-            [own.velocity, own.spin] = speed_between(&own.center_to_world, target, steps_in_a_second);
+        for (body, own) in self.bodies.iter_mut().enumerate().filter(|(_, own)| own.is_kinematic) {
+            [own.velocity, own.spin] = self
+                .targets
+                .get(&body)
+                .map_or([Vec3::ZERO; 2], |target| speed_between(&own.center_to_world, target, steps_in_a_second));
         }
     }
 

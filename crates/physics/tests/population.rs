@@ -519,6 +519,21 @@ fn a_held_body_pushes_with_its_own_speed() {
 }
 
 #[test]
+fn a_held_body_without_a_new_target_pushes_no_more() {
+    let mut scene = Scene::new(Settings::default());
+    let low = crate_at(&mut scene, 0.0, 0.5);
+    scene.set_kinematic(low, true);
+    let speeds = [Some(0.6), None].map(|height| {
+        if let Some(height) = height {
+            scene.lead_to(low, &at(0.0, height));
+        }
+        scene.step();
+        scene.bodies[low].velocity.y
+    });
+    assert!(speeds[0] > 4.0 && speeds[1] == 0.0, "{speeds:?}");
+}
+
+#[test]
 fn a_held_body_that_was_led_is_left_alone_in_the_next_step() {
     let off_center = Balance::of(20.0, [(&Form::Box { half: HALF }, at(0.3, 0.2))]);
     for sixteenths in 1_u8..16 {
