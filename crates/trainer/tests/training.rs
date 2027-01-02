@@ -23,7 +23,7 @@ use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, Sett
 use sf_trainer::sight::FEATURES;
 use sf_trainer::starts::Starts;
 use sf_trainer::training::Training;
-use sf_trainer::view::{hip, tip_of_the_gun};
+use sf_trainer::view::{barrel_of_the_gun, hip, tip_of_the_gun};
 use sf_trainer::weapons::{kicks, swings_carry};
 use sf_world::GameFiles;
 
@@ -561,6 +561,27 @@ fn a_block_waits_rested_for_the_shot_and_turns_it_back() {
     assert!(force > 0.99, "a block that waits is a whole one: {force}");
     assert!(pass(&mut arena, 1, 120).contains(&true), "a shot comes");
     assert_eq!(health(&arena).to_bits(), before.to_bits());
+}
+
+#[test]
+fn the_barrel_reaches_as_far_as_a_shot_would_fly_although_the_line_to_the_enemy_is_free() {
+    const FLOOR: f32 = 3.0;
+    let where_it_ends = |target: usize| {
+        let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
+        for _ in 0..20 {
+            let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+            arena.step(&[Choice([0, 0, 0, 0, 0, 0, target as u8, 0]), Choice::default()], &sight);
+        }
+        let view = arena.eyes.view().expect("open eyes");
+        assert!(view.has_a_line_of_fire[0][1], "nothing stands between the two");
+        let [tip, barrel] =
+            [tip_of_the_gun(&arena.game, 0), barrel_of_the_gun(&arena.game, 0)].map(|own| own.expect("a gun"));
+        tip.y + view.barrel_reaches[0] * barrel.y
+    };
+    let hangs_down = where_it_ends(NEAREST_ENEMY);
+    assert!((hangs_down - FLOOR).abs() < 0.05, "{hangs_down}");
+    let with_its_tip_in_the_floor = where_it_ends(STRAIGHT_DOWN);
+    assert!(with_its_tip_in_the_floor < FLOOR - 30.0, "{with_its_tip_in_the_floor}");
 }
 
 fn files_with_a_crate_between_the_two() -> GameFiles {

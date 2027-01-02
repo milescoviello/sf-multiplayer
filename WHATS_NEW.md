@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: bots waste fewer bullets
+
+- A bot fires only when nothing stands where its barrel points, and not just when it sees the enemy. 27 instead of 20 % of its shots
+  hit, with a fifth fewer bullets.
+
 ## 2027-01-02: more fights the same to the last digit
 
 - 19 of the 23 recorded fights with weapons on the maps of all ten worlds are the same in every bit, among them every fight on
