@@ -757,10 +757,7 @@ mod tests {
         assert_eq!(brawl.order_of_updates(0), [Whose::Lying(gun), Whose::AllThatShrinks, Whose::Held(0)]);
     }
 
-    #[test]
-    fn two_that_hit_each_other_hear_of_it_in_the_order_of_the_engine() {
-        let mut stage = Stage::new(&PhysicsSettings::default());
-        let mut brawl = Brawl::new(puppet());
+    fn with_a_floor_that_shakes(brawl: &mut Brawl, stage: &mut Stage) -> ShapeId {
         let mut floor = ground([0.0; 3], [1.0; 3]);
         floor.nodes[0].parts.push(Part::ShakeOnImpact(ShakeOnImpact {
             ignore_rigidbodies: false,
@@ -769,9 +766,32 @@ mod tests {
             scale_with_impact: false,
             impact_clips: 0,
         }));
-        let level = Level::new(&mut stage, &floor, Luck::of(|_, [least, _]| least));
-        let floor = level.shapes_that_hear_of_touches(&stage).next().expect("a floor that shakes").0;
+        let level = Level::new(stage, &floor, Luck::of(|_, [least, _]| least));
+        let floor = level.shapes_that_hear_of_touches(stage).next().expect("a floor that shakes").0;
         brawl.levels.insert(START, level);
+        floor
+    }
+
+    #[test]
+    fn a_floor_that_is_hit_shakes_the_camera_before_the_next_touch_is_heard() {
+        let (mut stage, mut brawl) = (Stage::new(&PhysicsSettings::default()), Brawl::new(puppet()));
+        let floor = with_a_floor_that_shakes(&mut brawl, &mut stage);
+        brawl.levels.get_mut(&START).expect("the floor").update(&mut stage, Frame::of(1.0));
+        let gun = brawl.lay(&mut stage, GUN, vec3(0.0, 5.0, 0.0), Quat::IDENTITY, Toss::Falls).expect("a gun");
+        let solid = stage.scene.shapes_of(gun)[0];
+        let contacts = vec![Contact { point: Vec3::ZERO, normal: vec3(0.0, 1.0, 0.0), separation: 0.0 }];
+        let touched = Touched { shapes: (solid, floor), contacts, is_new: true };
+        let falling = vec![vec3(0.0, -9.0, 0.0); stage.scene.bodies.len()];
+        let [_, (_, touch)] = Touch::both_sides(&touched, &stage.scene, &falling);
+        brawl.let_a_part_feel(&mut stage, Thing::Level(START), 0, &touch);
+        assert_eq!(brawl.shakes.len(), 1);
+    }
+
+    #[test]
+    fn two_that_hit_each_other_hear_of_it_in_the_order_of_the_engine() {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut brawl = Brawl::new(puppet());
+        let floor = with_a_floor_that_shakes(&mut brawl, &mut stage);
         let mut lay =
             |along: f32| brawl.lay(&mut stage, GUN, vec3(0.0, 5.0, along), Quat::IDENTITY, Toss::Falls).expect("a gun");
         let guns = [lay(0.0), lay(3.0)];
