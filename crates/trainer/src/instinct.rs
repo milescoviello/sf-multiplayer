@@ -274,6 +274,7 @@ pub fn trigger(game: &Game, eyes: &Eyes, seat: usize) -> Trigger {
     const CLOSE_ENOUGH_DEGREES: f32 = 9.0;
     const HARD: f32 = 50.0;
     const ENDS_BEFORE: f32 = 1.5;
+    const NOTHING_HAPPENED_FOR: f32 = 7.0;
     let me = fighter_in(game, seat);
     let Some((held, view)) = me.held.as_ref().zip(eyes.view()).filter(|_| holds_gun(game, seat)) else {
         return Trigger::Free;
@@ -285,7 +286,11 @@ pub fn trigger(game: &Game, eyes: &Eyes, seat: usize) -> Trigger {
         // The line to the enemy can be free while the barrel, 9 degrees off or ahead of somebody who falls, points at the floor.
         // Without that look 20 instead of 27 % of the shots hit, and 4.7 instead of 4.3 % of 14,400 fights with a gun are lost.
         let gets_there = view.barrel_reaches[seat] + ENDS_BEFORE > away(game, seat, enemy);
-        let is_open = view.has_a_line_of_fire[seat][enemy] && gets_there;
+        // The bullet that breaks the ice stops there, so in a fight it is a wasted one: 7.2 instead of 4.0 % lost. But ice can keep
+        // two apart for good: without such shots 37 of 282 fights on one map never ended, with them after 7 seconds 7.
+        let has_to_break_the_ice = view.only_ice_is_between[seat][enemy]
+            && seconds_without_a_wound(game, [seat, enemy]) > NOTHING_HAPPENED_FOR;
+        let is_open = view.has_a_line_of_fire[seat][enemy] && gets_there || has_to_break_the_ice;
         is_open && !comes_back && points_within(game, seat, target, limit)
     };
     if !enemies_to_aim_at(game, seat).any(will_hit) {
@@ -295,6 +300,12 @@ pub fn trigger(game: &Game, eyes: &Eyes, seat: usize) -> Trigger {
     } else {
         Trigger::Free
     }
+}
+
+fn seconds_without_a_wound(game: &Game, seats: [usize; 2]) -> f32 {
+    let since =
+        seats.map(|seat| &fighter_in(game, seat).health_handler).map(|own| own.since_damage.min(own.since_spawn));
+    since[0].min(since[1])
 }
 
 fn points_within(game: &Game, seat: usize, target: usize, radians: f32) -> bool {

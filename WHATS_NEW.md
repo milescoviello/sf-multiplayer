@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: bots break the ice when it keeps them apart
+
+- Since bots no longer shot at ice, two of them could stand on both sides of it for good: every fourth fight on one map. Now one with a
+  gun shoots at it when nobody was hurt for seven seconds.
+
 ## 2027-01-02: bots no longer run into lasers
 
 - Whatever a bot is up to, it does not run where a laser or another danger is about to hit it, as long as another way is safe. On the

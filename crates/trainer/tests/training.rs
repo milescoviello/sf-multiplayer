@@ -610,20 +610,24 @@ fn files_with_a_crate_between_the_two() -> GameFiles {
 }
 
 #[test]
-fn no_shot_goes_at_somebody_behind_a_piece_that_breaks() {
-    for (files, fires) in [(files(), true), (files_with_a_crate_between_the_two(), false)] {
+fn a_piece_that_breaks_is_shot_at_only_when_nothing_has_happened_for_a_while() {
+    for (files, fires_at_once) in [(files(), true), (files_with_a_crate_between_the_two(), false)] {
         let random = &mut fastrand::Rng::with_seed(3);
         let starts = Starts::new(&Arc::new(files), &[(2, 1)], 1, random).expect("starts");
         let mut game = starts.choose(2, random).expect("a fight");
         let gun = game.brawl.anatomy.armory.iter().position(|own| own.settings.is_gun).expect("a gun");
         game.hand_over(game.controller_handler.players[0].fighter, gun);
         let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
-        let mut has_fired = false;
-        for _ in 0..40 {
-            has_fired |= arena.urge(0).trigger == Trigger::IsPulled;
-            arena.step(&[Choice::default(); 2], &[0, 1].map(|seat| aims(&arena.game, seat)));
-        }
-        assert_eq!(has_fired, fires);
+        let mut fires_within = |seconds: usize| {
+            let mut has_fired = false;
+            for _ in 0..30 * seconds {
+                has_fired |= arena.urge(0).trigger == Trigger::IsPulled;
+                arena.step(&[Choice::default(); 2], &[0, 1].map(|seat| aims(&arena.game, seat)));
+            }
+            has_fired
+        };
+        assert_eq!(fires_within(5), fires_at_once);
+        assert!(fires_at_once || fires_within(4));
     }
 }
 
