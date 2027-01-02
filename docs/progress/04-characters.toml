@@ -9,6 +9,7 @@ scripts = ["CharacterInformation", "RigidbodySettings", "Hip", "HealthHandler", 
   "BodyPart", "FallOutPart", "CharacterStats"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
+"CharacterStats" = "crates/characters/src/character_stats.rs#pub struct CharacterStats"
 "LeftArm" = "crates/characters/src/anatomy.rs#LeftArm"
 "LeftElbow" = "crates/characters/src/anatomy.rs#LeftElbow"
 "LeftHand" = "crates/characters/src/anatomy.rs#LeftHand"
@@ -19,6 +20,8 @@ all_compared_in = ["plays/*", "moves/*", "touch/*"]
 "RightHand" = "crates/characters/src/anatomy.rs#RightHand"
 "RightKnee" = "crates/characters/src/anatomy.rs#RightKnee"
 "RightLeg" = "crates/characters/src/anatomy.rs#RightLeg"
+[section.group.compared_in]
+CharacterStats = []
 
 [[section.group]]
 name = "Movement"
@@ -28,6 +31,8 @@ scripts = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "
   "PlayerActions", "ControllerHandler"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
+"CharacterActions" = "crates/incontrol/src/character_actions.rs#pub struct CharacterActions"
+"PlayerActions" = "crates/incontrol/src/character_actions.rs#pub enum PlayerActions"
 "DragHandler" = "crates/characters/src/drag_handler.rs#fn update"
 "RigidbodyMovement" = "crates/characters/src/anatomy.rs#rigs_to_move"
 "CheckForGroundCollision" = "crates/characters/src/check_for_ground_collision.rs#fn collide"
@@ -38,6 +43,8 @@ all_compared_in = ["plays/*", "moves/*", "touch/*"]
 "MovementAbility" = "crates/characters/src/set_movement_ability.rs#pub struct MovementAbility"
 "NoRotation" = "crates/characters/src/saw.rs#fn late_update"
 [section.group.compared_in]
+CharacterActions = []
+PlayerActions = []
 ControllerHandler = ["matches/three-maps-manager"]
 KeepLocalPositionButStayInDimention = ["matches/weapons-32-to-39-weapons", "matches/four-weapons-32-to-35-weapons"]
 MovementAbility = ["boss/ability-*"]
@@ -49,8 +56,16 @@ scripts = ["BlockHandler", "AimTarget", "Fighting", "PunchForce", "Blink", "Grab
   "ReachForPlayer", "TargetHolder", "TeamHolder"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
+"Grabber" = "crates/characters/src/grabber.rs#pub struct Grabber"
+"Armor" = "crates/characters/src/projectile_collision.rs#fn hit_object"
+"ReachForPlayer" = "crates/characters/src/reach_for_player.rs#pub struct ReachForPlayer"
+"TeamHolder" = "crates/unused-scripts/src/touches.rs#pub struct TeamHolder"
 "TargetHolder" = "crates/characters/src/sticky_object.rs#struct TargetHolder"
 [section.group.compared_in]
+Grabber = []
+Armor = []
+ReachForPlayer = []
+TeamHolder = []
 TargetHolder = ["arms/*"]
 
 [[section.group]]
@@ -58,13 +73,20 @@ name = "Weapons in hand"
 scripts = ["Weapon", "Weapons", "WeaponPickUp", "StickyObject", "Glue", "IceEffect", "IsBeingThrown",
   "BowHandler", "ArrowHandler", "Shoot"]
 all_compared_in = ["arms/*"]
+[section.group.proofs]
+"IsBeingThrown" = "crates/characters/src/is_being_thrown.rs#pub struct IsBeingThrown"
+[section.group.compared_in]
+IsBeingThrown = []
 
 [[section.group]]
 name = "Posing"
 scripts = ["JointAnimation", "Animations", "RigidWobble"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
+"RigidWobble" = "crates/stage/src/scripts/wobble.rs#pub struct RigidWobble"
 "Animations" = "crates/characters/src/animations.rs#fn run"
+[section.group.compared_in]
+RigidWobble = []
 
 [[section.group]]
 name = "Enemies"
