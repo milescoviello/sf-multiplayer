@@ -722,12 +722,13 @@ fn explosion(data: &mut Reader) -> Result<Explosion> {
     })
 }
 
-/// Unity awakes a script that is switched off like any other and only never enables, starts or updates it.
+/// Unity awakes a script that is switched off like any other and only never enables, starts or updates it. A search for
+/// all scripts of a kind finds it too.
 fn what_works(mut part: Part, enabled: bool) -> Option<Part> {
     match &mut part {
         Part::TimeEvent { enabled: runs, .. } | Part::PlayRandomClip { enabled: runs, .. } => *runs = enabled,
         Part::CodeAnimation(animation) => animation.play_on_awake &= enabled,
-        Part::RandomValue { .. } | Part::RandomPitch { .. } | Part::RandomSize { .. } => {}
+        Part::RandomValue { .. } | Part::RandomPitch { .. } | Part::RandomSize { .. } | Part::RemovedOnLevelChange => {}
         _ if !enabled => return None,
         _ => {}
     }

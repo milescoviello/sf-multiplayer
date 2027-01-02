@@ -5,11 +5,19 @@ use sf_stage::{Level, ShrinkOverTime, Stage};
 use std::cmp::Reverse;
 use std::iter;
 
-use crate::fighter::Brawl;
-use crate::levels::{MAP, News, Thing};
+use crate::fighter::{Brawl, Fighter};
+use crate::levels::{MAP, News};
 use crate::shots::Volley;
 
 pub const START: u64 = u64::MAX;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Shrinks {
+    Level(u64),
+    Device(u64),
+    Loose(BodyId),
+    HeldBy(usize),
+}
 
 impl Brawl {
     pub fn open_the_start_scene(&mut self, stage: &mut Stage, start: &StartScene) {
@@ -59,6 +67,7 @@ impl Brawl {
         for shrinks in loose.chain(self.empties.values_mut().map(|empty| &mut empty.shrinks)) {
             *shrinks = Some(ShrinkOverTime::default());
         }
+        self.fighters.iter_mut().for_each(Fighter::shrink_what_goes_with_the_level);
         self.devices.values_mut().for_each(|device| device.level.shrink_what_goes_with_the_level());
         let volleys = self.volleys.iter_mut().filter(|volley| volley.goes_with_the_level);
         volleys.for_each(Volley::start_to_shrink);
@@ -72,21 +81,28 @@ impl Brawl {
         let of_a_level = |level: &Level| level.is_shrinking().then(|| first_made(&mut level.bodies()));
         let loose = self.loose.values().filter_map(|own| own.shrinks.as_ref().map(|_| own.body));
         let empties = self.empties.iter().filter_map(|(body, own)| own.shrinks.as_ref().map(|_| *body));
-        let loose = loose.chain(empties).map(|body| (first_made(&mut iter::once(body)), Thing::Loose(body)));
-        let devices = self.devices.iter().filter_map(|(id, own)| Some((of_a_level(&own.level)?, Thing::Device(*id))));
-        let levels = self.levels.iter().filter_map(|(id, own)| Some((of_a_level(own)?, Thing::Level(*id))));
-        let mut things: Vec<(Option<usize>, Thing)> = loose.chain(devices).chain(levels).collect();
+        let loose = loose.chain(empties).map(|body| (first_made(&mut iter::once(body)), Shrinks::Loose(body)));
+        let devices = self.devices.iter().filter_map(|(id, own)| Some((of_a_level(&own.level)?, Shrinks::Device(*id))));
+        let levels = self.levels.iter().filter_map(|(id, own)| Some((of_a_level(own)?, Shrinks::Level(*id))));
+        let fighters = self.fighters.iter().enumerate().filter(|(_, fighter)| fighter.has_something_that_shrinks());
+        let held =
+            fighters.map(|(index, fighter)| (first_made(&mut fighter.bodies.iter().copied()), Shrinks::HeldBy(index)));
+        let mut things: Vec<(Option<usize>, Shrinks)> = loose.chain(devices).chain(levels).chain(held).collect();
         things.sort_by_key(|(made_as, _)| Reverse(*made_as));
         for (_, thing) in things {
             match thing {
-                Thing::Loose(body) => self.shrink_the_loose(stage, body, seconds),
-                Thing::Device(id) => {
+                Shrinks::Loose(body) => self.shrink_the_loose(stage, body, seconds),
+                Shrinks::HeldBy(index) => {
+                    let is_one_gone = self.fighters[index].go_on_shrinking(stage, seconds);
+                    self.vanishing.extend(is_one_gone.then_some(thing));
+                }
+                Shrinks::Device(id) => {
                     if let Some(device) = self.devices.get_mut(&id) {
                         device.level.go_on_shrinking(stage, seconds);
                         self.vanishing.extend(device.level.is_leaving().then_some(thing));
                     }
                 }
-                Thing::Level(id) => {
+                Shrinks::Level(id) => {
                     if let Some(level) = self.levels.get_mut(&id) {
                         level.go_on_shrinking(stage, seconds);
                         self.vanishing.extend(level.is_leaving().then_some(thing));
@@ -101,12 +117,16 @@ impl Brawl {
     pub(crate) fn let_vanish(&mut self, stage: &mut Stage) {
         for thing in std::mem::take(&mut self.vanishing) {
             let level = match thing {
-                Thing::Loose(body) => {
+                Shrinks::Loose(body) => {
                     self.take_away(stage, body);
                     continue;
                 }
-                Thing::Device(id) => self.devices.get_mut(&id).map(|device| &mut device.level),
-                Thing::Level(id) => self.levels.get_mut(&id),
+                Shrinks::HeldBy(index) => {
+                    self.fighters[index].lose_what_is_gone(stage);
+                    continue;
+                }
+                Shrinks::Device(id) => self.devices.get_mut(&id).map(|device| &mut device.level),
+                Shrinks::Level(id) => self.levels.get_mut(&id),
             };
             if let Some(level) = level {
                 level.remove_what_leaves(stage);
