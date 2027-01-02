@@ -124,7 +124,6 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     // every punch wears it out: 54 %.
     let strikes_back = threat.is_some() && is_fresh && is_ready && is_close;
     let blocks = threat.is_some() && is_fresh;
-    let bounces_off = is_close && me.held.is_none() && !goes_all_in && punched_first(game, enemy, seat);
     // Punches in the direction of a run make it half again as fast: 19.0 instead of 12.6 in 1.5 seconds on seven maps.
     let is_driven = me.held.is_none() || swings_carry(game, seat);
     let sprints = is_driven && !is_close && !waits && !stops;
@@ -169,7 +168,7 @@ pub fn driven(drive: Drive, game: &Game, eyes: &Eyes, seat: usize) -> Choice {
                     && !stops
                     && if climbs { is_ready || !me.info.is_grounded } else { is_wall || is_gap || way[0] > 0.5 },
         ),
-        u8::from(if rides { is_ready } else { (attacks && !blocks || strikes_back) && !bounces_off || soars }),
+        u8::from(if rides { is_ready } else { attacks && !blocks || strikes_back || soars }),
         u8::from(throws && !rides),
         u8::from(blocks || soars && me.held.is_none()),
         target as u8,
@@ -186,15 +185,6 @@ fn within_reach_while_helpless(game: &Game, enemy: usize) -> f32 {
     let until_it_blocks = if other.held.is_none() { -other.fighting.counter } else { 0.0 };
     let helpless_for = until_it_blocks.max(-other.info.since_fallen);
     if helpless_for > 0.0 { PUNCH_REACH + COMES_CLOSER_PER_SECOND * helpless_for } else { 0.0 }
-}
-
-// A punch is thrown back by whoever began one in the 0.3 seconds before it, and comes out 0.08 seconds after the button. Waiting until
-// it can hit wins 78.4 instead of 76.9 % of 9,000 fights.
-fn punched_first(game: &Game, enemy: usize, seat: usize) -> bool {
-    const STILL_TURNS_PUNCHES_BACK: f32 = 0.22;
-    let (me, other) = (fighter_in(game, seat), fighter_in(game, enemy));
-    let since = other.fighting.since_punch;
-    other.held.is_none() && since < STILL_TURNS_PUNCHES_BACK && since < me.fighting.since_punch
 }
 
 // Running from the enemy until the own punches are back wins 76.9 instead of 73.4 % of 9,000 fights, and only 74.7 % when it also

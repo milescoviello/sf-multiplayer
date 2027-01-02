@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: bots no longer punch into a punch
+
+- Whoever punched in the last 0.3 seconds cannot be hurt by a later punch. Bots threw every eighth punch into that. Now they wait the
+  tenth of a second it takes, and hit.
+
 ## 2027-01-01: play the levels you built
 
 - Levels saved in the level editor of the client without Unity are in its menu among the maps, under CUSTOMLOCAL, and a

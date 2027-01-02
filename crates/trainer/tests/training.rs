@@ -258,7 +258,11 @@ fn who_can_punch_and_who_cannot_decides_between_a_block_an_attack_and_a_retreat(
         let goes_away = (hip(&arena.game, 1).0.z > hip(&arena.game, 0).0.z) == (acts[0] == RIGHT);
         (acts[5], acts[3], goes_away && acts[0] != 0)
     };
-    assert_eq!(blocks_and_punches(1.0, 0.05), (1, 0, false), "a punch now would bounce off the one that comes");
+    assert_eq!(
+        blocks_and_punches(1.0, 0.05),
+        (1, 1, false),
+        "a block for the punch that comes, and one from behind it"
+    );
     assert_eq!(blocks_and_punches(1.0, -1.0), (0, 1, false), "nothing comes from who was just turned back");
     let (_, punches, goes_away) = blocks_and_punches(-1.0, 1.0);
     assert!(punches == 0 && goes_away, "whoever was turned back gets out of reach");
@@ -505,6 +509,34 @@ fn a_block_follows_the_aim_of_a_punch_wherever_it_points_and_a_person_keeps_thei
     };
     assert!(worst(true) < 10.0, "{} degrees beside", worst(true));
     assert!(worst(false) > 60.0, "{} degrees beside", worst(false));
+}
+
+#[test]
+fn a_punch_waits_until_that_of_the_enemy_no_longer_turns_it_back() {
+    let mut arena = two_with_bare_hands_side_by_side();
+    let away = |arena: &Arena| (hip(&arena.game, 0).0 - hip(&arena.game, 1).0).magnitude();
+    (0..10).for_each(|_| drop(arena.step(&[Choice::default(); 2], &no_aims(2))));
+    for _ in 0..30 {
+        if away(&arena) < 1.5 {
+            break;
+        }
+        let Choice(acts) = arena.driven(Drive::ToTheEnemy, 0);
+        arena.step(&[Choice([acts[0], 0, 0, 0, 0, 0, 0, 0]), Choice::default()], &no_aims(2));
+    }
+    let fighters = [0, 1].map(|seat| arena.game.controller_handler.players[seat].fighter);
+    for (fighter, since_punch) in fighters.into_iter().zip([1.0, 0.1]) {
+        let fighting = &mut arena.game.brawl.fighters[fighter].fighting;
+        (fighting.counter, fighting.since_punch) = (since_punch, since_punch);
+    }
+    let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+    let since = |arena: &Arena| [0, 1].map(|seat| fighter_in(&arena.game, seat).fighting.since_punch);
+    let punches = [Choice([0, 0, 0, 1, 0, 0, 0, 0]), Choice::default()];
+    while since(&arena)[1] < 0.24 {
+        arena.pass(&punches, &sight, 1.0 / 240.0, false);
+        assert!(since(&arena)[0] > 1.0, "{:?}, {} away", since(&arena), away(&arena));
+    }
+    arena.pass(&punches, &sight, 0.1, false);
+    assert!(since(&arena)[0] < 0.1, "{:?}", since(&arena));
 }
 
 #[test]

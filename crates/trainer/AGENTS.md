@@ -99,12 +99,17 @@ Read in the game's code and measured. Lengths are in units of the game.
   marksman, 4,800 fights: 10.2 instead of 11.9 % lost for a trained bot, 13.4 instead of 16.6 for the instinct, a third less
   health a second. It also points at the bullet and not at the shooter. Let go as soon as the first bullet was past, 72 % of
   the damage came from the next ones. Grenades and sprays still get through.
-- Only bots do these three in every frame (`Aims::has_reflexes`). `sparring`, `rivals` and people in the futures do not.
+- Only bots do these, and the waiting punch below, in every frame (`Aims::has_reflexes`). `sparring`, `rivals` and people in the
+  futures do not.
 - **A frame handles the punch before the block.** Pressed together, both begin: the punch goes out from behind a fresh block. Worth
   it when a punch is coming, 64 instead of 60.5 %. With every punch it wears the block out, 54 %.
 - **Whoever punched first cannot be hurt for 0.3 s by a punch that began later.** The later one is thrown back. So in a brawl
-  punches follow each other without a pause. And a punch right after one of the enemy is wasted: waiting until 0.22 s after it wins
-  78.8 instead of 76.9 % of fights. A block instead, for the punch that could come next, wins only 70.3 %: most of the time none comes.
+  punches follow each other without a pause. And a punch right after one of the enemy is wasted, which was every eighth one up
+  close: 3 to 18 % of those landed, of the others 40 to 85 %. The button waits by itself until the enemy's punch is 0.25 s old
+  (`a_punch_would_bounce_off` in `aim.rs`): 2,241 to 1,741 against the same bot without, 2,104 to 1,884 at 144 frames a second, no
+  difference at 60. At 0.22 s it is worth half of that. At 0.27 it loses, because the enemy can press again 0.26 s after its punch
+  came out: a punch comes out 0.04 s after the button. A block instead, for the punch that could come next, wins only 70.3 %: most
+  of the time none comes.
 - **Whoever was blocked is helpless for 1.5 s:** no punch, no block. So is whoever lies on the ground. Going for them at once when
   the way takes no longer than that (`within_reach_while_helpless`), and for no weapon, wins 74.0 instead of 70.5 % of 9,000 fights.
   **Running away while helpless oneself** wins 76.9 instead of 73.4 %, but not over pits (74.7 %).

@@ -1,7 +1,10 @@
 use sf_characters::Input;
 use sf_game::Game;
 
-use crate::aim::{Aims, BULLET, TARGETS, against_what_comes, aims, around_the_block, guard, thrown_at, turned};
+use crate::aim::{
+    Aims, BULLET, TARGETS, a_punch_would_bounce_off, against_what_comes, aims, around_the_block, guard, thrown_at,
+    turned,
+};
 use crate::instinct::Drive;
 use crate::outcome::fighter_in;
 
@@ -111,6 +114,7 @@ pub struct Hands {
     pub a_throw_would_hurt: bool,
     pub aim_by_reflex: Option<[f32; 2]>,
     pub have_nothing_to_block: bool,
+    pub would_bounce_off: bool,
 }
 
 impl Hands {
@@ -123,6 +127,9 @@ impl Hands {
         Self {
             are_full: fighter.held.is_some(),
             have_nothing_to_block: guards && what_comes.is_none(),
+            would_bounce_off: aims.has_reflexes
+                && fighter.held.is_none()
+                && a_punch_would_bounce_off(game, seat, usize::from(choice.0[6])),
             are_blocking: fighter.block_handler.is_blocking,
             block_is_spent: fighter.block_handler.since_block_start >= TURNS_BACK_FOR,
             a_throw_would_hurt: a_step_comes_after_the_next_frame(game, seconds_of_a_frame),
@@ -223,6 +230,7 @@ impl Choice {
     pub fn input(self, aims: &Aims, is_first_frame: bool, hands: Hands) -> Input {
         let [across, up, jumps, punches, throws, blocks, target, offset] = self.0.map(usize::from);
         let blocks = blocks == 1 && !hands.are_full;
+        let punches = punches == 1 && !hands.would_bounce_off;
         let throws = throws == 1 && hands.are_full;
         let (target, offset) = match thrown_at(target) {
             exact if throws && aims.has_reflexes && exact != target => (exact, 0),
@@ -232,10 +240,10 @@ impl Choice {
             movement: [STICK[across], STICK[up]],
             aim: hands.aim_by_reflex.unwrap_or_else(|| turned(aims.toward[target], OFFSETS_DEGREES[offset])),
             jump_pressed: jumps == 1 && is_first_frame,
-            punch_pressed: punches == 1,
-            punch_held: punches == 1,
+            punch_pressed: punches,
+            punch_held: punches,
             throw_pressed: throws && if aims.has_reflexes { hands.a_throw_would_hurt } else { is_first_frame },
-            block_held: blocks && hands.hold_the_block(punches == 1),
+            block_held: blocks && hands.hold_the_block(punches),
             ..Input::default()
         }
     }
