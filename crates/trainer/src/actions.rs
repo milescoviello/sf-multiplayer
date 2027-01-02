@@ -1,7 +1,7 @@
 use sf_characters::Input;
 use sf_game::Game;
 
-use crate::aim::{Aims, TARGETS, aims, around_the_block, guard, thrown_at, turned};
+use crate::aim::{Aims, BULLET, TARGETS, against_what_comes, aims, around_the_block, guard, thrown_at, turned};
 use crate::instinct::Drive;
 use crate::outcome::fighter_in;
 
@@ -110,6 +110,7 @@ pub struct Hands {
     pub are_ready: bool,
     pub a_throw_would_hurt: bool,
     pub aim_by_reflex: Option<[f32; 2]>,
+    pub have_nothing_to_block: bool,
 }
 
 impl Hands {
@@ -117,12 +118,15 @@ impl Hands {
         const TURNS_BACK_FOR: f32 = 0.3;
         const BETWEEN_PUNCHES: f32 = 0.3;
         let fighter = fighter_in(game, seat);
+        let guards = aims.has_reflexes && fighter.held.is_none() && choice.guards();
+        let what_comes = if guards { against_what_comes(game, seat) } else { None };
         Self {
             are_full: fighter.held.is_some(),
+            have_nothing_to_block: guards && what_comes.is_none(),
             are_blocking: fighter.block_handler.is_blocking,
             block_is_spent: fighter.block_handler.since_block_start >= TURNS_BACK_FOR,
             a_throw_would_hurt: a_step_comes_after_the_next_frame(game, seconds_of_a_frame),
-            aim_by_reflex: choice.aim_by_reflex(game, seat, aims),
+            aim_by_reflex: what_comes.or_else(|| choice.aim_by_reflex(game, seat, aims)),
             are_ready: fighter.held.is_some() || fighter.fighting.counter > BETWEEN_PUNCHES,
         }
     }
@@ -130,7 +134,11 @@ impl Hands {
     // A frame handles the punch before the block, so one that begins both strikes from behind a fresh guard. A block that is
     // let go for a single frame can begin again at once.
     fn hold_the_block(self, punches: bool) -> bool {
-        if self.are_blocking { !self.block_is_spent } else { self.are_ready || !punches }
+        if self.are_blocking {
+            !self.block_is_spent
+        } else {
+            !self.have_nothing_to_block && (self.are_ready || !punches)
+        }
     }
 }
 
@@ -193,6 +201,12 @@ impl Choice {
         acts[jumps] = 0;
         acts[punches] = if fighter_in(game, seat).held.is_some() { acts[punches] } else { 0 };
         Self(acts)
+    }
+
+    // A block straight up or down is no guard: with a jump or a punch it carries the body there.
+    fn guards(self) -> bool {
+        let [.., blocks, target, _] = self.0.map(usize::from);
+        blocks == 1 && target <= BULLET
     }
 
     fn aim_by_reflex(self, game: &Game, seat: usize, aims: &Aims) -> Option<[f32; 2]> {

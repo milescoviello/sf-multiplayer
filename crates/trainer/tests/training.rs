@@ -506,6 +506,28 @@ fn a_block_follows_the_aim_of_a_punch_wherever_it_points_and_a_person_keeps_thei
 }
 
 #[test]
+fn a_block_waits_rested_for_the_shot_and_turns_it_back() {
+    let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
+    let guards = Choice([0, 0, 0, 0, 0, 1, NEAREST_ENEMY as u8, 0]);
+    let health = |arena: &Arena| fighter_in(&arena.game, 1).health_handler.health;
+    let pass = |arena: &mut Arena, shoots: u8, frames: usize| {
+        let mut blocked = vec![];
+        for _ in 0..frames {
+            let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+            arena.pass(&[Choice([0, 0, 0, shoots, 0, 0, 0, 0]), guards], &sight, 1.0 / 240.0, false);
+            blocked.push(fighter_in(&arena.game, 1).block_handler.is_blocking);
+        }
+        blocked
+    };
+    let before = health(&arena);
+    assert!(!pass(&mut arena, 0, 60).contains(&true), "nothing is on its way");
+    let force = fighter_in(&arena.game, 1).block_handler.block_force;
+    assert!(force > 0.99, "a block that waits is a whole one: {force}");
+    assert!(pass(&mut arena, 1, 120).contains(&true), "a shot comes");
+    assert_eq!(health(&arena).to_bits(), before.to_bits());
+}
+
+#[test]
 fn a_gun_keeps_its_aim_when_the_button_for_a_block_is_held_as_well() {
     let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
     let sight = [0, 1].map(|seat| aims(&arena.game, seat));
