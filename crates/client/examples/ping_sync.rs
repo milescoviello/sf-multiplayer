@@ -68,7 +68,8 @@ impl Player {
         }
         let fight = Fight::of(&self.online.game);
         let is_on = self.online.is_fight_on();
-        self.places.push([0, 1].map(|slot| fight.neck(slot).filter(|_| is_on)));
+        let lives = |slot: u8| fight.fighter(slot).is_some_and(|fighter| !fighter.info.is_dead);
+        self.places.push([0, 1].map(|slot| fight.neck(slot).filter(|_| is_on && lives(slot))));
         for slot in [0_u8, 1] {
             let is_dead = fight.fighter(slot).is_some_and(|fighter| fighter.info.is_dead);
             let was_dead = std::mem::replace(&mut self.was_dead[usize::from(slot)], is_dead);
@@ -107,8 +108,17 @@ fn main() -> Result<()> {
     println!("--watch {address} MAIN shows the fight");
     let far = Line { delay, jitter, lost_percent, seed: 22 };
     let near = Line { delay: Duration::from_millis(10), seed: 11, ..far };
-    let mut players =
-        vec![Player::new(&game_data, near.to(address)?, 1001)?, Player::new(&game_data, far.to(address)?, 1002)?];
+    let mut players = Vec::new();
+    for (line, account) in [(near, 1001), (far, 1002)] {
+        players.push(Player::new(&game_data, line.to(address)?, account)?);
+        while !players.iter().all(|player| player.online.has_a_seat()) {
+            players.iter_mut().try_for_each(Player::step)?;
+            thread::sleep(FRAME);
+        }
+    }
+    for player in &mut players {
+        player.places.clear();
+    }
     for frame in 0..(seconds / FRAME.as_secs_f32()) as usize {
         let started = Instant::now();
         for (slot, player) in (0..).zip(&mut players) {

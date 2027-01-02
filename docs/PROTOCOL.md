@@ -43,7 +43,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 15 | PlayerLavaForceAdded | client → server | impulse | Relay to others |
 | 16 | PlayerFallOut | client → server | fall data | Relay to others |
 | 17 | PlayerWonWithRicochet | client → server | win data | Relay to all |
-| 18 | MapChange | server → all | `byte winnerIdx, byte mapType, u32 scene, optional u32 round ID` | Triggers scene load; the round ID distinguishes retransmissions from same-map restarts |
+| 18 | MapChange | server → all | `byte winnerIdx, byte mapType, u32 scene or u64 workshop item, optional u32 round ID` | Triggers scene load; the round ID distinguishes retransmissions from same-map restarts. `mapType` is 0 for a map of the game, 2 for one from the workshop, whose item number stands where the scene would; `ClientReadyUp` then names its first four bytes as the scene |
 | 19 | WeaponSpawned | server → all | `u8 weapon, i8 posY, i8 posZ, u16 weaponId, u16 object, u8 asPresent` | A weapon falls from the sky. `asPresent` = 1 draws it as a holiday present |
 | 20 | WeaponThrown | server → all | the request of 21, then `u16 weaponId, u16 object` | Channel = `slot*2+3` |
 | 21 | RequestingWeaponThrow | client → server | `u8 isEmpty, u8 weapon+1, i16 posY/100, i16 posZ/100, i8 facingY/100, i8 facingZ/100`, and unless empty `i8 aimY/100, i8 aimZ/100` | Server appends IDs + broadcasts as WeaponThrown. An empty weapon falls through the map and nobody can take it; its facing is in degrees |
@@ -59,7 +59,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 31 | GroundWeaponsInit | server → all | `u16 count, [f32 x, f32 y, u16 weaponID, u16 syncID] × N` | Map-preset weapons. Emitted by `CheckForGroundWeapons`. |
 | 32 | MapInfo | server → client | map metadata | |
 | 33 | MapInfoSync | server → all | `f32 startPosX, f32 startPosY, [N bytes data]` | Stock SF's separate sync path for `MapInfoSyncableBase`-derived map objects (`GhostPlatform`, `MoveAlongPathUsingForce`, `PillarHandler`, `PlayMoveAnimations`). 5Hz when active. Client dispatches by `Vector2(startPosX, startPosY)` dictionary lookup — bit-exact float compare; the client plugin and the server round the key to 0.01. Channel 0. |
-| 34 | WorkshopMapsLoaded | server → all | workshop map cycle | |
+| 34 | WorkshopMapsLoaded | server → all | `u16 count`, count × `u64 item` | The workshop maps of this lobby, which the game downloads |
 | 35 | StartMatch | server → all | empty | Kick off round countdown |
 | 36 | ObjectHello | client → server | `u16 idx` | Client requesting initial object state |
 | 37 | OptionsChanged | both | `maps, HP index, regen, weaponsSpawn` (4 bytes) | Current settings and changes; relay to others |

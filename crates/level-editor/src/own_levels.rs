@@ -2,9 +2,9 @@ use std::error::Error;
 use std::path::Path;
 
 use sf_game::{LocalWorkshopWrapper, MapWrapper, deserialize_level};
-use sf_maps::assets::{AssetFiles, Placed};
+use sf_maps::assets::{AssetFiles, Assets, Placed};
 use sf_maps::draw::{Art, MadeTree, Scene};
-use sf_maps::editor::SaveableLevelObject;
+use sf_maps::editor::{CustomLevel, SaveableLevelObject, read_workshop_level, workshop_items_in};
 use sf_maps::{BuiltByHand, EffectNumbers, GameMap, MapPack, NodeId, Source, Tree};
 
 use crate::custom_map::CustomMap;
@@ -15,6 +15,7 @@ const COMES_FROM: [f32; 3] = [0.0, 0.0, -40.0];
 pub struct OwnLevels {
     files: AssetFiles,
     built: Vec<CustomMap>,
+    pub left_out: Vec<String>,
 }
 
 /// The game makes each thing in the size of its prefab and only then gives it the size that was saved.
@@ -46,6 +47,12 @@ pub fn map_of(
     Ok(GameMap { name: name.to_owned(), tree, places_in_file, built_by_hand, ..GameMap::default() })
 }
 
+struct Saved {
+    name: String,
+    level: CustomLevel,
+    source: Source,
+}
+
 impl OwnLevels {
     pub fn add_to(
         pack: &mut MapPack,
@@ -57,24 +64,60 @@ impl OwnLevels {
             return Ok(None);
         }
         let (assets, files) = art.assets()?;
-        let mut own = Self { files, built: vec![] };
+        let mut own = Self { files, built: vec![], left_out: vec![] };
         for level in levels {
             let Some(saved) = deserialize_level(&Path::new(&level.map_path).join("Level.bin")) else { continue };
-            let map_size = saved.map_size_unless_missing();
-            let seeds_from_the_clock = saved.objects.iter().any(SaveableLevelObject::has_valid_seed);
-            let built = CustomMap::build(&assets, saved, MapWrapper::default())?;
-            let mut map = map_of(&built.things, &level.map_name, COMES_FROM, (art, &own.files, effect_numbers))?;
-            map.built_by_hand.iter_mut().for_each(|own| own.seeds_from_the_clock = seeds_from_the_clock);
-            pack.maps.push(GameMap {
-                scene: FIRST_NUMBER_BEYOND_THE_SCENES + own.built.len() as u32,
-                spawn_points: built.spawn_points.clone(),
-                map_size,
-                source: Some(Source::Folder(level.map_path.clone())),
-                ..map
-            });
-            own.built.push(built);
+            let source = Source::Folder(level.map_path.clone());
+            let saved = Saved { name: level.map_name.clone(), level: saved, source };
+            own.add(pack, saved, (art, &assets, effect_numbers))?;
         }
         Ok(Some(own))
+    }
+
+    pub fn add_workshop_items_to(
+        pack: &mut MapPack,
+        folder: &Path,
+        effect_numbers: &EffectNumbers,
+        art: &Art,
+    ) -> Result<Self, Box<dyn Error>> {
+        let (assets, files) = art.assets()?;
+        let mut own = Self { files, built: vec![], left_out: vec![] };
+        for item in workshop_items_in(folder)? {
+            let added = read_workshop_level(folder, item).map_err(Box::from).and_then(|level| {
+                let saved = Saved { name: format!("Workshop {item}"), level, source: Source::Workshop(item) };
+                own.add(pack, saved, (art, &assets, effect_numbers))
+            });
+            if let Err(error) = added {
+                own.left_out.push(format!("workshop item {item}: {error}"));
+            }
+        }
+        Ok(own)
+    }
+
+    fn add(
+        &mut self,
+        pack: &mut MapPack,
+        Saved { name, level, source }: Saved,
+        (art, assets, effect_numbers): (&Art, &Assets, &EffectNumbers),
+    ) -> Result<(), Box<dyn Error>> {
+        let map_size = level.map_size_unless_missing();
+        let seeds_from_the_clock = level.objects.iter().any(SaveableLevelObject::has_valid_seed);
+        let (wrapper, is_network_match) = match source {
+            Source::Folder(_) => (MapWrapper::default(), false),
+            Source::Workshop(item) => (MapWrapper::of_workshop_item(item), true),
+        };
+        let built = CustomMap::build(assets, level, wrapper, is_network_match)?;
+        let mut map = map_of(&built.things, &name, COMES_FROM, (art, &self.files, effect_numbers))?;
+        map.built_by_hand.iter_mut().for_each(|own| own.seeds_from_the_clock = seeds_from_the_clock);
+        pack.maps.push(GameMap {
+            scene: FIRST_NUMBER_BEYOND_THE_SCENES + self.built.len() as u32,
+            spawn_points: built.spawn_points.clone(),
+            map_size,
+            source: Some(source),
+            ..map
+        });
+        self.built.push(built);
+        Ok(())
     }
 
     pub fn scene(&self, art: &mut Art, number: u32) -> Option<sf_maps::Result<Scene>> {

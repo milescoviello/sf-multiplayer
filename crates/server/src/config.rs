@@ -10,6 +10,8 @@ pub struct Config {
     pub listen: SocketAddr,
     pub maps: PathBuf,
     #[serde(default)]
+    pub workshop: Option<PathBuf>,
+    #[serde(default)]
     pub default_lobby: Option<String>,
     #[serde(default)]
     pub http: Option<SocketAddr>,

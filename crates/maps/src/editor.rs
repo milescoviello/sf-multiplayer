@@ -563,23 +563,21 @@ pub fn read_workshop_level(directory: &Path, item: u64) -> Result<CustomLevel> {
     read_custom_level(&std::fs::read(file.path())?)
 }
 
-pub fn workshop_levels_in(directory: &Path) -> Result<Vec<(u64, CustomLevel)>> {
-    let mut levels = Vec::new();
+pub fn workshop_items_in(directory: &Path) -> Result<Vec<u64>> {
+    let mut items = Vec::new();
     for entry in std::fs::read_dir(directory)? {
         let entry = entry?;
-        if !entry.file_type()?.is_dir() {
-            continue;
+        if entry.file_type()?.is_dir() {
+            items.extend(entry.file_name().to_string_lossy().parse::<u64>());
         }
-        let Ok(item) = entry.file_name().to_string_lossy().parse::<u64>() else { continue };
-        levels.push((item, read_workshop_level(directory, item)?));
     }
-    levels.sort_by_key(|(item, _)| *item);
-    Ok(levels)
+    items.sort_unstable();
+    Ok(items)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{read_custom_level, workshop_levels_in};
+    use super::{read_custom_level, read_workshop_level, workshop_items_in};
     use crate::UnityRandom;
 
     const SAMPLE: &[u8] = include_bytes!("../tests/fixtures/custom-level.bin");
@@ -650,10 +648,8 @@ mod tests {
         let item = directory.join("42");
         std::fs::create_dir_all(&item).expect("item directory");
         std::fs::write(item.join("Level.bin"), SAMPLE).expect("level file");
-        let levels = workshop_levels_in(&directory).expect("workshop levels");
-        assert_eq!(levels.len(), 1);
-        assert_eq!(levels[0].0, 42);
-        assert_eq!(levels[0].1.objects.len(), 6);
+        assert_eq!(workshop_items_in(&directory).expect("a folder"), [42]);
+        assert_eq!(read_workshop_level(&directory, 42).expect("a level").objects.len(), 6);
         let _ = std::fs::remove_dir_all(&directory);
     }
 

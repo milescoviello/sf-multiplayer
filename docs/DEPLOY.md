@@ -20,6 +20,11 @@ To keep the game off the server, save its maps to one file and point `maps` at t
 `sf-server extract-maps "<your Stick Fight folder>/StickFight_Data" maps.json.gz`. The file holds the game's level data:
 keep it to yourself.
 
+Maps from the Steam workshop: subscribe to them with the game, copy `steamapps/workshop/content/674940` to the server and name that
+folder as `workshop` beside `maps`. A file with saved maps takes them along instead:
+`sf-server extract-maps "<your Stick Fight folder>/StickFight_Data" maps.json.gz "<Steam>/steamapps/workshop/content/674940"`. A
+lobby plays all of them, or those its `maps` name as `"workshop ITEM"`. What the server can't read, it names and leaves out.
+
 Every setting is in [`server.example.toml`](../server.example.toml). A misspelled one is an error, not ignored.
 
 ## Look at it

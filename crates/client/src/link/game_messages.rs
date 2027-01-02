@@ -1,5 +1,5 @@
 use sf_characters::Input;
-use sf_game::Game;
+use sf_game::{Game, MapType};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, SteamId, channel};
 
@@ -64,8 +64,12 @@ pub fn answer_of_a_recording(kind: MsgType, welcome: &[u8]) -> Option<Vec<u8>> {
 }
 
 pub fn map_and_round(body: &[u8]) -> Option<(Vec<u8>, Option<u32>)> {
-    const WITHOUT_A_ROUND: usize = 6;
-    let (map, round) = body.split_at_checked(WITHOUT_A_ROUND)?;
+    const BEFORE_THE_DATA: usize = 2;
+    const BYTES_OF_A_WORKSHOP_ITEM: usize = 8;
+    const BYTES_OF_A_SCENE: usize = 4;
+    let is_of_the_workshop = *body.get(1)? == MapType::CustomOnline as u8;
+    let data = if is_of_the_workshop { BYTES_OF_A_WORKSHOP_ITEM } else { BYTES_OF_A_SCENE };
+    let (map, round) = body.split_at_checked(BEFORE_THE_DATA + data)?;
     Some((map.to_vec(), round.first_chunk().map(|round| u32::from_le_bytes(*round))))
 }
 

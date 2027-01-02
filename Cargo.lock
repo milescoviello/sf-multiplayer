@@ -1945,6 +1945,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sf-characters",
+ "sf-level-editor",
  "sf-lobby",
  "sf-maps",
  "sf-protocol",

@@ -54,7 +54,7 @@ impl Game {
             own.brawl.open_the_start_scene(&mut own.stage, &surroundings(start));
         }
         own.brawl.load(&mut own.stage, &map.tree);
-        own.size_what_was_built_by_hand(map.built_by_hand.as_ref());
+        own.brawl.size_what_was_built_by_hand(&mut own.stage, map.built_by_hand.as_ref());
         let stands_at = map.spawn_points.first().copied().map_or(Vec3::ZERO, Vec3::from_array);
         let fighter = own.brawl.join(&mut own.stage, stands_at).ok_or("the character has no body")?;
         own.controller_handler.seat(fighter, 0, Device::Keyboard, false);

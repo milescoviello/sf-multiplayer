@@ -2,8 +2,8 @@ use sf_game::MapWrapper;
 use sf_level_editor::custom_map::{CustomMap, OutsideOfAMatch};
 use sf_level_editor::scene::{Scene, Thing};
 use sf_level_editor::world::{Camera, World};
-use sf_maps::assets::{Asset, AssetPart, Assets, Placed, Theme};
-use sf_maps::editor::{CustomLevel, SaveableLevelObject};
+use sf_maps::assets::{Asset, AssetPart, AssetWeapon, Assets, Placed, Theme};
+use sf_maps::editor::{CustomLevel, SaveableLevelObject, SaveableWeaponObject};
 use sf_maps::{Collider, Shape, Surface};
 use sf_physics::math::{Quat, vec3};
 use sf_physics::unity::from_euler_degrees;
@@ -50,7 +50,7 @@ fn assets() -> Assets {
         placeable: vec![BLOCK],
         spawnable: vec![],
         themes: vec![theme],
-        weapons: vec![],
+        weapons: vec![AssetWeapon { index: 7, name: "Gun".to_owned(), thing: PLANT }],
         cube: 3,
     }
 }
@@ -64,7 +64,7 @@ fn saved(position: [f32; 2], scale: [f32; 2], props_seed: i32) -> SaveableLevelO
 fn built(objects: Vec<SaveableLevelObject>) -> Vec<Placed> {
     let spawn_points = vec![[3.0, 4.0]; 4];
     let level = CustomLevel { spawn_points, objects, weapons: vec![], map_size: 10.0, theme: 0, version: None };
-    let map = CustomMap::build(&assets(), level, MapWrapper::default()).expect("the map is built");
+    let map = CustomMap::build(&assets(), level, MapWrapper::default(), false).expect("the map is built");
     assert_eq!(map.spawn_points, [[0.0, 4.0, 3.0]; 4]);
     map.things
 }
@@ -104,6 +104,31 @@ fn what_is_built_knows_the_order_of_making_and_what_was_changed_since() {
 }
 
 #[test]
+fn only_weapons_with_a_number_stay_on_the_ground_of_a_network_match() {
+    let gun = |network_id| SaveableWeaponObject {
+        position: [1.0, 2.0],
+        weapon_index: 7,
+        has_mirror_object: false,
+        network_id,
+    };
+    let level = CustomLevel {
+        spawn_points: vec![[3.0, 4.0]; 4],
+        objects: vec![],
+        weapons: vec![gun(5), gun(-1)],
+        map_size: 10.0,
+        theme: 0,
+        version: None,
+    };
+    for (is_network_match, numbers) in [(true, [(Some(5), true), (None, false)]), (false, [(None, false); 2])] {
+        let map = CustomMap::build(&assets(), level.clone(), MapWrapper::of_workshop_item(42), is_network_match);
+        let things = map.expect("the map is built").things;
+        assert_eq!(things[0].name, "Map_Custom 42");
+        let guns = things.iter().filter(|own| own.name == "Tree(Clone)");
+        assert_eq!(guns.map(|own| (own.network_index, own.is_ground_weapon)).collect::<Vec<_>>(), numbers);
+    }
+}
+
+#[test]
 fn a_block_without_plants_stays_as_it_was_saved() {
     let things = built(vec![saved([2.0, 1.0], [3.0, 2.0], SaveableLevelObject::NO_SEED)]);
     let names: Vec<_> = things.iter().map(|own| own.name.as_str()).collect();
@@ -115,7 +140,7 @@ fn a_block_without_plants_stays_as_it_was_saved() {
 
 #[test]
 fn a_place_on_the_screen_is_where_the_game_drags_to() {
-    let mut world = World::new(&assets(), OutsideOfAMatch);
+    let mut world = World::new(&assets(), OutsideOfAMatch::default());
     world.screen = [1920, 1080];
     let camera = world.create("Main Camera");
     world.set_position(camera, vec3(-10.0, 0.0, 0.0));
@@ -134,7 +159,7 @@ fn a_place_on_the_screen_is_where_the_game_drags_to() {
 
 #[test]
 fn rays_and_boxes_meet_what_is_in_their_way() {
-    let mut world = World::new(&assets(), OutsideOfAMatch);
+    let mut world = World::new(&assets(), OutsideOfAMatch::default());
     let put = |world: &mut World<_>, y: f32, turned: Quat| {
         let block = world.copy_at(Thing(BLOCK as u32), vec3(0.0, y, 0.0), turned);
         world.set_local_scale(block, vec3(1.0, 2.0, 2.0));

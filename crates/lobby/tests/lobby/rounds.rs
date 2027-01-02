@@ -1,5 +1,6 @@
-use crate::bench::{Bench, Heard, chat, find, player, settings};
+use crate::bench::{Bench, Heard, chat, files, find, player, settings};
 use sf_lobby::{Comp, Settings};
+use sf_maps::{GameMap, Source};
 use sf_protocol::{MsgType, Packet, channel};
 
 fn comp(comp: Comp) -> Settings {
@@ -68,6 +69,34 @@ fn a_newcomer_loads_the_running_map_and_waits_when_two_are_fighting() {
     assert_eq!(find(&heard, MsgType::CLIENT_SPAWNED).unwrap().body[25], 1, "spawns dead");
     bench.dies(player(0));
     assert_eq!(map_change(&bench.wait(0.6)).0, 1);
+}
+
+#[test]
+fn a_map_of_the_workshop_is_named_as_the_game_names_it() {
+    const ITEM: u64 = 5_000_000_042;
+    let mut files = files();
+    files.pack.maps.push(GameMap {
+        scene: 1_000_000,
+        name: format!("Workshop {ITEM}"),
+        source: Some(Source::Workshop(ITEM)),
+        ..GameMap::default()
+    });
+    let mut bench = Bench::with(Settings { maps: vec![format!("workshop {ITEM}")], ..settings() }, files);
+    let item = ITEM.to_le_bytes();
+    let heard = bench.join(player(0));
+    assert_eq!(find(&heard, MsgType::WORKSHOP_MAPS_LOADED).unwrap().body, [&[1, 0], &item[..]].concat());
+    bench.join(player(1));
+    let change = find(&bench.dies(player(0)), MsgType::MAP_CHANGE).expect("a map change").body.clone();
+    assert_eq!(change[..10], [&[255, 2], &item[..]].concat());
+    let (scene, round) = change[2..].split_at(4);
+    let round = u32::from_le_bytes(round[4..].try_into().unwrap());
+    for number in [0, 1] {
+        let heard = bench.ready_round(player(number), u32::from_le_bytes(scene.try_into().unwrap()), round);
+        assert_eq!(find(&heard, MsgType::MAP_CHANGE), None, "they have it");
+    }
+    assert!(find(&bench.wait(7.0), MsgType::START_MATCH).is_some());
+    let init = find(&bench.join(player(2)), MsgType::CLIENT_INIT).unwrap().body.clone();
+    assert_eq!(init[3..16], [&[2, 8, 0, 0, 0], &item[..]].concat());
 }
 
 #[test]

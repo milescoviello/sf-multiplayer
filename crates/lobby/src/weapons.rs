@@ -13,7 +13,7 @@ const DROP_HEIGHT: f32 = 11.0;
 const WIDEST_DROP: f32 = 8.0;
 const ANOTHER_AT_ONCE: f32 = 0.1;
 const MOST_AT_ONCE: usize = 8;
-const FIRST_PRESENT_SCENE: u32 = 104;
+const SCENES_WITH_PRESENTS: std::ops::RangeInclusive<u32> = 104..=124;
 const REPEATED_RELEASE_SECONDS: f64 = 1.0;
 const PUSHES_PER_SECOND: f64 = 40.0;
 const FORCE_MODE_IMPULSE: u8 = 1;
@@ -124,7 +124,7 @@ impl Lobby {
         let side = if self.drops.left_side { -1.0 } else { 1.0 };
         self.drops.left_side = !self.drops.left_side;
         let place = [DROP_HEIGHT, side * self.random.f32() * WIDEST_DROP];
-        let as_present = self.round.scene >= FIRST_PRESENT_SCENE;
+        let as_present = SCENES_WITH_PRESENTS.contains(&self.round.scene);
         let body = self.world.spawn_weapon(weapon, place, as_present);
         self.broadcast(Packet::new(MsgType::WEAPON_SPAWNED, &body));
     }

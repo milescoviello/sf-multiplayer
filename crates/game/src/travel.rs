@@ -1,5 +1,5 @@
 use sf_characters::{Fighting, Limb, MAP, START, SetMovementAbility};
-use sf_maps::{BuiltByHand, Call, ConstantForce, Curve, Travel, UnityRandom, evaluate};
+use sf_maps::{Call, ConstantForce, Curve, Travel, UnityRandom, evaluate};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
 use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
@@ -324,24 +324,12 @@ impl Game {
         let files = self.files.clone();
         if let Some(map) = next.find(&files.pack) {
             self.brawl.load(&mut self.stage, &map.tree);
-            self.size_what_was_built_by_hand(map.built_by_hand.as_ref());
+            self.brawl.size_what_was_built_by_hand(&mut self.stage, map.built_by_hand.as_ref());
             self.happened.push(Happening::MapIsThere { scene: map.scene });
             self.note_what_the_map_shares();
             self.meet_the_objects_of_the_map();
             self.note_the_stat_level(&next, set_aside);
         }
-    }
-
-    pub(crate) fn size_what_was_built_by_hand(&mut self, built: Option<&BuiltByHand>) {
-        const ROOT: usize = 0;
-        let (Some(built), Some(level)) = (built, self.brawl.levels.get_mut(&MAP)) else { return };
-        level.act_at(&mut self.stage, ROOT, 0.0, |own| {
-            for (node, size) in &built.sizes_after_it_was_made {
-                own.set_scale(*node as usize, Vec3::from_array(*size));
-            }
-            own.set_position(ROOT, Vec3::from_array(built.moves_to));
-            built.goes_at_once.iter().for_each(|node| own.destroy(*node as usize));
-        });
     }
 
     fn load_map(&mut self, at: Loading) {

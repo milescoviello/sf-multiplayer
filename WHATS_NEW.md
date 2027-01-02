@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2027-01-02: maps from the Steam workshop on a server
+
+- A server that names a folder with workshop maps (`workshop` in its settings) plays them in its lobbies, as a host does in the game.
+  The game downloads what a player doesn't have. The client without Unity takes them from the folder where Steam keeps them.
+
 ## 2027-01-02: a boss gun that was thrown away is an ordinary gun
 
 - As in the game, a boss gun that lies on the ground is the gun it looks like. Whoever picked one up got the boss gun back.

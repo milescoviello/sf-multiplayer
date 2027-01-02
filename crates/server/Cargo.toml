@@ -10,7 +10,9 @@ publish.workspace = true
 fastrand.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sf-level-editor.workspace = true
 sf-lobby.workspace = true
+sf-maps.workspace = true
 sf-protocol.workspace = true
 sf-router.workspace = true
 sf-world.workspace = true
@@ -19,7 +21,6 @@ toml.workspace = true
 
 [dev-dependencies]
 sf-characters = { workspace = true, features = ["puppet"] }
-sf-maps.workspace = true
 
 [lints]
 workspace = true

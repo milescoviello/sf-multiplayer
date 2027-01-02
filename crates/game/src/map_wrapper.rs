@@ -20,6 +20,10 @@ impl MapWrapper {
         Self { map_type: MapType::Landfall as u8, map_data: scene.to_le_bytes().to_vec() }
     }
 
+    pub fn of_workshop_item(item: u64) -> Self {
+        Self { map_type: MapType::CustomOnline as u8, map_data: item.to_le_bytes().to_vec() }
+    }
+
     pub fn scene(&self) -> Option<u32> {
         let scene = self.map_data.first_chunk::<4>().map(|bytes| u32::from_le_bytes(*bytes));
         scene.filter(|_| self.map_type == MapType::Landfall as u8)

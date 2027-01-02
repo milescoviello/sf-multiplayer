@@ -283,7 +283,8 @@ impl Viewer {
             }
             return Ok(());
         }
-        let own_levels = self.local_match.as_ref().and_then(|own| own.own_levels.as_ref());
+        let online = self.online.as_ref().and_then(|own| own.own_levels.as_ref());
+        let own_levels = self.local_match.as_ref().and_then(|own| own.own_levels.as_ref()).or(online);
         let own_level = own_levels.and_then(|own| own.scene(&mut self.art, self.level));
         let scene = own_level.unwrap_or_else(|| self.art.room_or_map(self.level))?;
         if let Some(album) = &self.album {
