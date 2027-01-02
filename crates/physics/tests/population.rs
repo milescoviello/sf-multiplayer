@@ -519,6 +519,24 @@ fn a_held_body_pushes_with_its_own_speed() {
 }
 
 #[test]
+fn what_is_led_with_locked_axes_gives_no_grip() {
+    let slides = |is_locked: bool| {
+        let mut scene = Scene::new(Settings::default());
+        let [low, high] = [0.5, 1.5].map(|y| crate_at(&mut scene, 0.0, y));
+        scene.set_kinematic(low, true);
+        scene.bodies[low].locks.rotation = [is_locked; 3];
+        for _ in 0..60 {
+            scene.lead_to(low, &at(0.0, 0.5));
+            scene.bodies[high].shove(vec3(20.0, 0.0, 0.0), Push::Force);
+            scene.step();
+        }
+        scene.bodies[high].pose().position.x
+    };
+    let [free, locked] = [false, true].map(slides);
+    assert!(free.abs() < locked.abs() / 2.0, "{free} {locked}");
+}
+
+#[test]
 fn a_held_body_without_a_new_target_pushes_no_more() {
     let mut scene = Scene::new(Settings::default());
     let low = crate_at(&mut scene, 0.0, 0.5);

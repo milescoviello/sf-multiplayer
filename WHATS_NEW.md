@@ -20,8 +20,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 ## 2027-01-02: nearly every recorded fight is the game's to the last digit
 
-- 20 of the 23 recorded fights with weapons on the maps of all ten worlds are the same in every bit. One more differs only in its
-  last frame, and two only in numbers so small that the game turns them into zero.
+- 21 of the 23 recorded fights with weapons on the maps of all ten worlds are the same in every bit. The other two differ only
+  in numbers so small that the game turns them into zero.
 - Who dies by the blast of a rocket dies by suicide, whoever fired it. The shooter got a kill, also for their own death.
 - A rocket that has blown up is gone before guns that lie around look at what is below them.
 - A shot draws its spread and its sound after everything else of the frame has moved, and the camera shakes in the order of the
